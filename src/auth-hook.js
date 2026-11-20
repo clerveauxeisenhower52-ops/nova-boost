@@ -63,13 +63,10 @@ async function handlePublicServices(request, env) {
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers });
   if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503, headers });
   const sql = neon(env.DATABASE_URL);
-  const services = await sql`
-    SELECT code, name, category, description, is_active, display_order,
-           min_amount_usd, max_amount_usd
-    FROM public.services
-    WHERE is_active = true
-    ORDER BY display_order ASC, name ASC
-  `;
+  // The Worker role has no direct table access: only active, non-sensitive
+  // catalogue columns are exposed through this SECURITY DEFINER function.
+  const rows = await sql`SELECT public.list_active_services() AS services`;
+  const services = rows[0]?.services ?? [];
   return Response.json({ services }, { headers: { ...headers, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' } });
 }
 
