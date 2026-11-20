@@ -98,7 +98,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/services') {
-      try { return await handlePublicServices(request, env); }\n      catch (error) { console.error('Public services failed:', error?.message || error); return Response.json({ error: 'Unable to load services' }, { status: 500, headers: publicCors(request) }); }\n    }\n    if (url.pathname === '/health' && request.method === 'GET') return Response.json({ ok: true, service: 'nova-boost-auth-hook' });
+      try { return await handlePublicServices(request, env); }
+      catch (error) { console.error('Public services failed:', error?.message || error); return Response.json({ error: 'Unable to load services' }, { status: 500, headers: publicCors(request) }); }
+    }
+    if (url.pathname === '/health' && request.method === 'GET') return Response.json({ ok: true, service: 'nova-boost-auth-hook' });
     if (url.pathname !== '/api/neon-auth/webhook') return new Response('Not found', { status: 404 });
     try {
       return await handleWebhook(request, env);
