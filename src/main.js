@@ -23,7 +23,7 @@ const services = [
   {name:'Apple Gift Card',category:'gift',symbol:'A',style:'gift'},
   {name:'Nintendo eShop USA',category:'gift',symbol:'N',style:'gift'}
 ];
-let activeTab='home',activeCategory='all',searchText='',currentUser=null,modalMode='login',balanceVisible=true,orderFilter='all',txFilter='all';
+let activeTab='home',activeCategory='all',searchText='',currentUser=null,modalMode='login',balanceVisible=true,orderFilter='all',txFilter='all',pendingTab=null;
 
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials=name=>String(name||'N').split(/[ ._-]/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')||'N';
@@ -39,7 +39,7 @@ function openAuth(mode='login'){
 function closeAuth(){modal.classList.remove('open');}
 function setTab(tab){
   const protectedTabs=['orders','gifts','wallet','account'];
-  if(!currentUser&&protectedTabs.includes(tab)){openAuth('login');return;}
+  if(!currentUser&&protectedTabs.includes(tab)){pendingTab=tab;openAuth('login');return;}
   activeTab=tab;document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   render();window.scrollTo({top:0,behavior:'instant'});
   try{sessionStorage.setItem('nova_last_tab',tab);}catch(_){}
