@@ -82,3 +82,5 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .dialog{max-height:min(88vh,720px);overflow:auto}
 .notice{line-height:1.45}
 @media(max-width:560px){.container{padding:20px 15px 34px}.nb-carousel{grid-template-columns:1fr}.nb-banner{min-height:150px}.nb-banner.alt{min-height:130px}.nb-quick{grid-template-columns:repeat(2,1fr)}.nb-stats{grid-template-columns:repeat(2,1fr)}.nb-actions{grid-template-columns:1fr}.service-art{height:125px}.service-name{font-size:14px}.service-info{padding:12px 9px}.order-btn{padding:10px 8px;font-size:10px}.bottomnav{width:calc(100% - 16px)}.navitem{font-size:9px}.navitem .navicon{font-size:19px}.nb-profile{align-items:flex-start}.nb-balance{font-size:32px}}
+
+.service-inactive{opacity:.72}.order-btn:disabled{cursor:not-allowed;opacity:.75;filter:saturate(.55)}
