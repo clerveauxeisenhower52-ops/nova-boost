@@ -89,7 +89,8 @@ async function handleNeonWebhook(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/api/services') {\n      try { return await handlePublicServices(request, env); }\n      catch (error) { console.error('Public services endpoint failed:', error?.message || error); return Response.json({ error: 'Unable to load services' }, { status: 500 }); }\n    }\n    if (url.pathname === '/api/neon-auth/webhook') {
+    if (url.pathname === '/api/services') {
+      try { return await handlePublicServices(request, env); }\n      catch (error) { console.error('Public services endpoint failed:', error?.message || error); return Response.json({ error: 'Unable to load services' }, { status: 500 }); }\n    }\n    if (url.pathname === '/api/neon-auth/webhook') {
       try {
         return await handleNeonWebhook(request, env);
       } catch (error) {
