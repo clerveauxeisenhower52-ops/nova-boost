@@ -66,19 +66,7 @@ async function handleNeonWebhook(request, env) {
   }
 
   const sql = neon(env.DATABASE_URL);
-  await sql`
-    INSERT INTO public.profiles (id, email, display_name)
-    VALUES (${userId}::uuid, ${email}, ${displayName})
-    ON CONFLICT (id) DO UPDATE
-      SET email = EXCLUDED.email,
-          display_name = EXCLUDED.display_name,
-          updated_at = now()
-  `;
-  await sql`
-    INSERT INTO public.wallets (user_id, balance_usd, currency)
-    VALUES (${userId}::uuid, 0, 'USD')
-    ON CONFLICT (user_id) DO NOTHING
-  `;
+  await sql`SELECT public.bootstrap_nova_user_profile(${userId}::uuid, ${email}, ${displayName})`;
   return Response.json({ received: true, profile_created: true, wallet_created: true });
 }
 
