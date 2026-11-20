@@ -19,7 +19,9 @@ async function verifyNeonWebhook(rawBody, request) {
   const signature = request.headers.get('x-neon-signature');
   const kid = request.headers.get('x-neon-signature-kid');
   const timestamp = request.headers.get('x-neon-timestamp');
-  if (!signature || !kid || !timestamp) throw new Error('Missing Neon webhook signature headers');
+  const eventType = request.headers.get('x-neon-event-type');
+  const eventId = request.headers.get('x-neon-event-id');
+  if (!signature || !kid || !timestamp || !eventType || !eventId) throw new Error('Missing Neon webhook signature or event headers');
   const timestampNumber = Number(timestamp);
   if (!Number.isFinite(timestampNumber)) throw new Error('Invalid webhook timestamp');
   const age = Date.now() - timestampNumber;
@@ -38,12 +40,18 @@ async function verifyNeonWebhook(rawBody, request) {
   const publicKey = await crypto.subtle.importKey('jwk', jwk, { name: 'Ed25519' }, false, ['verify']);
   const valid = await crypto.subtle.verify({ name: 'Ed25519' }, publicKey, base64UrlToBytes(signatureB64), signingInput);
   if (!valid) throw new Error('Invalid Neon webhook signature');
-  return JSON.parse(rawBody);
+  const payload = JSON.parse(rawBody);
+  if (payload.event_type !== eventType) throw new Error('Webhook event type mismatch');
+  if (typeof payload.event_id !== 'string' || payload.event_id !== eventId) throw new Error('Webhook event ID mismatch');
+  return payload;
 }
 async function handleWebhook(request, env) {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
   if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503 });
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength > 256 * 1024) return Response.json({ error: 'Payload too large' }, { status: 413 });
   const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).byteLength > 256 * 1024) return Response.json({ error: 'Payload too large' }, { status: 413 });
   const payload = await verifyNeonWebhook(rawBody, request);
   if (payload.event_type !== 'user.created') return Response.json({ received: true, ignored: true });
   const user = payload.user;
@@ -61,6 +69,7 @@ async function handleWebhook(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/health' && request.method === 'GET') return Response.json({ ok: true, service: 'nova-boost-auth-hook' });
     if (url.pathname !== '/api/neon-auth/webhook') return new Response('Not found', { status: 404 });
     try {
       return await handleWebhook(request, env);
