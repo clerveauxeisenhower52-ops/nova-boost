@@ -1,0 +1,16 @@
+{
+  "name": "nova-boost",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@neon/neon-js": "^1.0.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.1",
+    "wrangler": "^4.0.0"
+  }
+}
