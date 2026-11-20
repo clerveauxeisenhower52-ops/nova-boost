@@ -1,14 +1,7 @@
 name: Deploy Nova Boost Auth Hook
 
 on:
-  push:
-    branches:
-      - cashboost-inspired-app
-    paths:
-      - "src/auth-hook.js"
-      - "wrangler.auth-hook.jsonc"
-      - "package.json"
-      - ".github/workflows/deploy-auth-hook.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,4 +24,4 @@ jobs:
         run: npx wrangler deploy --config wrangler.auth-hook.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: 88ee64fca18bb3cad2423bc4f0e3ef67
