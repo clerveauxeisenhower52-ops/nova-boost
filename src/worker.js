@@ -89,8 +89,12 @@ export default {
       try {
         return await handleNeonWebhook(request, env);
       } catch (error) {
-        console.error('Neon Auth webhook failed:', error?.message || 'unknown error');
-        return Response.json({ error: 'Webhook processing failed' }, { status: 400 });
+        const message = error?.message || 'unknown error';
+        console.error('Neon Auth webhook failed:', message);
+        const status = /signature|timestamp|detached JWS|signing key/i.test(message) ? 401
+          : /missing user|invalid user/i.test(message) ? 400
+          : 500;
+        return Response.json({ error: status === 500 ? 'Webhook processing failed; retry later' : 'Webhook rejected' }, { status });
       }
     }
     return env.ASSETS.fetch(request);
