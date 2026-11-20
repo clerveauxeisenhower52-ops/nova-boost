@@ -7,7 +7,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@neon/neon-js": "^0.10.2"
+    "@neon/neon-js": "^0.10.2",
+    "@neondatabase/serverless": "^1.0.2"
   },
   "devDependencies": {
     "vite": "^6.4.1",
