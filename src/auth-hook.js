@@ -46,7 +46,7 @@ async function verifyNeonWebhook(rawBody, request) {
   return payload;
 }
 
-const APP_ORIGIN = 'https://nova-boost-staging.<account-subdomain>.workers.dev';
+const APP_ORIGIN = 'https://nova-boost-staging.cashboost0.workers.dev';
 function publicCors(request) {
   const origin = request.headers.get('Origin') || '';
   const allowed = origin === APP_ORIGIN;
