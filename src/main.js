@@ -11,17 +11,17 @@ const nameField = document.getElementById('nameField');
 const headerBalance = document.getElementById('headerBalance');
 
 const services = [
-  {name:'Plasma One',category:'finance',symbol:'◌',style:'plasma',auto:true},
-  {name:'Binance USDT',category:'finance',symbol:'◆',style:'binance'},
-  {name:'Karta',category:'finance',symbol:'K',style:'karta'},
-  {name:'Pocket Option',category:'finance',symbol:'P',style:'pocket',auto:true},
-  {name:'Free Fire',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Nord-Amérique'},
-  {name:'PUBG Mobile',category:'games',symbol:'PUBG',style:'games',auto:true},
-  {name:'Blood Strike',category:'games',symbol:'BS',style:'games',auto:true},
-  {name:'Poppo Live (User)',category:'games',symbol:'POP',style:'games'},
-  {name:'Netflix Card USD',category:'gift',symbol:'N',style:'gift'},
-  {name:'Apple Gift Card',category:'gift',symbol:'A',style:'gift'},
-  {name:'Nintendo eShop USA',category:'gift',symbol:'N',style:'gift'}
+  {code:'plasma_one',isActive:false,name:'Plasma One',category:'finance',symbol:'◌',style:'plasma',auto:true},
+  {code:'binance_usdt',isActive:false,name:'Binance USDT',category:'finance',symbol:'◆',style:'binance'},
+  {code:'karta',isActive:false,name:'Karta',category:'finance',symbol:'K',style:'karta'},
+  {code:'pocket_option',isActive:false,name:'Pocket Option',category:'finance',symbol:'P',style:'pocket',auto:true},
+  {code:'free_fire',isActive:false,name:'Free Fire',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Nord-Amérique'},
+  {code:'pubg_mobile',isActive:false,name:'PUBG Mobile',category:'games',symbol:'PUBG',style:'games',auto:true},
+  {code:'blood_strike',isActive:false,name:'Blood Strike',category:'games',symbol:'BS',style:'games',auto:true},
+  {code:'poppo_live',isActive:false,name:'Poppo Live (User)',category:'games',symbol:'POP',style:'games'},
+  {code:'netflix_card_usd',isActive:false,name:'Netflix Card USD',category:'gift',symbol:'N',style:'gift'},
+  {code:'apple_gift_card',isActive:false,name:'Apple Gift Card',category:'gift',symbol:'A',style:'gift'},
+  {code:'nintendo_eshop_usa',isActive:false,name:'Nintendo eShop USA',category:'gift',symbol:'N',style:'gift'}
 ];
 let activeTab='home',activeCategory='all',searchText='',currentUser=null,modalMode='login',balanceVisible=true,orderFilter='all',txFilter='all',pendingTab=null;
 
@@ -44,7 +44,7 @@ function setTab(tab){
   render();window.scrollTo({top:0,behavior:'instant'});
   try{sessionStorage.setItem('nova_last_tab',tab);}catch(_){}
 }
-function serviceCard(s){return `<article class="service-card"><div class="service-art ${s.style}"><span class="art-symbol">${escapeHtml(s.symbol)}</span></div><div class="service-info"><h3 class="service-name">${escapeHtml(s.name)} ${s.auto?'<span class="tag">Auto</span>':''}</h3><button class="order-btn" data-service="${escapeHtml(s.name)}">COMMANDER</button></div></article>`;}
+function serviceCard(s){return `<article class="service-card ${s.isActive?'':'service-inactive'}"><div class="service-art ${s.style}"><span class="art-symbol">${escapeHtml(s.symbol)}</span></div><div class="service-info"><h3 class="service-name">${escapeHtml(s.name)} ${s.auto?'<span class="tag">Auto</span>':''}</h3><button class="order-btn" data-service="${escapeHtml(s.name)}" ${s.isActive?'':'disabled'}>${s.isActive?'COMMANDER':'BIENTÔT DISPONIBLE'}</button></div></article>`;}
 function serviceSections(){
   const filtered=services.filter(s=>(activeCategory==='all'||s.category===activeCategory)&&s.name.toLowerCase().includes(searchText.toLowerCase()));
   const section=(cat,title)=>`<h2 class="section-title">${title}</h2><div class="service-grid">${filtered.filter(s=>s.category===cat).map(serviceCard).join('')||'<div class="empty">Aucun service trouvé.</div>'}</div>`;
@@ -63,7 +63,7 @@ function render(){
   app.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.go)));
   app.querySelectorAll('[data-auth]').forEach(b=>b.addEventListener('click',()=>openAuth(b.dataset.auth)));
   app.querySelectorAll('[data-info]').forEach(b=>b.addEventListener('click',()=>info(b.dataset.info)));
-  app.querySelectorAll('[data-service]').forEach(b=>b.addEventListener('click',()=>info(`${b.dataset.service} : le parcours de commande sera activé après intégration et vérification du fournisseur.`)));
+  app.querySelectorAll('[data-service]:not(:disabled)').forEach(b=>b.addEventListener('click',()=>info(`${b.dataset.service} : le parcours de commande sera activé après intégration et vérification du fournisseur.`)));
   app.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>{activeCategory=b.dataset.category;render();}));
   app.querySelectorAll('[data-order]').forEach(b=>b.addEventListener('click',()=>{orderFilter=b.dataset.order;render();}));
   app.querySelectorAll('[data-tx]').forEach(b=>b.addEventListener('click',()=>{txFilter=b.dataset.tx;render();}));
@@ -91,4 +91,4 @@ authForm.addEventListener('submit',async e=>{
   }catch(error){showNotice(error.message||'Une erreur est survenue.',true);}
   finally{authSubmit.disabled=false;authSubmit.textContent=modalMode==='signup'?'Créer mon compte':'Se connecter';}
 });
-(async()=>{render();try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;render();}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
+(async()=>{render();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;render();}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
