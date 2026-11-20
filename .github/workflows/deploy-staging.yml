@@ -1,0 +1,35 @@
+name: Deploy Nova Boost staging app
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cashboost-inspired-app
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'package.json'
+      - 'vite.config.js'
+      - 'wrangler.staging.jsonc'
+      - '.github/workflows/deploy-staging.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cashboost-inspired-app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
+      - name: Deploy isolated staging Worker
+        run: npx wrangler deploy --config wrangler.staging.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 88ee64fca18bb3cad2423bc4f0e3ef67
