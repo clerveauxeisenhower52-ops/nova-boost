@@ -45,6 +45,34 @@ async function verifyNeonWebhook(rawBody, request) {
   if (typeof payload.event_id !== 'string' || payload.event_id !== eventId) throw new Error('Webhook event ID mismatch');
   return payload;
 }
+
+const APP_ORIGIN = 'https://nova-boost-staging.<account-subdomain>.workers.dev';
+function publicCors(request) {
+  const origin = request.headers.get('Origin') || '';
+  const allowed = origin === APP_ORIGIN;
+  return {
+    'Access-Control-Allow-Origin': allowed ? origin : 'null',
+    'Vary': 'Origin',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Accept, Content-Type'
+  };
+}
+async function handlePublicServices(request, env) {
+  const headers = publicCors(request);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers });
+  if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503, headers });
+  const sql = neon(env.DATABASE_URL);
+  const services = await sql`
+    SELECT code, name, category, description, is_active, display_order,
+           min_amount_usd, max_amount_usd
+    FROM public.services
+    WHERE is_active = true
+    ORDER BY display_order ASC, name ASC
+  `;
+  return Response.json({ services }, { headers: { ...headers, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' } });
+}
+
 async function handleWebhook(request, env) {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
   if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503 });
@@ -69,7 +97,7 @@ async function handleWebhook(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/health' && request.method === 'GET') return Response.json({ ok: true, service: 'nova-boost-auth-hook' });
+    if (url.pathname === '/api/services') {\n      try { return await handlePublicServices(request, env); }\n      catch (error) { console.error('Public services failed:', error?.message || error); return Response.json({ error: 'Unable to load services' }, { status: 500, headers: publicCors(request) }); }\n    }\n    if (url.pathname === '/health' && request.method === 'GET') return Response.json({ ok: true, service: 'nova-boost-auth-hook' });
     if (url.pathname !== '/api/neon-auth/webhook') return new Response('Not found', { status: 404 });
     try {
       return await handleWebhook(request, env);
