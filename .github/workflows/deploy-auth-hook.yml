@@ -2,6 +2,13 @@ name: Deploy Nova Boost Auth Hook
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - cashboost-inspired-app
+    paths:
+      - 'src/auth-hook.js'
+      - 'wrangler.auth-hook.jsonc'
+      - '.github/workflows/deploy-auth-hook.yml'
 
 permissions:
   contents: read
