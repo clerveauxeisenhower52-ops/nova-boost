@@ -234,15 +234,25 @@ function render(){
   document.getElementById('depositBtn')?.addEventListener('click',()=>{depositProvider='MonCash';depositCode='';depositMessage='';depositMessageType='';setTab('deposit');});
   app.querySelectorAll('[data-back-wallet]').forEach(b=>b.addEventListener('click',()=>setTab('wallet')));
   app.querySelectorAll('[data-deposit-provider]').forEach(b=>b.addEventListener('click',()=>{depositProvider=b.dataset.depositProvider;depositCode='';depositMessage='';depositMessageType='';render();}));
+  let depositCopyTimer;
   app.querySelectorAll('[data-copy-deposit-number]').forEach(b=>b.addEventListener('click',async()=>{
     const number=b.dataset.copyDepositNumber;
     const status=document.getElementById('depositCopyStatus');
+    const label=b.querySelector('span');
     try{
       if(navigator.clipboard&&window.isSecureContext) await navigator.clipboard.writeText(number);
       else {const field=document.createElement('textarea');field.value=number;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();const copied=document.execCommand('copy');field.remove();if(!copied)throw new Error('copy_failed');}
-      if(status)status.textContent='Numéro copié : '+number;
-      b.querySelector('span').textContent='Copié';
-    }catch(_){if(status)status.textContent='Copie impossible. Sélectionne le numéro manuellement.';}
+      if(depositCopyTimer) clearTimeout(depositCopyTimer);
+      if(status) status.textContent='Numéro copié avec succès.';
+      if(label) label.textContent='Copié';
+      depositCopyTimer=setTimeout(()=>{
+        if(!b.isConnected) return;
+        if(status) status.textContent='Vérifie le nom du bénéficiaire avant de confirmer ton paiement.';
+        if(label) label.textContent='Copier';
+      },2000);
+    }catch(_){
+      if(status) status.textContent='Copie impossible. Sélectionne le numéro manuellement.';
+    }
   }));
   const depositInput=document.getElementById('depositCode');
   if(depositInput)depositInput.addEventListener('input',e=>{depositCode=e.target.value.replace(/\D/g,'').slice(0,depositProvider==='NatCash'?14:12);e.target.value=depositCode;const count=document.getElementById('depositCodeCount');if(count)count.textContent=depositCode.length+'/'+(depositProvider==='NatCash'?14:12);const submit=document.getElementById('depositVerify');if(submit)submit.disabled=depositBusy||depositCode.length!==(depositProvider==='NatCash'?14:12);});
