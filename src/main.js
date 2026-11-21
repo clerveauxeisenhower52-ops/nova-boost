@@ -216,7 +216,6 @@ function accountPage(){
     </section>
     <h2 class="account-section-title">Sécurité et préférences</h2>
     <section class="account-group">
-      ${row('admin','Espace admin','Dépôts, retraits, commandes et services','data-go="admin"')}
       ${row('pin','Code PIN du portefeuille','Changer le PIN à 4 chiffres','id="changePinBtn"','purple')}
       ${row('quick','Connexion rapide','Biométrie ou code du téléphone','data-info="La connexion biométrique sera configurée dans une étape dédiée."','green')}
       ${row('bell','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"','green')}
