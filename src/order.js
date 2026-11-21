@@ -1,11 +1,12 @@
 // Page de commande d'un service (plein écran) : montant, identifiant du compte, paiement avec le solde.
 // Aucun appel fournisseur ici : l'achat passe par /api/purchase, désactivé côté serveur
 // tant que FINANCIAL_OPS_ENABLED n'est pas à true sur le Worker.
-import { api, askForm, esc, usd, messageFor } from './live.js';
+// Monnaie : HTG (la clé JSON amount_usd garde son ancien nom mais contient des gourdes).
+import { api, askForm, esc, htg, messageFor } from './live.js';
 
 const PIN_RE = /^\d{4}$/;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
-const PRESETS = [5, 10, 20, 50, 100];
+const PRESETS = [250, 500, 1000, 2500, 5000];
 
 const TARGET = {
   games: { label: 'ID joueur', help: 'Vérifie soigneusement ton ID avant de confirmer.', placeholder: 'ID', mode: 'text' },
@@ -94,7 +95,7 @@ async function authorizePurchase(auth, text) {
  * @param {object} o
  * @param {object} o.auth client Neon Auth
  * @param {{code:string,name:string,category:string,subtitle?:string,auto?:boolean}} o.service
- * @param {() => (number|null)} o.getBalance solde actuel en USD (null si inconnu)
+ * @param {() => (number|null)} o.getBalance solde actuel en HTG (null si inconnu)
  * @param {() => Promise<void>} o.onPaid appelé après un achat réussi (rafraîchit le compte)
  * @param {() => void} o.onAddFunds ouvre le portefeuille
  */
@@ -117,9 +118,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     <h1>Recharger ${esc(service.name)}${service.auto ? '<span class="nbo-badge">Auto</span>' : ''}</h1>
     ${service.subtitle ? `<p class="nbo-sub">${esc(service.subtitle)}</p>` : ''}
     <div class="nbo-price" id="nboPrice">—</div>
-    <div class="nbo-packs" id="nboPacks">${PRESETS.map(p => `<button type="button" class="nbo-pack" data-amt="${p}">${p} USD</button>`).join('')}</div>
+    <div class="nbo-packs" id="nboPacks">${PRESETS.map(p => `<button type="button" class="nbo-pack" data-amt="${p}">${p} HTG</button>`).join('')}</div>
     <div class="nbo-card">
-      <label class="nbo-field">Montant (USD)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="10.00"></label>
+      <label class="nbo-field">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       <label class="nbo-field">${esc(cfg.label)}<input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>
       <div class="nbo-wallet"><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
@@ -136,11 +137,11 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   function paint() {
     const n = num(), bal = getBalance();
-    $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? usd(n) : '—';
+    $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
     root.querySelectorAll('[data-amt]').forEach(b => b.classList.toggle('sel', Number(b.dataset.amt) === n));
-    $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${usd(bal)}`;
+    $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
     const hint = $('nboHint');
-    if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${usd(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
+    if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${htg(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
     else hint.hidden = true;
     $('nboConfBox').classList.toggle('warn', warn && !conf);
     $('nboPay').disabled = busy;
@@ -148,7 +149,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   }
 
   function showDone(order) {
-    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Ton paiement est confirmé. Retrouve le suivi dans « Mes commandes ».</p><div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b><small>Montant</small><b>${esc(usd(order.amount))}</b><small>${esc(cfg.label)}</small><b>${esc(order.target)}</b><small>Nouveau solde</small><b>${esc(usd(order.balance))}</b></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
+    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Ton paiement est confirmé. Retrouve le suivi dans « Mes commandes ».</p><div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b><small>Montant</small><b>${esc(htg(order.amount))}</b><small>${esc(cfg.label)}</small><b>${esc(order.target)}</b><small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
     $('nboClose').onclick = close;
     $('nboAgain').onclick = () => { close(); openOrder({ auth, service, getBalance, onPaid, onAddFunds }); };
     root.scrollTo({ top: 0, behavior: 'smooth' });
@@ -167,7 +168,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     try {
       const pre = await ensurePin(auth);
       if (pre !== null) return msg(pre);
-      const a = await authorizePurchase(auth, `${service.name} · ${n.toFixed(2)} USD`);
+      const a = await authorizePurchase(auth, `${service.name} · ${htg(n)}`);
       if (a.error !== undefined) return msg(a.error);
       // Même requête rejouée = même request_id (idempotence côté serveur) ; nouvelle saisie = nouvel identifiant.
       const key = `${service.code}|${amount}|${target}`;
