@@ -169,3 +169,51 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .wallet-modern .nb-stats .nb-stat{padding:13px 10px;border-radius:16px}
 .wallet-modern .nb-stats .nb-stat strong{font-size:20px;line-height:1.15}
 .wallet-modern .nb-stats .nb-stat span{font-size:11px;line-height:1.3}
+
+/* Dépôt Nova Boost — présentation premium, sans changement fonctionnel */
+.deposit-page .deposit-balance{
+  padding:22px 20px;border:1px solid #293d5c;border-radius:22px;
+  background:linear-gradient(145deg,#172945 0%,#101827 100%);
+  box-shadow:inset 0 1px 0 #ffffff08
+}
+.deposit-page .deposit-balance .nb-muted{color:#aebed3;font-size:14px}
+.deposit-page .deposit-balance strong{color:#f7f9ff;font-size:clamp(20px,5vw,25px);font-weight:850;letter-spacing:-.4px}
+.deposit-page .deposit-providers{gap:12px;margin:18px 0}
+.deposit-page .deposit-provider{
+  min-height:78px;padding:13px 12px;border:1px solid #2a3a52;border-radius:18px;
+  background:linear-gradient(145deg,#121d2d,#101722);transition:border-color .18s,background .18s,box-shadow .18s
+}
+.deposit-page .deposit-provider[data-deposit-provider="MonCash"].active{
+  border-color:#428beA;background:linear-gradient(145deg,#172f50,#14243d);
+  box-shadow:inset 0 0 0 1px #428bea35,0 5px 18px #1263a51c
+}
+.deposit-page .deposit-provider[data-deposit-provider="NatCash"].active{
+  border-color:#3999ce;background:linear-gradient(145deg,#15334a,#14283b);
+  box-shadow:inset 0 0 0 1px #3999ce35,0 5px 18px #1686b51c
+}
+.deposit-page .deposit-provider-mark{width:42px;height:42px;flex-basis:42px;border-radius:13px;font-size:19px}
+.deposit-page .deposit-provider strong{font-size:14px}
+.deposit-page .deposit-provider small{font-size:11px}
+.deposit-page .deposit-instructions,
+.deposit-page .deposit-form{
+  padding:20px;border:1px solid #293a56;border-radius:22px;
+  background:linear-gradient(145deg,#141f32 0%,#101722 100%)
+}
+.deposit-page .deposit-instructions{gap:20px}
+.deposit-page .deposit-step>span{width:34px;height:34px;flex-basis:34px;background:#1a3b65;color:#8fc2ff;font-size:16px}
+.deposit-page .deposit-step strong{font-size:15px}
+.deposit-page .deposit-step p{font-size:13px;line-height:1.55}
+.deposit-page .deposit-form{margin-top:18px}
+.deposit-page .deposit-label{font-size:14px;margin-bottom:11px}
+.deposit-page .deposit-code-input{
+  min-height:58px;border:1px solid #344967;border-radius:16px;background:#090f1b;
+  padding:16px 18px;font-size:18px;letter-spacing:1.5px
+}
+.deposit-page .deposit-code-input:focus{border-color:#438eea;box-shadow:0 0 0 3px #438eea24;outline:none}
+.deposit-page .deposit-code-meta{margin:9px 2px 16px;color:#aab8cc}
+.deposit-page .deposit-code-meta strong{color:#8dbbff}
+.deposit-page .deposit-form button[type="submit"],
+.deposit-page .deposit-submit{
+  min-height:56px;border:0;border-radius:16px;
+  background:linear-gradient(100deg,#3986f0,#16b8d5);color:#071426;font-weight:850
+}
