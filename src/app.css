@@ -84,3 +84,31 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 @media(max-width:560px){.container{padding:20px 15px 34px}.nb-carousel{grid-template-columns:1fr}.nb-banner{min-height:150px}.nb-banner.alt{min-height:130px}.nb-quick{grid-template-columns:repeat(2,1fr)}.nb-stats{grid-template-columns:repeat(2,1fr)}.nb-actions{grid-template-columns:1fr}.service-art{height:125px}.service-name{font-size:14px}.service-info{padding:12px 9px}.order-btn{padding:10px 8px;font-size:10px}.bottomnav{width:calc(100% - 16px)}.navitem{font-size:9px}.navitem .navicon{font-size:19px}.nb-profile{align-items:flex-start}.nb-balance{font-size:32px}}
 
 .service-inactive{opacity:.72}.order-btn:disabled{cursor:not-allowed;opacity:.75;filter:saturate(.55)}
+
+
+/* Écran de dépôt MonCash / NatCash — Nova Boost */
+.deposit-back{border:0;background:transparent;color:#8ebaff;font-weight:750;padding:4px 0 18px;font-size:14px}
+.deposit-balance{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.deposit-balance strong{font-size:20px}
+.deposit-providers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:18px 0}
+.deposit-provider{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;padding:13px 11px;border:1px solid #2a3448;border-radius:17px;background:#111722;color:#f7f8fc}
+.deposit-provider.active{border-color:#4c91ed;background:#14243d;box-shadow:inset 0 0 0 1px #4c91ed35}
+.deposit-provider-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;font-size:18px;font-weight:950;flex:0 0 38px}
+.moncash-mark{background:#e9b9ce;color:#641b45}.natcash-mark{background:#b8dcff;color:#123c69}
+.deposit-provider strong,.deposit-provider small{display:block}.deposit-provider strong{font-size:13px}.deposit-provider small{font-size:10px;color:var(--nb-muted);margin-top:3px}
+.deposit-instructions{display:grid;gap:18px}
+.deposit-step{display:flex;align-items:flex-start;gap:13px}
+.deposit-step>span{width:28px;height:28px;flex:0 0 28px;border-radius:50%;display:grid;place-items:center;background:#1a3458;color:#8dbbff;font-weight:850}
+.deposit-step strong{display:block;font-size:14px}.deposit-step p{margin:3px 0 0;color:var(--nb-muted);font-size:12px;line-height:1.5}
+.deposit-label{display:block;font-size:13px;font-weight:800;margin-bottom:9px}
+.deposit-code-input{width:100%;border:1px solid #34445e;border-radius:14px;background:#090e18;color:#fff;padding:16px;font-size:18px;letter-spacing:2px;outline:none}
+.deposit-code-input:focus{border-color:#5798ff;box-shadow:0 0 0 3px #5798ff20}
+.deposit-code-meta{display:flex;justify-content:space-between;color:var(--nb-muted);font-size:11px;margin:8px 2px 14px}
+.deposit-code-meta strong{color:#8dbbff}
+.deposit-submit{width:100%;padding:15px;font-size:14px}
+.deposit-submit:disabled{opacity:.45;cursor:not-allowed}
+.deposit-message{border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin:0 0 12px;background:#172a4b;color:#b8d6ff}
+.deposit-message.error{background:#48212a;color:#ffc2ce}.deposit-message.success{background:#153a30;color:#9aefd0}
+.deposit-safety{font-size:11px;color:var(--nb-muted);line-height:1.5;margin:12px 2px 0}
+.deposit-warning{border:1px solid #66502b;background:#302617;color:#f0d49b;border-radius:14px;padding:13px;font-size:12px;line-height:1.5}
+@media(max-width:560px){.deposit-providers{gap:8px}.deposit-provider{padding:11px 8px;gap:8px}.deposit-provider-mark{width:34px;height:34px;flex-basis:34px}.deposit-provider strong{font-size:12px}.deposit-provider small{font-size:9px}}
