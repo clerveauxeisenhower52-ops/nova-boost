@@ -75,6 +75,10 @@ function txList(){
     const sign=TX_NEGATIVE.has(t.type)?'-':'+';
     const description=String(t.description||t.type);
     const deposit=description.match(/^Dépôt[ ]+(MonCash|NatCash)[ ]+([0-9]{6,14})$/i);
+    if(t.type==='debit'){
+      const service=description.replace(/^(Achat(?:\\s+de)?(?:\\s+service)?[:：-]?\\s*)/i,'').trim();
+      return `<div class="nb-tx-card nb-tx-purchase"><span class="nb-tx-icon">🛍</span><span class="nb-tx-main"><strong>Achat de service</strong><small>${escapeHtml(live.date(t.created_at))}</small><small class="nb-tx-reference">Service : ${escapeHtml(service||'Achat Nova Boost')}</small></span><span class="nb-tx-amount"><strong>−${escapeHtml(live.htg(t.amount_usd))}</strong><em>✓ Réussi</em></span></div>`;
+    }
     if(t.type==='credit'&&deposit){
       const provider=deposit[1].toLowerCase()==='moncash'?'MonCash':'NatCash';
       const reference=deposit[2];
