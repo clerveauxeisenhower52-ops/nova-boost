@@ -112,3 +112,15 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .deposit-safety{font-size:11px;color:var(--nb-muted);line-height:1.5;margin:12px 2px 0}
 .deposit-warning{border:1px solid #66502b;background:#302617;color:#f0d49b;border-radius:14px;padding:13px;font-size:12px;line-height:1.5}
 @media(max-width:560px){.deposit-providers{gap:8px}.deposit-provider{padding:11px 8px;gap:8px}.deposit-provider-mark{width:34px;height:34px;flex-basis:34px}.deposit-provider strong{font-size:12px}.deposit-provider small{font-size:9px}}
+
+/* Historique des dépôts — présentation premium minimaliste */
+.nb-tx-card{display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid #ffffff10;background:#111722}
+.nb-tx-card:last-child{border-bottom:0}
+.nb-tx-icon{width:42px;height:42px;flex:0 0 42px;border-radius:13px;display:grid;place-items:center;background:#18365b;color:#69a7ff;font-size:23px;font-weight:800}
+.nb-tx-main{min-width:0;flex:1}
+.nb-tx-main strong{display:block;color:#f7f8fc;font-size:14px;font-weight:800}
+.nb-tx-main small{display:block;margin-top:4px;color:var(--nb-muted);font-size:11px;line-height:1.35}
+.nb-tx-main .nb-tx-reference{color:#8995a9}
+.nb-tx-amount{display:flex;flex-direction:column;align-items:flex-end;gap:5px;white-space:nowrap}
+.nb-tx-amount strong{color:#52d6a1;font-size:14px;font-weight:850}
+.nb-tx-amount em{font-style:normal;color:#69d9ad;background:#153a30;border-radius:20px;padding:3px 7px;font-size:10px;font-weight:750}
