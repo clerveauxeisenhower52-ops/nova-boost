@@ -38,7 +38,7 @@ export function homePage({ services, esc }) {
     ['finance','◈','Finance & crypto','Découvre les services financiers disponibles']
   ].map(([key,icon,title,desc])=>`<button class="nbh-category" type="button" data-go="services"><span>${icon}</span><b>${title}</b><small>${desc}</small><i>Explorer →</i></button>`).join('');
   return `<div class="page-shell">
-<section class="nbh-promo" aria-label="Univers Nova Boost">${slides}</section>
+
 
 <section class="nbh-hero nbh-hero-showcase">
   <div class="nbh-hero-art" aria-hidden="true"><span class="nbh-orbit nbh-orbit-one"></span><span class="nbh-orbit nbh-orbit-two"></span><span class="nbh-orbit nbh-orbit-three"></span><span class="nbh-hero-monogram">N</span><span class="nbh-hero-spark">✦</span></div>
@@ -60,20 +60,9 @@ export function homePage({ services, esc }) {
   <div class="nbh-category-grid">${categoryTiles}</div>
 </section>
 
-<section class="nbh-featured">
-  <div class="nbh-section-head"><div><div class="eyebrow">Catalogue</div><h2>Les services à découvrir.</h2><p>Retrouve les services proposés dans ton espace Nova Boost.</p></div><button class="nbh-text-link" type="button" data-go="services">Tout voir ↗</button></div>
-  <div class="nbh-list">${featured}</div>
-</section>
 
-<section class="nbh-wallet">
-  <div class="nbh-wallet-orbit"></div>
-  <div class="nbh-wallet-icon">${ICONS.wallet}</div>
-  <div class="eyebrow">Ton espace de paiement</div>
-  <h2>Ton portefeuille au cœur de l’expérience.</h2>
-  <p>Consulte ton solde, retrouve tes dépôts et tes mouvements, puis utilise les fonctions disponibles dans ton compte.</p>
-  <button type="button" class="nbh-main" data-go="wallet">Accéder au portefeuille <span>→</span></button>
-  <div class="nbh-wallet-points"><span>Solde</span><span>Dépôts</span><span>Historique</span></div>
-</section>
+
+
 
 <section class="nbh-journey">
   <div class="eyebrow">Comment ça marche</div><h2>Tu avances à ton rythme.</h2>
