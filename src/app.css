@@ -6,8 +6,7 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .brandmark{border-radius:11px;background:linear-gradient(135deg,#3986f6,#19c6e6)}
 .balance-pill{padding:5px 12px 5px 6px}
 .container{max-width:1040px;padding:24px 22px 40px}
-.page-shell{animation:nb-enter .22s ease both}
-@keyframes nb-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.page-shell{animation:none!important;opacity:1;transform:none}
 .eyebrow{font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#65a2ff}
 .page-title{font-family:Inter,system-ui,sans-serif;font-weight:850;font-size:clamp(29px,5vw,38px);letter-spacing:-1.2px;line-height:1.08}
 .sub{font-size:15px;line-height:1.55;max-width:690px;margin-bottom:22px}
@@ -248,3 +247,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
   outline:2px solid #72aaff;
   outline-offset:2px;
 }
+
+/* Désactive les animations de réapparition qui provoquent un clignotement lors des rendus */
+.page-shell{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}
