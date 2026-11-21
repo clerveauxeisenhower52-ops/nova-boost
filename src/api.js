@@ -13,6 +13,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 const PIN_RE = /^\d{4}$/;
 const SERVICE_RE = /^[a-z0-9_-]{1,64}$/i;
+const PACK_RE = /^[a-z0-9_-]{1,64}$/i;
 const FILTER_RE = /^[a-z_]{1,30}$/;
 const MAX_BODY_BYTES = 4096;
 
@@ -90,7 +91,8 @@ const STATUS_HTTP = {
   invalid_destination: 400, invalid_status: 400, invalid_codes: 400, self: 400,
   pin_already_set: 409, pin_not_set: 409, invalid_state: 409, invalid_transition: 409, order_not_refundable: 409, no_debit: 409,
   insufficient_funds: 402, wallet_frozen: 423, wallet_missing: 404, not_found: 404, order_not_found: 404,
-  service_unavailable: 404, amount_out_of_range: 400, too_many_attempts: 429, too_many_pending: 429
+  service_unavailable: 404, amount_out_of_range: 400, too_many_attempts: 429, too_many_pending: 429,
+  pack_unavailable: 404, pack_required: 400
 };
 
 function fnResponse(rows, fnName = 'r') {
@@ -166,6 +168,12 @@ async function route(request, env, url) {
     const id = b.id == null ? null : requireUuid(b.id);
     return call(env, userId, sql => sql`SELECT public.nova_notifications_mark_read(${id}::uuid) AS r`);
   }
+  // Packs (prix fixés côté serveur) d'un service : lecture seule, compte connecté requis.
+  if (path === '/api/packs' && method === 'GET') {
+    const service = url.searchParams.get('service') || '';
+    if (!SERVICE_RE.test(service)) throw new ApiError(400, 'invalid_input');
+    return call(env, userId, sql => sql`SELECT public.nova_service_packs(${service}::text) AS r`);
+  }
 
   // ---- PIN (does not move money) ----
   if (path === '/api/pin/status' && method === 'GET') {
@@ -195,8 +203,15 @@ async function route(request, env, url) {
     const requestId = requireUuid(b.request_id);
     const auth = requireUuid(b.pin_authorization, 'pin_required');
     if (typeof b.service_code !== 'string' || !SERVICE_RE.test(b.service_code)) throw new ApiError(400, 'invalid_input');
-    const amount = requireAmount(b.amount_usd);
     const target = b.target && typeof b.target === 'object' && !Array.isArray(b.target) ? b.target : {};
+    // Achat d'un pack : le prix vient de la table service_packs, jamais du client.
+    if (b.pack_code != null) {
+      if (typeof b.pack_code !== 'string' || !PACK_RE.test(b.pack_code)) throw new ApiError(400, 'invalid_input');
+      return call(env, userId, sql => sql`
+        SELECT public.nova_wallet_purchase_pack(${userId}::uuid, ${requestId}::uuid, ${b.service_code},
+          ${b.pack_code}::text, ${JSON.stringify(target)}::jsonb, ${auth}::uuid) AS r`);
+    }
+    const amount = requireAmount(b.amount_usd);
     return call(env, userId, sql => sql`
       SELECT public.nova_wallet_purchase(${userId}::uuid, ${requestId}::uuid, ${b.service_code},
         ${amount}::numeric, ${JSON.stringify(target)}::jsonb, ${auth}::uuid) AS r`);
@@ -304,7 +319,7 @@ async function route(request, env, url) {
 export async function handleApi(request, env) {
   const url = new URL(request.url);
   const owned = ['/api/wallet', '/api/transactions', '/api/orders', '/api/payment-requests', '/api/withdrawals',
-    '/api/gift-codes', '/api/notifications', '/api/pin/', '/api/purchase', '/api/transfer', '/api/withdraw', '/api/admin/'];
+    '/api/gift-codes', '/api/notifications', '/api/pin/', '/api/purchase', '/api/transfer', '/api/withdraw', '/api/admin/', '/api/packs'];
   if (!owned.some(p => url.pathname === p || (p.endsWith('/') ? url.pathname.startsWith(p) : url.pathname.startsWith(p + '/')))) return null;
   try {
     return await route(request, env, url);
