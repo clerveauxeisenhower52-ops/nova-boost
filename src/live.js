@@ -40,7 +40,7 @@ const MESSAGES = {
 };
 export const messageFor = code => MESSAGES[code] || 'Opération impossible pour le moment.';
 
-// ---- JWT from Neon Auth (header Set-Auth-Jwt on get-session), cached until shortly before expiry ----
+// ---- JWT from Neon Auth (data.session.token on getSession, or header Set-Auth-Jwt), cached until shortly before expiry ----
 let jwtCache = { token: null, exp: 0 };
 export function clearSession() { jwtCache = { token: null, exp: 0 }; }
 
@@ -61,7 +61,7 @@ async function getJwt(auth, force = false) {
     const res = await auth.getSession({ fetchOptions: { onSuccess: ctx => { const h = ctx?.response?.headers?.get('set-auth-jwt'); if (isJwt(h)) token = h; } } });
     if (!token) {
       const d = res?.data;
-      token = [d?.session?.jwt, d?.jwt, d?.session?.accessToken, d?.token].find(isJwt) || null;
+      token = [d?.session?.token, d?.session?.jwt, d?.jwt, d?.session?.accessToken, d?.token].find(isJwt) || null;
     }
   } catch (error) { console.warn('getSession a échoué :', error); }
   if (!token && typeof auth.token === 'function') {
