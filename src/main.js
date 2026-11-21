@@ -148,8 +148,17 @@ function depositPage(){
       <button type="button" class="deposit-provider ${nat?'':'active'}" data-deposit-provider="MonCash" aria-pressed="${!nat}"><span class="deposit-provider-mark moncash-mark">M</span><span><strong>MonCash</strong><small>Txn ID · 12 chiffres</small></span></button>
       <button type="button" class="deposit-provider ${nat?'active':''}" data-deposit-provider="NatCash" aria-pressed="${nat}"><span class="deposit-provider-mark natcash-mark">N</span><span><strong>NatCash</strong><small>TransCode · 14 chiffres</small></span></button>
     </div>
+    <section class="nb-card deposit-recipient">
+      <div class="deposit-recipient-heading"><strong>Coordonnées de réception ${nat?'NatCash':'MonCash'}</strong><span class="deposit-recipient-badge">Officiel</span></div>
+      <div class="deposit-recipient-person">
+        <span class="deposit-provider-mark ${nat?'natcash-mark':'moncash-mark'}">${nat?'N':'M'}</span>
+        <div><strong>${nat?'Suzanne Pascal':'Wollens Clerveaux'}</strong><small>${nat?'NatCash':'MonCash'} · Bénéficiaire</small></div>
+      </div>
+      <div class="deposit-recipient-number">${nat?'40034963':'46467495'}</div>
+      <p class="deposit-recipient-note">Vérifie le nom du bénéficiaire avant de confirmer ton paiement.</p>
+    </section>
     <section class="nb-card deposit-instructions">
-      <div class="deposit-step"><span>1</span><div><strong>Effectue ton paiement</strong><p>Utilise uniquement les coordonnées officielles de réception de Nova Boost communiquées par l'administration.</p></div></div>
+      <div class="deposit-step"><span>1</span><div><strong>Effectue ton paiement</strong><p>Envoie ton paiement au numéro officiel affiché ci-dessus et vérifie le nom du bénéficiaire.</p></div></div>
       <div class="deposit-step"><span>2</span><div><strong>Récupère le code dans le SMS</strong><p>${nat?'Ouvre le SMS NatCash et copie le TransCode de 14 chiffres.':'Ouvre le SMS MonCash et copie le Txn ID de 12 chiffres.'}</p></div></div>
       <div class="deposit-step"><span>3</span><div><strong>Vérifie ton dépôt</strong><p>Le montant est extrait du SMS enregistré côté serveur. Ne saisis aucun montant manuellement.</p></div></div>
     </section>
