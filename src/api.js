@@ -196,7 +196,13 @@ async function route(request, env, url) {
     const recRows = await runAs(env, userId, sql => sql`SELECT public.nova_bloodstrike_record_check(${userId}::uuid, ${playerId}::text, ${check.status}::text, ${name}::text) AS r`);
     // Une vérification réussie doit être enregistrée : c'est elle qui autorise l'achat.
     if (recRows?.[0]?.r !== true) return Response.json({ ok: false, status: 'unavailable' }, { headers: NO_STORE });
-    return Response.json({ ok: true, status: check.status, player_name: name }, { headers: NO_STORE });
+    if (check.status === 'valid') {
+      return Response.json({ ok: true, status: 'valid', player_name: name }, { headers: NO_STORE });
+    }
+    return Response.json({
+      ok: false,
+      status: check.status === 'invalid' ? 'player_not_found' : 'id_not_verified'
+    }, { headers: NO_STORE });
   }
 
   // ---- PIN (does not move money) ----
