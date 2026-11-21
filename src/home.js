@@ -1,5 +1,6 @@
 import './home.css';
 import './extras.js';
+import './admin.js';
 
 // Accueil et liste des services de Nova Boost, repris de la structure de l’accueil du site Cash Boost.
 const CAT = { finance: 'Finance et crypto', games: 'Jeux', gift: 'Carte cadeau' };
