@@ -112,6 +112,10 @@ function requireFinancialOps(env) {
   if (env.FINANCIAL_OPS_ENABLED !== 'true') throw new ApiError(503, 'operations_disabled');
 }
 
+function requireDepositsEnabled(env) {
+  if (env.DEPOSITS_ENABLED !== 'true') throw new ApiError(503, 'operations_disabled');
+}
+
 function requireUuid(value, code = 'invalid_input') {
   if (typeof value !== 'string' || !UUID_RE.test(value)) throw new ApiError(400, code);
   return value;
@@ -220,7 +224,7 @@ async function route(request, env, url) {
   // Dépôt MonCash / NatCash : le client colle le code du SMS (Txn ID 12 chiffres, TransCode 14 chiffres).
   // Le montant vient toujours du SMS enregistré côté serveur, jamais du client (voir db/migrations/0009_sms_deposits.sql).
   if (path === '/api/deposit/sms' && method === 'POST') {
-    requireFinancialOps(env);
+    requireDepositsEnabled(env);
     const b = await readJson(request);
     const provider = typeof b.provider === 'string' ? b.provider.trim() : '';
     if (!/^(moncash|natcash)$/i.test(provider)) throw new ApiError(400, 'invalid_code');
