@@ -149,13 +149,18 @@ function depositPage(){
       <button type="button" class="deposit-provider ${nat?'active':''}" data-deposit-provider="NatCash" aria-pressed="${nat}"><span class="deposit-provider-mark natcash-mark">N</span><span><strong>NatCash</strong><small>TransCode · 14 chiffres</small></span></button>
     </div>
     <section class="nb-card deposit-recipient">
-      <div class="deposit-recipient-heading"><strong>Coordonnées de réception ${nat?'NatCash':'MonCash'}</strong><span class="deposit-recipient-badge">Officiel</span></div>
-      <div class="deposit-recipient-person">
-        <span class="deposit-provider-mark ${nat?'natcash-mark':'moncash-mark'}">${nat?'N':'M'}</span>
-        <div><strong>${nat?'Suzanne Pascal':'Wollens Clerveaux'}</strong><small>${nat?'NatCash':'MonCash'} · Bénéficiaire</small></div>
+      <div class="deposit-recipient-heading">
+        <div><small>Nom du compte</small><strong>${nat?'Suzanne Pascal':'Wollens Clerveaux'}</strong></div>
+        <span class="deposit-recipient-badge">Compte officiel</span>
       </div>
-      <div class="deposit-recipient-number">${nat?'40034963':'46467495'}</div>
-      <p class="deposit-recipient-note">Vérifie le nom du bénéficiaire avant de confirmer ton paiement.</p>
+      <div class="deposit-recipient-account">
+        <div><small>Numéro du compte</small><strong class="deposit-recipient-number">${nat?'40034963':'46467495'}</strong></div>
+        <button type="button" class="deposit-copy-button" data-copy-deposit-number="${nat?'40034963':'46467495'}" aria-label="Copier le numéro ${nat?'NatCash':'MonCash'}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>
+          <span>Copier</span>
+        </button>
+      </div>
+      <p class="deposit-recipient-note" id="depositCopyStatus" role="status" aria-live="polite">Vérifie le nom du bénéficiaire avant de confirmer ton paiement.</p>
     </section>
     <section class="nb-card deposit-instructions">
       <div class="deposit-step"><span>1</span><div><strong>Effectue ton paiement</strong><p>Envoie ton paiement au numéro officiel affiché ci-dessus et vérifie le nom du bénéficiaire.</p></div></div>
@@ -229,6 +234,16 @@ function render(){
   document.getElementById('depositBtn')?.addEventListener('click',()=>{depositProvider='MonCash';depositCode='';depositMessage='';depositMessageType='';setTab('deposit');});
   app.querySelectorAll('[data-back-wallet]').forEach(b=>b.addEventListener('click',()=>setTab('wallet')));
   app.querySelectorAll('[data-deposit-provider]').forEach(b=>b.addEventListener('click',()=>{depositProvider=b.dataset.depositProvider;depositCode='';depositMessage='';depositMessageType='';render();}));
+  app.querySelectorAll('[data-copy-deposit-number]').forEach(b=>b.addEventListener('click',async()=>{
+    const number=b.dataset.copyDepositNumber;
+    const status=document.getElementById('depositCopyStatus');
+    try{
+      if(navigator.clipboard&&window.isSecureContext) await navigator.clipboard.writeText(number);
+      else {const field=document.createElement('textarea');field.value=number;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();const copied=document.execCommand('copy');field.remove();if(!copied)throw new Error('copy_failed');}
+      if(status)status.textContent='Numéro copié : '+number;
+      b.querySelector('span').textContent='Copié';
+    }catch(_){if(status)status.textContent='Copie impossible. Sélectionne le numéro manuellement.';}
+  }));
   const depositInput=document.getElementById('depositCode');
   if(depositInput)depositInput.addEventListener('input',e=>{depositCode=e.target.value.replace(/\D/g,'').slice(0,depositProvider==='NatCash'?14:12);e.target.value=depositCode;const count=document.getElementById('depositCodeCount');if(count)count.textContent=depositCode.length+'/'+(depositProvider==='NatCash'?14:12);const submit=document.getElementById('depositVerify');if(submit)submit.disabled=depositBusy||depositCode.length!==(depositProvider==='NatCash'?14:12);});
   document.getElementById('depositVerify')?.addEventListener('click',submitSmsDeposit);
