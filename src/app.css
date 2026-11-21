@@ -163,3 +163,9 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .wallet-modern .nb-stats .nb-stat:nth-child(3) strong{color:#b99aff}
 .wallet-modern .nb-stats .nb-stat:nth-child(4){background:#332719;border-color:#93652c}
 .wallet-modern .nb-stats .nb-stat:nth-child(4) strong{color:#ffb45c}
+
+/* Portefeuille mobile — statistiques plus compactes */
+.wallet-modern .nb-stats{gap:10px;margin:13px 0}
+.wallet-modern .nb-stats .nb-stat{padding:13px 10px;border-radius:16px}
+.wallet-modern .nb-stats .nb-stat strong{font-size:20px;line-height:1.15}
+.wallet-modern .nb-stats .nb-stat span{font-size:11px;line-height:1.3}
