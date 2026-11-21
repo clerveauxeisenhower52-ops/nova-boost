@@ -46,7 +46,7 @@ function setTab(tab){
   const protectedTabs=['orders','gifts','wallet','account','deposit'];
   if(!currentUser&&protectedTabs.includes(tab)){pendingTab=tab;openAuth('login');return;}
   activeTab=tab;document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===(tab==='deposit'?'wallet':tab)));
-  render();window.scrollTo({top:0,behavior:'instant'});
+  render();window.scrollTo({left:0,top:0,behavior:'instant'});
   try{sessionStorage.setItem('nova_last_tab',tab);}catch(_){}
 }
 
