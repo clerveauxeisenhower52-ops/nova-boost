@@ -217,3 +217,10 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
   min-height:56px;border:0;border-radius:16px;
   background:linear-gradient(100deg,#3986f0,#16b8d5);color:#071426;font-weight:850
 }
+
+
+/* Empêche le décalage horizontal lors du changement d'onglet */
+html,body{width:100%;max-width:100%;overflow-x:clip}
+#app,.container,.page-shell{min-width:0;max-width:100%}
+.bottomnav{left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 24px),900px)}
+.bottomnav .navitem{min-width:0;width:100%}
