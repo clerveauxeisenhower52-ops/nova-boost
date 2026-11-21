@@ -54,13 +54,9 @@ async function handlePublicServices(request, env) {
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
   if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503 });
   const sql = neon(env.DATABASE_URL);
-  const rows = await sql`
-    SELECT code, name, category, description, is_active, display_order,
-           min_amount_usd, max_amount_usd
-    FROM public.services
-    ORDER BY display_order ASC, name ASC
-  `;
-  return Response.json({ services: rows }, {
+  // Only active, non-sensitive catalogue columns, through a SECURITY DEFINER function.
+  const rows = await sql`SELECT public.list_active_services() AS services`;
+  return Response.json({ services: rows[0]?.services ?? [] }, {
     headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
   });
 }
@@ -107,7 +103,9 @@ export default {
       }
     }
     if (url.pathname.startsWith('/api/')) {
-      const apiResponse = await handleApi(request, env);
+      // Authenticated routes use their own secret: a login role that is a member of
+      // nova_boost_api and nova_boost_app (the webhook role cannot assume them).
+      const apiResponse = await handleApi(request, { ...env, DATABASE_URL: env.API_DATABASE_URL });
       if (apiResponse) return apiResponse;
       return Response.json({ ok: false, status: 'not_found' }, { status: 404 });
     }
