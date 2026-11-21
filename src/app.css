@@ -153,3 +153,13 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .wallet-shortcut-withdraw .wallet-shortcut-icon{background:#50391f;color:#ffb45c}
 .wallet-shortcut-buy{background:linear-gradient(145deg,#342440,#261b32);border-color:#8652b5}
 .wallet-shortcut-buy .wallet-shortcut-icon{background:#49305e;color:#d3a0ff}
+
+/* Statistiques portefeuille — quatre cartes à couleurs attribuées */
+.wallet-modern .nb-stats .nb-stat:nth-child(1){background:#111c2d;border-color:#28568c}
+.wallet-modern .nb-stats .nb-stat:nth-child(1) strong{color:#58a6ff}
+.wallet-modern .nb-stats .nb-stat:nth-child(2){background:#102a26;border-color:#247c60}
+.wallet-modern .nb-stats .nb-stat:nth-child(2) strong{color:#4dd6a0}
+.wallet-modern .nb-stats .nb-stat:nth-child(3){background:#28213a;border-color:#6650a5}
+.wallet-modern .nb-stats .nb-stat:nth-child(3) strong{color:#b99aff}
+.wallet-modern .nb-stats .nb-stat:nth-child(4){background:#332719;border-color:#93652c}
+.wallet-modern .nb-stats .nb-stat:nth-child(4) strong{color:#ffb45c}
