@@ -220,7 +220,11 @@ async function submitSmsDeposit(){
 function render(){
   const pages={home:homePage,services:servicesPage,orders:ordersPage,gifts:giftsPage,wallet:walletPage,deposit:depositPage,account:accountPage};
   app.innerHTML=(pages[activeTab]||homePage)();
-  headerBalance.textContent=accountState==='ready'&&account?.wallet?live.htg(account.wallet.balance_usd):'Portefeuille';
+  if(accountState==='loading'){
+    headerBalance.innerHTML='<span class="header-balance-loading" role="status" aria-label="Chargement du portefeuille"></span>';
+  }else{
+    headerBalance.textContent=accountState==='ready'&&account?.wallet?live.htg(account.wallet.balance_usd):'Portefeuille';
+  }
   app.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.go)));
   app.querySelectorAll('[data-auth]').forEach(b=>b.addEventListener('click',()=>openAuth(b.dataset.auth)));
   app.querySelectorAll('[data-info]').forEach(b=>b.addEventListener('click',()=>info(b.dataset.info)));
@@ -283,4 +287,4 @@ authForm.addEventListener('submit',async e=>{
   }catch(error){showNotice(error.message||'Une erreur est survenue.',true);}
   finally{authSubmit.disabled=false;authSubmit.textContent=modalMode==='signup'?'Créer mon compte':'Se connecter';}
 });
-(async()=>{render();try{const response=await fetch('https://nova-boost-auth-hook.cashboost0.workers.dev/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;render();if(currentUser)refreshAccount();}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
+(async()=>{accountState='loading';render();try{const response=await fetch('https://nova-boost-auth-hook.cashboost0.workers.dev/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;if(currentUser)refreshAccount();else{accountState='idle';render();}}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
