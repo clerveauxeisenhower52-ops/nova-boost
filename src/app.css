@@ -143,3 +143,13 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 
 .wallet-shortcut-buy .wallet-buy-icon{background:#30264f;color:#c09aff}
 .wallet-buy-icon svg{width:27px;height:27px;display:block}
+
+/* Palette distincte des raccourcis du portefeuille */
+.wallet-shortcut-deposit{background:linear-gradient(145deg,#142f48,#12263b);border-color:#287cb5}
+.wallet-shortcut-deposit .wallet-shortcut-icon{background:#193f60;color:#55b8ff}
+.wallet-shortcut-transfer{background:linear-gradient(145deg,#252344,#1b1c35);border-color:#6655b5}
+.wallet-shortcut-transfer .wallet-shortcut-icon{background:#34305f;color:#a99aff}
+.wallet-shortcut-withdraw{background:linear-gradient(145deg,#382b1e,#2a2119);border-color:#a87535}
+.wallet-shortcut-withdraw .wallet-shortcut-icon{background:#50391f;color:#ffb45c}
+.wallet-shortcut-buy{background:linear-gradient(145deg,#342440,#261b32);border-color:#8652b5}
+.wallet-shortcut-buy .wallet-shortcut-icon{background:#49305e;color:#d3a0ff}
