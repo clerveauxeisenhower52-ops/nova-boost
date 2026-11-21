@@ -63,27 +63,27 @@ const ORDER_NEXT = {
 };
 const statusButtons = o => (ORDER_NEXT[o.status] || []).map(([s, label, cls]) => button('ord_status', o.id, label, cls, `data-status="${s}"`)).join('');
 
-function payments(list) {
+function payments(list, permissions = {}) {
   if (!list.length) return '<div class="nba-empty">Aucune demande de dépôt en attente.</div>';
-  return list.map(p => `<div class="nba-card"><div class="nba-line"><b>${esc(htg(p.amount_usd))}</b><span class="nba-tag">${esc(p.method || '')}</span></div><div class="nba-meta">${who(p)} · ${esc(date(p.created_at))}${p.reference ? `<br>Référence : ${esc(p.reference)}` : ''}</div><div class="nba-acts">${button('pay_approve', p.id, 'Approuver', 'ok')}${button('pay_reject', p.id, 'Rejeter', 'bad')}</div></div>`).join('');
+  return list.map(p => `<div class="nba-card"><div class="nba-line"><b>${esc(htg(p.amount_usd))}</b><span class="nba-tag">${esc(p.method || '')}</span></div><div class="nba-meta">${who(p)} · ${esc(date(p.created_at))}${p.reference ? `<br>Référence : ${esc(p.reference)}` : ''}</div><div class="nba-acts">${permissions.can_finance_actions ? button('pay_approve', p.id, 'Approuver', 'ok') + button('pay_reject', p.id, 'Rejeter', 'bad') : '<span class="nba-meta">Consultation uniquement</span>'}</div></div>`).join('');
 }
 
-function withdrawals(list) {
+function withdrawals(list, permissions = {}) {
   if (!list.length) return '<div class="nba-empty">Aucun retrait en attente.</div>';
-  return list.map(w => `<div class="nba-card"><div class="nba-line"><b>${esc(htg(w.amount_usd))}</b><span class="nba-tag">${esc(w.network || '')} · ${w.status === 'processing' ? 'En cours' : 'En attente'}</span></div><div class="nba-meta">${who(w)} · ${esc(date(w.created_at))}<br>Destination : ${esc(w.destination || '')}</div><div class="nba-acts">${w.status === 'pending' ? button('wd_lock', w.id, 'Verrouiller', 'ok') : button('wd_complete', w.id, 'Marquer payé', 'ok', w.payout_nonce ? '' : 'disabled')}${button('wd_fail', w.id, 'Échec + remboursement', 'bad')}</div></div>`).join('');
+  return list.map(w => `<div class="nba-card"><div class="nba-line"><b>${esc(htg(w.amount_usd))}</b><span class="nba-tag">${esc(w.network || '')} · ${w.status === 'processing' ? 'En cours' : 'En attente'}</span></div><div class="nba-meta">${who(w)} · ${esc(date(w.created_at))}<br>Destination : ${esc(w.destination || '')}</div><div class="nba-acts">${permissions.can_finance_actions ? (w.status === 'pending' ? button('wd_lock', w.id, 'Verrouiller', 'ok') : button('wd_complete', w.id, 'Marquer payé', 'ok', w.payout_nonce ? '' : 'disabled')) + button('wd_fail', w.id, 'Échec + remboursement', 'bad') : '<span class="nba-meta">Consultation uniquement</span>'}</div></div>`).join('');
 }
 
-function orders(list) {
+function orders(list, permissions = {}) {
   if (!list.length) return '<div class="nba-empty">Aucune commande à traiter.</div>';
   return list.map(o => {
     const target = o.target && typeof o.target === 'object' ? (o.target.account ?? JSON.stringify(o.target)) : (o.target ?? '');
-    return `<div class="nba-card"><div class="nba-line"><b>${esc(o.service_name || o.service_code || 'Commande')} · ${esc(htg(o.amount_usd))}</b><span class="nba-tag">${esc(o.status)}</span></div><div class="nba-meta">${who(o)} · ${esc(date(o.created_at))}${target ? `<br>Compte visé : ${esc(target)}` : ''}</div><div class="nba-acts">${statusButtons(o)}${o.service_category === 'gift' ? button('ord_codes', o.id, 'Livrer les codes', 'ok') : ''}${button('ord_refund', o.id, 'Rembourser', 'bad')}</div></div>`;
+    return `<div class="nba-card"><div class="nba-line"><b>${esc(o.service_name || o.service_code || 'Commande')} · ${esc(htg(o.amount_usd))}</b><span class="nba-tag">${esc(o.status)}</span></div><div class="nba-meta">${who(o)} · ${esc(date(o.created_at))}${target ? `<br>Compte visé : ${esc(target)}` : ''}</div><div class="nba-acts">${permissions.can_manage_orders ? statusButtons(o) + (o.service_category === 'gift' ? button('ord_codes', o.id, 'Livrer les codes', 'ok') : '') : ''}${permissions.can_finance_actions ? button('ord_refund', o.id, 'Rembourser', 'bad') : ''}${!permissions.can_manage_orders && !permissions.can_finance_actions ? '<span class="nba-meta">Consultation uniquement</span>' : ''}</div></div>`;
   }).join('');
 }
 
-function services(list) {
+function services(list, permissions = {}) {
   if (!list.length) return '<div class="nba-empty">Aucun service.</div>';
-  return list.map(s => `<div class="nba-sw"><div><b>${esc(s.name)}</b><div class="nba-meta">${esc(s.code)} · ${s.is_active ? 'Actif' : 'Inactif'}</div></div>${button('svc_toggle', s.code, s.is_active ? 'Désactiver' : 'Activer', s.is_active ? 'bad' : 'ok', `data-active="${s.is_active ? '0' : '1'}"`)}</div>`).join('');
+  return list.map(s => `<div class="nba-sw"><div><b>${esc(s.name)}</b><div class="nba-meta">${esc(s.code)} · ${s.is_active ? 'Actif' : 'Inactif'}</div></div>${permissions.can_manage_services ? button('svc_toggle', s.code, s.is_active ? 'Désactiver' : 'Activer', s.is_active ? 'bad' : 'ok', `data-active="${s.is_active ? '0' : '1'}"`) : '<span class="nba-meta">Consultation uniquement</span>'}</div>`).join('');
 }
 
 function stats(o) {
@@ -116,7 +116,7 @@ export async function openAdmin() {
       return;
     }
     const d = q.data;
-    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [])}<h2>Retraits</h2>${withdrawals(d.withdrawals || [])}<h2>Commandes à traiter</h2>${orders(d.orders || [])}<h2>Services</h2>${services(d.services || [])}</div>`;
+    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter</h2>${orders(d.orders || [], d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
     root.querySelector('#nbaBack').onclick = close;
     root.querySelector('#nbaRefresh').onclick = () => { note = ''; load(); };
   }
