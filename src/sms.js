@@ -76,8 +76,32 @@ export async function handleSmsIngest(request, env) {
   const provided = request.headers.get('x-internal-secret') || '';
   if (!(await safeEqual(provided, env.SMS_WEBHOOK_SECRET))) return json({ ok: false, status: 'unauthorized' }, 401);
 
-  const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return json({ ok: false, status: 'payload_too_large' }, 413);
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) return json({ ok: false, status: 'payload_too_large' }, 413);
+  if (!request.body) return json({ ok: false, status: 'invalid_json' }, 400);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return json({ ok: false, status: 'payload_too_large' }, 413);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  let raw;
+  try { raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { return json({ ok: false, status: 'invalid_json' }, 400); }
   let body;
   try { body = JSON.parse(raw); } catch { return json({ ok: false, status: 'invalid_json' }, 400); }
 
