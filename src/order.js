@@ -3,7 +3,7 @@
 // tant que FINANCIAL_OPS_ENABLED n'est pas à true sur le Worker.
 // Si le service a des packs (table service_packs), le prix vient du serveur : le client n'envoie que le code du pack.
 // Blood Strike : l'ID joueur doit être vérifié (/api/bloodstrike/validate) avant l'achat ; le serveur l'impose aussi.
-// Monnaie : HTG (la clé JSON amount_usd garde son ancien nom mais contient des gourdes).
+// Monnaie : HTG. Le nom historique amount_usd n'est plus utilisé côté client.
 import { api, askForm, esc, htg, messageFor } from './live.js';
 
 const PIN_RE = /^\d{4}$/;
@@ -257,7 +257,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       const key = `${service.code}|${pk ? `pack:${pk.code}` : amount}|${target}`;
       if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
       const body = { request_id: reqId, service_code: service.code, target: isBS ? { player_id: target } : { account: target }, pin_authorization: a.authorization };
-      if (pk) body.pack_code = pk.code; else body.amount_usd = amount;
+      if (pk) body.pack_code = pk.code; else body.amount_htg = amount;
       const buy = await api(auth, '/api/purchase', { method: 'POST', body });
       if (!buy.data?.ok) return msg(msgOf(buy.data?.status));
       reqId = null;
