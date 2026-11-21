@@ -2,6 +2,7 @@ import './app.css';
 import { createAuthClient } from '@neon/neon-js/auth';
 import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
+import { openOrder } from './order.js';
 
 const auth = createAuthClient('https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
 const app = document.getElementById('app');
@@ -86,7 +87,18 @@ async function runFlow(label,fn){
   try{const r=await fn();if(r.message)info(r.message);if(r.refresh)await refreshAccount();}
   catch(error){console.error(`${label} Nova Boost :`,error);info(live.messageFor('server_error'));}
 }
-const startPurchase=code=>{const service=services.find(s=>s.code===code);if(service)runFlow('Achat',()=>live.runPurchase({auth,service}));};
+// Achat : page de commande plein écran (montant, identifiant du compte, paiement avec le solde + PIN).
+const startPurchase=code=>{
+  const service=services.find(s=>s.code===code);
+  if(!service)return;
+  if(!currentUser){openAuth('login');return;}
+  openOrder({
+    auth,service,
+    getBalance:()=>accountState==='ready'&&account?.wallet?Number(account.wallet.balance_usd):null,
+    onPaid:refreshAccount,
+    onAddFunds:()=>setTab('wallet')
+  });
+};
 
 function serviceSections(){
   const filtered=services.filter(s=>(activeCategory==='all'||s.category===activeCategory)&&s.name.toLowerCase().includes(searchText.toLowerCase()));
