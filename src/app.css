@@ -235,3 +235,16 @@ html,body{width:100%;max-width:100%;overflow-x:clip}
  .bottomnav .navitem .navicon{flex-basis:36px;width:36px;height:34px;min-width:36px}
  .bottomnav .navitem .navicon svg{width:20px;height:20px}
 }
+
+
+/* Supprime le flash bleu natif au toucher sur tout Nova Boost */
+a,button,[role="button"],input,select,textarea,label,summary,
+.navitem,.chip,.nb-filter button,.nb-setting{
+  -webkit-tap-highlight-color:transparent;
+}
+/* Conserve un repère de focus clavier accessible, sans flash au simple toucher */
+a:focus-visible,button:focus-visible,[role="button"]:focus-visible,
+input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid #72aaff;
+  outline-offset:2px;
+}
