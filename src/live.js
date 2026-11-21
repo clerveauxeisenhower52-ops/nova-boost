@@ -209,7 +209,7 @@ export async function runPurchase({ auth, service }) {
   if (!a.ok) return a;
   const buy = await api(auth, '/api/purchase', {
     method: 'POST',
-    body: { request_id: crypto.randomUUID(), service_code: service.code, amount_usd: order.amount, target: { account: order.target }, pin_authorization: a.authorization }
+    body: { request_id: crypto.randomUUID(), service_code: service.code, amount_htg: order.amount, target: { account: order.target }, pin_authorization: a.authorization }
   });
   if (!buy.data?.ok) return fail(buy.data);
   return { ok: true, refresh: true, message: `Commande enregistrée. Nouveau solde : ${htg(buy.data.balance_usd)}.` };
