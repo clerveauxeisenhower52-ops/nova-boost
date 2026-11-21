@@ -1,6 +1,7 @@
 import './app.css';
 import { createAuthClient } from '@neon/neon-js/auth';
 import * as live from './live.js';
+import { homePage as homeView, serviceRow } from './home.js';
 
 const auth = createAuthClient('https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
 const app = document.getElementById('app');
@@ -87,13 +88,12 @@ async function runFlow(label,fn){
 }
 const startPurchase=code=>{const service=services.find(s=>s.code===code);if(service)runFlow('Achat',()=>live.runPurchase({auth,service}));};
 
-function serviceCard(s){return `<article class="service-card ${s.isActive?'':'service-inactive'}"><div class="service-art ${s.style}"><span class="art-symbol">${escapeHtml(s.symbol)}</span></div><div class="service-info"><h3 class="service-name">${escapeHtml(s.name)} ${s.auto?'<span class="tag">Auto</span>':''}</h3><button class="order-btn" data-service="${escapeHtml(s.code)}" ${s.isActive?'':'disabled'}>${s.isActive?'COMMANDER':'BIENTÔT DISPONIBLE'}</button></div></article>`;}
 function serviceSections(){
   const filtered=services.filter(s=>(activeCategory==='all'||s.category===activeCategory)&&s.name.toLowerCase().includes(searchText.toLowerCase()));
-  const section=(cat,title)=>`<h2 class="section-title">${title}</h2><div class="service-grid">${filtered.filter(s=>s.category===cat).map(serviceCard).join('')||'<div class="empty">Aucun service trouvé.</div>'}</div>`;
+  const section=(cat,title)=>`<h2 class="section-title">${title}</h2><div class="nbh-list">${filtered.filter(s=>s.category===cat).map(s=>serviceRow(s,escapeHtml)).join('')||'<div class="empty">Aucun service trouvé.</div>'}</div>`;
   return `<label class="search-label" for="serviceSearch">Trouver un service</label><input class="search" id="serviceSearch" placeholder="⌕  Rechercher un service..." value="${escapeHtml(searchText)}"><p class="hint">Recherche parmi les services disponibles.</p><div class="chips"><button class="chip ${activeCategory==='all'?'active':''}" data-category="all">Tout</button><button class="chip ${activeCategory==='finance'?'active':''}" data-category="finance">💱 Échange</button><button class="chip ${activeCategory==='games'?'active':''}" data-category="games">🎮 Jeux</button><button class="chip ${activeCategory==='gift'?'active':''}" data-category="gift">🎁 Gift Card</button></div>${activeCategory==='all'||activeCategory==='finance'?section('finance','FINANCE ET CRYPTO'):''}${activeCategory==='all'||activeCategory==='games'?section('games','JEUX'):''}${activeCategory==='all'||activeCategory==='gift'?section('gift','GIFT CARD'):''}`;
 }
-function homePage(){return `<div class="page-shell"><div class="eyebrow">Bienvenue sur Nova Boost</div><h1 class="page-title">Tout ton univers numérique, au même endroit.</h1><p class="sub">Accède à tes services, consulte ton portefeuille et retrouve tes commandes depuis une seule interface.</p><div class="nb-carousel"><article class="nb-banner"><small>Nova Boost · Services numériques</small><h2>Recharge tes services en toute simplicité.</h2><p>Retrouve tes services favoris dans un espace unique.</p><button data-go="services">Découvrir les services ↗</button></article><article class="nb-banner alt"><small>Ton espace personnel</small><h2>Commandes et portefeuille réunis.</h2><p>Connecte-toi pour accéder à tes informations.</p><button data-auth="login">Se connecter</button></article></div><div class="nb-quick"><button data-go="services"><span>▦</span>Services</button><button data-go="orders"><span>▤</span>Commandes</button><button data-go="gifts"><span>♙</span>Gift Codes</button><button data-go="wallet"><span>▣</span>Portefeuille</button></div><h2 class="section-title">Services populaires</h2><div class="service-grid">${services.slice(0,4).map(serviceCard).join('')}</div></div>`;}
+function homePage(){return homeView({services,esc:escapeHtml});}
 function servicesPage(){return `<div class="page-shell"><div class="eyebrow">Catalogue</div><h1 class="page-title">Nos services</h1><p class="sub">Choisis un service et retrouve son parcours de commande.</p>${serviceSections()}</div>`;}
 function walletPage(){
   const ready=accountState==='ready'&&account?.wallet;
