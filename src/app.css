@@ -322,3 +322,69 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 
 /* Icônes SVG cohérentes dans la page compte */
 .account-row-icon svg,.account-metric-icon svg,.account-security-heading svg{display:block;width:21px;height:21px;flex:none}.account-metric-icon svg{width:17px;height:17px}.account-row-icon{display:grid;place-items:center}.account-row-arrow{display:grid;place-items:center;width:20px;height:24px;flex:0 0 20px;font-size:22px;line-height:1}.account-security-heading span svg{width:18px;height:18px}
+
+
+/* Alignement strict des lignes et icônes du compte */
+.account-group .account-row{
+  box-sizing:border-box;
+  min-height:78px;
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) 20px;
+  align-items:center;
+  column-gap:14px;
+  width:100%;
+  padding:12px 15px;
+  margin:0;
+  text-decoration:none;
+  vertical-align:middle;
+}
+.account-group .account-row-icon{
+  box-sizing:border-box;
+  width:42px;
+  height:42px;
+  min-width:42px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  justify-self:center;
+  align-self:center;
+  margin:0;
+  padding:0;
+  line-height:0;
+}
+.account-group .account-row-icon svg{
+  width:21px;
+  height:21px;
+  display:block;
+  flex:0 0 21px;
+}
+.account-group .account-row-copy{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-self:center;
+  gap:4px;
+  margin:0;
+  padding:0;
+  text-align:left;
+}
+.account-group .account-row-copy strong,
+.account-group .account-row-copy small{
+  margin:0;
+  padding:0;
+  line-height:1.35;
+  text-align:left;
+}
+.account-group .account-row-arrow{
+  width:20px;
+  height:24px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  justify-self:end;
+  align-self:center;
+  margin:0;
+  padding:0;
+  line-height:1;
+}
