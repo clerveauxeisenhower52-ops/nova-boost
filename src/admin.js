@@ -208,8 +208,8 @@ async function ensureButton() {
     if (!again || document.getElementById('nbAdminBtn')) return;
     const btn = document.createElement('button');
     btn.id = 'nbAdminBtn';
-    btn.className = 'nb-setting';
-    btn.innerHTML = '<span class="nb-list-icon">⚙</span><span class="detail"><strong>Espace admin</strong><small>Dépôts, retraits, commandes et services</small></span><span class="arrow">›</span>';
+    btn.className = 'account-row nb-setting';
+    btn.innerHTML = '<span class="account-row-icon blue"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.03a1.7 1.7 0 0 0-1.85.35l-.07.06h-3.4l-.02-.09a1.7 1.7 0 0 0-1.34-1.34l-.09-.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 10 14.0l-.03-.08v-3.4l.09-.02a1.7 1.7 0 0 0 1.34-1.34l.02-.09h3.4l.07.06a1.7 1.7 0 0 0 1.85.35l.08-.03 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 15Z"/></svg></span><span class="account-row-copy"><strong>Espace admin</strong><small>Dépôts, retraits, commandes et services</small></span><span class="account-row-arrow" aria-hidden="true">›</span>';
     btn.addEventListener('click', () => openAdmin());
     again.before(btn);
   } finally { probing = false; }
