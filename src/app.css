@@ -140,3 +140,6 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .wallet-shortcut-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#1d3556;color:#69baff;font-size:25px;font-weight:700}
 .wallet-shortcut-deposit{background:linear-gradient(145deg,#18375c,#142b48);border-color:#31527a}
 .wallet-modern .nb-stats{margin-top:6px}
+
+.wallet-shortcut-buy .wallet-buy-icon{background:#30264f;color:#c09aff}
+.wallet-buy-icon svg{width:27px;height:27px;display:block}
