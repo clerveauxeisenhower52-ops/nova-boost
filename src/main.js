@@ -74,7 +74,7 @@ function txList(){
     const k=TX_KIND[t.type]||['•',''];
     const sign=TX_NEGATIVE.has(t.type)?'-':'+';
     const description=String(t.description||t.type);
-    const deposit=description.match(/^Dépôt\\s+(MonCash|NatCash)\\s+(\\d{6,14})$/i);
+    const deposit=description.match(/^Dépôt[ ]+(MonCash|NatCash)[ ]+([0-9]{6,14})$/i);
     if(t.type==='credit'&&deposit){
       const provider=deposit[1][0].toUpperCase()+deposit[1].slice(1).toLowerCase();
       const reference=deposit[2];
