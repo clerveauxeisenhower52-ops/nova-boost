@@ -10,7 +10,7 @@ Portés du flux Cash Boost (fonction Supabase `receive-sms` + RPC `wallet_deposi
 
 ## Secrets du Worker à configurer (staging)
 - `SMS_WEBHOOK_SECRET` : secret partagé avec l'application qui transfère les SMS (valeur à choisir, jamais dans le dépôt).
-- `BACKEND_DATABASE_URL` : déjà utilisé par la livraison Blood Strike (rôle `nova_boost_backend`).
+- `API_DATABASE_URL` : secret existant du Worker ; la route passe en rôle restreint `nova_boost_api` pour appeler `nova_sms_ingest`.
 - `FINANCIAL_OPS_ENABLED=true` : requis pour que `/api/deposit/sms` crédite (désactivé par défaut).
 
 ## Réponses de `/api/deposit/sms`
