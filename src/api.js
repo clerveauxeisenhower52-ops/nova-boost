@@ -335,7 +335,8 @@ async function route(request, env, url) {
     const b = await readJson(request);
     if (m[2] === 'complete') {
       const ref = requireText(b.provider_reference, 200);
-      return call(env, userId, sql => sql`SELECT public.nova_admin_withdrawal_complete(${id}::uuid, ${ref}) AS r`);
+      const payoutNonce = requireUuid(b.payout_nonce, 'invalid_payout_nonce');
+      return call(env, userId, sql => sql`SELECT public.nova_admin_withdrawal_complete(${id}::uuid, ${ref}, ${payoutNonce}::uuid) AS r`);
     }
     const reason = typeof b.reason === 'string' ? b.reason.slice(0, 200) : '';
     return call(env, userId, sql => sql`SELECT public.nova_admin_withdrawal_fail(${id}::uuid, ${reason}) AS r`);
