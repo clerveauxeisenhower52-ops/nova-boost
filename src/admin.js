@@ -56,6 +56,13 @@ function injectStyle() {
 const who = x => esc(x.email || 'Client');
 const button = (act, id, label, cls = '', extra = '') => `<button type="button" class="nba-btn ${cls}" data-act="${act}" data-id="${esc(id)}" ${extra}>${label}</button>`;
 
+// Transitions de statut autorisées par la fonction SQL nova_admin_order_status.
+const ORDER_NEXT = {
+  pending: [['processing', 'Mettre en cours', 'ok'], ['failed', 'Échec', 'bad'], ['cancelled', 'Annuler', 'bad']],
+  processing: [['completed', 'Terminer', 'ok'], ['failed', 'Échec', 'bad'], ['cancelled', 'Annuler', 'bad']]
+};
+const statusButtons = o => (ORDER_NEXT[o.status] || []).map(([s, label, cls]) => button('ord_status', o.id, label, cls, `data-status="${s}"`)).join('');
+
 function payments(list) {
   if (!list.length) return '<div class="nba-empty">Aucune demande de dépôt en attente.</div>';
   return list.map(p => `<div class="nba-card"><div class="nba-line"><b>${esc(htg(p.amount_usd))}</b><span class="nba-tag">${esc(p.method || '')}</span></div><div class="nba-meta">${who(p)} · ${esc(date(p.created_at))}${p.reference ? `<br>Référence : ${esc(p.reference)}` : ''}</div><div class="nba-acts">${button('pay_approve', p.id, 'Approuver', 'ok')}${button('pay_reject', p.id, 'Rejeter', 'bad')}</div></div>`).join('');
@@ -70,7 +77,7 @@ function orders(list) {
   if (!list.length) return '<div class="nba-empty">Aucune commande à traiter.</div>';
   return list.map(o => {
     const target = o.target && typeof o.target === 'object' ? (o.target.account ?? JSON.stringify(o.target)) : (o.target ?? '');
-    return `<div class="nba-card"><div class="nba-line"><b>${esc(o.service_name || o.service_code || 'Commande')} · ${esc(htg(o.amount_usd))}</b><span class="nba-tag">${esc(o.status)}</span></div><div class="nba-meta">${who(o)} · ${esc(date(o.created_at))}${target ? `<br>Compte visé : ${esc(target)}` : ''}</div><div class="nba-acts">${button('ord_status', o.id, 'Changer le statut')}${o.service_category === 'gift' ? button('ord_codes', o.id, 'Livrer les codes', 'ok') : ''}${button('ord_refund', o.id, 'Rembourser', 'bad')}</div></div>`;
+    return `<div class="nba-card"><div class="nba-line"><b>${esc(o.service_name || o.service_code || 'Commande')} · ${esc(htg(o.amount_usd))}</b><span class="nba-tag">${esc(o.status)}</span></div><div class="nba-meta">${who(o)} · ${esc(date(o.created_at))}${target ? `<br>Compte visé : ${esc(target)}` : ''}</div><div class="nba-acts">${statusButtons(o)}${o.service_category === 'gift' ? button('ord_codes', o.id, 'Livrer les codes', 'ok') : ''}${button('ord_refund', o.id, 'Rembourser', 'bad')}</div></div>`;
   }).join('');
 }
 
@@ -153,9 +160,10 @@ export async function openAdmin() {
       return send(`/api/admin/withdrawals/${id}/fail`, { reason: v.reason }, 'Retrait marqué en échec.');
     }
     if (act === 'ord_status') {
-      const v = await askForm({ title: 'Changer le statut', text: 'Exemples : processing, completed, failed.', submit: 'Valider', fields: [{ name: 'status', label: 'Nouveau statut', maxLength: 20 }] });
-      if (!v) return;
-      return send(`/api/admin/orders/${id}/status`, { status: v.status.toLowerCase() }, 'Statut mis à jour.');
+      const next = b.dataset.status;
+      if (!next) return;
+      if (!window.confirm(`Changer le statut de cette commande : « ${b.textContent.trim()} » ?`)) return;
+      return send(`/api/admin/orders/${id}/status`, { status: next }, 'Statut mis à jour.');
     }
     if (act === 'ord_codes') {
       const v = await askForm({ title: 'Livrer les codes', text: 'Sépare les codes par des virgules.', submit: 'Livrer', fields: [{ name: 'codes', label: 'Codes', maxLength: 1000 }] });
