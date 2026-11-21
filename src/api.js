@@ -246,7 +246,8 @@ async function route(request, env, url) {
         SELECT public.nova_wallet_purchase_pack(${userId}::uuid, ${requestId}::uuid, ${b.service_code},
           ${b.pack_code}::text, ${JSON.stringify(target)}::jsonb, ${auth}::uuid) AS r`);
     }
-    const amount = requireAmount(b.amount_usd);
+    // Montant HTG. amount_usd reste accepté uniquement pour compatibilité avec d'anciens clients.
+    const amount = requireAmount(b.amount_htg ?? b.amount_usd);
     return call(env, userId, sql => sql`
       SELECT public.nova_wallet_purchase(${userId}::uuid, ${requestId}::uuid, ${b.service_code},
         ${amount}::numeric, ${JSON.stringify(target)}::jsonb, ${auth}::uuid) AS r`);
