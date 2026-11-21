@@ -63,11 +63,47 @@ async function handlePublicServices(request, env) {
   });
 }
 
+async function readWebhookBody(request) {
+  const maxBytes = 16 * 1024;
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    return { error: new Response('Payload too large', { status: 413 }) };
+  }
+  if (!request.body) return { text: '' };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { error: new Response('Payload too large', { status: 413 }) };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
+  } catch {
+    return { error: new Response('Invalid request body', { status: 400 }) };
+  }
+}
+
 async function handleNeonWebhook(request, env) {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
   if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503 });
 
-  const rawBody = await request.text();
+  const body = await readWebhookBody(request);
+  if (body.error) return body.error;
+  const rawBody = body.text;
   const payload = await verifyNeonWebhook(rawBody, request);
   if (payload.event_type !== 'user.created') return Response.json({ received: true, ignored: true });
 
