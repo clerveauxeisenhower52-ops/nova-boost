@@ -41,27 +41,33 @@ export function parseAmount(raw) {
 
 function extractSenderNumber(text, transcode) {
   const sansCode = text.replace(transcode, ' ');
+  // Haïti : accepte 8 chiffres ou le préfixe pays 509 suivi de 8 chiffres.
   const m = sansCode.match(/(?<!\d)(?:\+?509[\s-]*)?(\d{4})[\s-]?(\d{4})(?!\d)/);
   return m ? m[1] + m[2] : null;
 }
 
+// Reconnaît uniquement les confirmations de réception montrées par l'utilisateur.
+// Les SMS "Ou voye", OTP, achats et messages promotionnels sont volontairement exclus.
 export function parseSms(text) {
+  const message = String(text || '').replace(/\s+/g, ' ').trim();
   let provider = null, transcode = null, amount = null;
-  if (/TransCode|Natcash/i.test(text)) {
+
+  if (/^You received\b/i.test(message)) {
     provider = 'NatCash';
-    const tc = [...text.matchAll(/TransCode\s*:?\s*(\d+)/gi)];
-    if (tc.length > 0) transcode = tc[tc.length - 1][1];
-    const am = text.match(/received\s*([\d,.]+)\s*HTG/i);
-    if (am) amount = parseAmount(am[1]);
-  } else if (/Txn ID|MonCash/i.test(text)) {
-    provider = 'MonCash';
-    const tc = text.match(/Txn ID\s*:?\s*(\d+)/i);
+    const tc = message.match(/\bTransCode\s*:\s*(\d{6,})\b/i);
+    const am = message.match(/^You received\s+([\d,.]+)\s+HTG\b/i);
     if (tc) transcode = tc[1];
-    const am = text.match(/G\s*([\d,.]+)\s*pa MonCash/i);
+    if (am) amount = parseAmount(am[1]);
+  } else if (/^Ou resevwa\b/i.test(message)) {
+    provider = 'MonCash';
+    const tc = message.match(/\bTxn ID\s*:\s*(\d{6,})\b/i);
+    const am = message.match(/^Ou resevwa\s+G\s*([\d,.]+)\s+pa MonCash\b/i);
+    if (tc) transcode = tc[1];
     if (am) amount = parseAmount(am[1]);
   }
-  if (!provider || !transcode || transcode.length < 6 || !amount) return null;
-  return { provider, transcode, amount, sender: extractSenderNumber(text, transcode) };
+
+  if (!provider || !transcode || !amount) return null;
+  return { provider, transcode, amount, sender: extractSenderNumber(message, transcode) };
 }
 
 export async function handleSmsIngest(request, env) {
@@ -75,22 +81,20 @@ export async function handleSmsIngest(request, env) {
   let body;
   try { body = JSON.parse(raw); } catch { return json({ ok: false, status: 'invalid_json' }, 400); }
 
-  // Accepte notre modèle sms_text et le format standard text de l'application.
   const text = body && typeof body.sms_text === 'string'
     ? body.sms_text
     : body && typeof body.text === 'string' ? body.text : '';
   if (!text.trim()) return json({ ok: false, status: 'no_text' }, 400);
   if (text.length > MAX_SMS_LEN) return json({ ok: false, status: 'text_too_long' }, 400);
 
-  // Le bouton TEST de l'application envoie "test message".
-  // Réponse 2xx sans insertion SQL, reçu, transaction ou crédit.
+  // Ping TEST de SMS to Forwarder : réponse 2xx, sans insertion ni crédit.
   if (text.trim().replace(/\s+/g, ' ').toLowerCase() === 'test message') {
     return json({ ok: true, status: 'test_received' });
   }
 
   const sms = parseSms(text);
   if (!sms) {
-    console.warn('SMS non reconnu (longueur ' + text.length + ')');
+    console.warn('SMS non reconnu ou non entrant (longueur ' + text.length + ')');
     return json({ ok: false, status: 'unrecognized' }, 400);
   }
 
