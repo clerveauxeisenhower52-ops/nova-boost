@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { handleApi } from './api.js';
+import { sweepBloodStrike } from './bloodstrike.js';
 
 const AUTH_BASE_URL = 'https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth';
 const JWKS_URL = `${AUTH_BASE_URL}/.well-known/jwks.json`;
@@ -110,5 +111,14 @@ export default {
       return Response.json({ ok: false, status: 'not_found' }, { status: 404 });
     }
     return env.ASSETS.fetch(request);
+  },
+
+  // Cron (chaque minute) : livraison automatique des commandes Blood Strike.
+  // Sans effet tant que BLOODSTRIKE_AUTOFULFIL n'est pas à 'true' sur le Worker.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sweepBloodStrike(env).then(
+      r => { if (r && !r.skipped) console.log('Blood Strike balayage :', JSON.stringify(r)); },
+      e => console.error('Blood Strike balayage échoué :', e?.message || e)
+    ));
   }
 };
