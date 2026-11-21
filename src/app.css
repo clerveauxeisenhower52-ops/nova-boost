@@ -250,3 +250,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 
 /* Désactive les animations de réapparition qui provoquent un clignotement lors des rendus */
 .page-shell{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}
+
+
+.deposit-recipient{margin:14px 0;padding:20px}
+.deposit-recipient-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:800}
+.deposit-recipient-badge{font-size:11px;color:#55d6aa;background:rgba(38,190,139,.13);border:1px solid rgba(38,190,139,.28);padding:5px 9px;border-radius:999px}
+.deposit-recipient-person{display:flex;align-items:center;gap:12px;margin-top:18px}
+.deposit-recipient-person>div{display:grid;gap:4px}
+.deposit-recipient-person small{color:var(--muted,#aab3c2);font-size:13px}
+.deposit-recipient-number{margin-top:16px;padding:15px 16px;border-radius:14px;background:rgba(5,10,20,.55);border:1px solid rgba(117,157,220,.25);font-size:28px;font-weight:850;letter-spacing:2px;font-variant-numeric:tabular-nums}
+.deposit-recipient-note{margin:10px 0 0;color:var(--muted,#aab3c2);font-size:13px;line-height:1.5}
