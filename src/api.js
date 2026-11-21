@@ -65,8 +65,35 @@ async function verifyBearer(request) {
 }
 
 async function readJson(request) {
-  const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) throw new ApiError(413, 'payload_too_large');
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    throw new ApiError(413, 'payload_too_large');
+  }
+  if (!request.body) return {};
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new ApiError(413, 'payload_too_large');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  let raw;
+  try {
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch { throw new ApiError(400, 'invalid_json'); }
   try {
     const body = raw ? JSON.parse(raw) : {};
     if (body === null || typeof body !== 'object' || Array.isArray(body)) throw 0;
