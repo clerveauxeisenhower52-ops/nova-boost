@@ -62,11 +62,15 @@ const ORDER_STATUS={pending:['En attente','pending'],processing:['En cours','pen
 const TX_KIND={credit:['＋','deposit'],debit:['−','purchase'],refund:['↺','purchase'],transfer_in:['＋','transfer'],transfer_out:['➤','transfer'],withdrawal_hold:['⇥','withdrawal'],withdrawal_release:['↺','withdrawal']};
 const TX_NEGATIVE=new Set(['debit','transfer_out','withdrawal_hold']);
 function stateNote(){return accountState==='loading'?'Chargement…':accountState==='error'?`Impossible de charger tes données pour le moment${accountError?` (${accountError})`:''}.`:'';}
+function displayTxDescription(value){
+  const text=String(value||'');
+  return text.replace(/^(Dépôt\\s+(?:MonCash|NatCash)\\s+)(\\d{6,14})$/i,(_,label,code)=>`${label}••••${code.slice(-4)}`);
+}
 function txList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucune transaction à afficher.')}</div>`;
   const rows=account.transactions.filter(t=>txFilter==='all'||(TX_KIND[t.type]?.[1]===txFilter));
   if(!rows.length)return '<div class="nb-empty">Aucune transaction à afficher.</div>';
-  return rows.map(t=>{const k=TX_KIND[t.type]||['•',''];const sign=TX_NEGATIVE.has(t.type)?'-':'+';return `<div class="nb-setting"><span class="nb-list-icon">${k[0]}</span><span class="detail"><strong>${escapeHtml(t.description||t.type)}</strong><small>${escapeHtml(live.date(t.created_at))}</small></span><span class="arrow">${sign}${escapeHtml(live.htg(t.amount_usd))}</span></div>`;}).join('');
+  return rows.map(t=>{const k=TX_KIND[t.type]||['•',''];const sign=TX_NEGATIVE.has(t.type)?'-':'+';return `<div class="nb-setting"><span class="nb-list-icon">${k[0]}</span><span class="detail"><strong>${escapeHtml(displayTxDescription(t.description||t.type))}</strong><small>${escapeHtml(live.date(t.created_at))}</small></span><span class="arrow">${sign}${escapeHtml(live.htg(t.amount_usd))}</span></div>`;}).join('');
 }
 function orderList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucune commande à afficher.')}</div>`;
