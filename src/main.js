@@ -183,7 +183,20 @@ function accountPage(){
   const ready=accountState==='ready'&&account;
   const purchases=ready?String(account.orders.length):'—';
   const since=ready&&account.profile?.created_at?new Date(account.profile.created_at).toLocaleDateString('fr-FR',{month:'short',year:'numeric'}):'—';
-  const row=(icon,title,description,action,extra='')=>`<button class="account-row" ${action}>${icon}<span class="account-row-copy"><strong>${title}</strong><small>${description}</small></span><span class="account-row-arrow" aria-hidden="true">›</span>${extra}</button>`;
+  const svg=(body)=>'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
+  const icon={
+    orders:svg('<path d="M8 4h11v16H5V7z"/><path d="M8 4v3H5M9 11h7M9 15h7"/>'),
+    mail:svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>'),
+    password:svg('<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/>'),
+    pin:svg('<circle cx="12" cy="12" r="8.5"/><path d="M9 9h.01M15 9h.01M9 15h.01M15 15h.01"/>'),
+    quick:svg('<path d="M13 2 4 13h7l-1 9 10-12h-7z"/>'),
+    bell:svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>'),
+    referral:svg('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 5"/>'),
+    logout:svg('<path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>'),
+    login:svg('<path d="M14 7l5 5-5 5M19 12H8"/><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7"/>'),
+    admin:svg('<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2z"/>')
+  };
+  const row=(key,title,description,action,tone='blue')=>`<button class="account-row" ${action}><span class="account-row-icon ${tone}">${icon[key]}</span><span class="account-row-copy"><strong>${title}</strong><small>${description}</small></span><span class="account-row-arrow" aria-hidden="true">›</span></button>`;
   return `<div class="page-shell account-page">
     <div class="eyebrow">Compte</div><h1 class="page-title">Mon compte</h1>
     <p class="sub">Gère tes informations personnelles et la sécurité de ton espace.</p>
@@ -192,24 +205,25 @@ function accountPage(){
       <div class="account-profile-copy"><h2>${escapeHtml(name)}</h2><p>${escapeHtml(email)}</p><span class="account-status"><i></i> Espace Nova Boost</span></div>
     </section>
     <div class="account-overview">
-      <div class="account-metric"><span class="account-metric-icon">▤</span><strong>${escapeHtml(purchases)}</strong><small>Achats au total</small></div>
-      <div class="account-metric"><span class="account-metric-icon">◷</span><strong>${escapeHtml(since)}</strong><small>Membre depuis</small></div>
+      <div class="account-metric"><span class="account-metric-icon">${icon.orders}</span><strong>${escapeHtml(purchases)}</strong><small>Achats au total</small></div>
+      <div class="account-metric"><span class="account-metric-icon">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}</span><strong>${escapeHtml(since)}</strong><small>Membre depuis</small></div>
     </div>
     <h2 class="account-section-title">Paramètres du compte</h2>
     <section class="account-group">
-      ${row('<span class="account-row-icon blue">▤</span>','Mes commandes','Voir l’historique et le suivi','data-go="orders"')}
-      ${row('<span class="account-row-icon blue">✉</span>',"Modifier l’e-mail","Changer l’adresse du compte",'data-info="La modification de l’adresse e-mail sera ajoutée avec son parcours de vérification."')}
-      ${row('<span class="account-row-icon purple">⌑</span>','Changer le mot de passe','Modifier le mot de passe du compte','data-info="Le changement de mot de passe nécessite un parcours sécurisé de réinitialisation."')}
+      ${row('orders','Mes commandes','Voir l’historique et le suivi','data-go="orders"')}
+      ${row('mail',"Modifier l’e-mail","Changer l’adresse du compte",'data-info="La modification de l’adresse e-mail sera ajoutée avec son parcours de vérification."')}
+      ${row('password','Changer le mot de passe','Modifier le mot de passe du compte','data-info="Le changement de mot de passe nécessite un parcours sécurisé de réinitialisation."','purple')}
     </section>
     <h2 class="account-section-title">Sécurité et préférences</h2>
     <section class="account-group">
-      ${row('<span class="account-row-icon purple">⌘</span>','Code PIN du portefeuille','Changer le PIN à 4 chiffres','id="changePinBtn"')}
-      ${row('<span class="account-row-icon green">⌁</span>','Connexion rapide','Biométrie ou code du téléphone','data-info="La connexion biométrique sera configurée dans une étape dédiée."')}
-      ${row('<span class="account-row-icon green">♧</span>','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"')}
-      ${row('<span class="account-row-icon gold">♧</span>','Parrainage','Inviter des amis et suivre les bonus','data-info="Le programme de parrainage sera ajouté après la création de ses règles et contrôles serveur."')}
-      ${currentUser?row('<span class="account-row-icon red">⇥</span>','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','<span class="account-row-arrow">›</span>') : row('<span class="account-row-icon blue">↗</span>','Connexion','Accéder à ton espace personnel','data-auth="login"')}
+      ${row('admin','Espace admin','Dépôts, retraits, commandes et services','data-go="admin"')}
+      ${row('pin','Code PIN du portefeuille','Changer le PIN à 4 chiffres','id="changePinBtn"','purple')}
+      ${row('quick','Connexion rapide','Biométrie ou code du téléphone','data-info="La connexion biométrique sera configurée dans une étape dédiée."','green')}
+      ${row('bell','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"','green')}
+      ${row('referral','Parrainage','Inviter des amis et suivre les bonus','data-info="Le programme de parrainage sera ajouté après la création de ses règles et contrôles serveur."','gold')}
+      ${currentUser?row('logout','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')}
     </section>
-    <section class="account-security-note"><div class="account-security-heading"><span>✓</span><strong>Sécurité du compte</strong></div><p>Les fonctions sensibles et les opérations financières sont vérifiées côté serveur et restent désactivées tant que le backend n’est pas validé.</p></section>
+    <section class="account-security-note"><div class="account-security-heading"><span>${svg('<path d="m5 12 4 4L19 6"/>')}</span><strong>Sécurité du compte</strong></div><p>Les fonctions sensibles et les opérations financières sont vérifiées côté serveur et restent désactivées tant que le backend n’est pas validé.</p></section>
   </div>`;
 }
 function ordersPage(){return `<div class="page-shell"><div class="eyebrow">Historique</div><h1 class="page-title">Mes commandes</h1><p class="sub">Consulte le statut et le suivi de tes commandes.</p><div class="nb-filter"><button class="${orderFilter==='all'?'active':''}" data-order="all">Toutes</button><button class="${orderFilter==='pending'?'active':''}" data-order="pending">En attente</button><button class="${orderFilter==='done'?'active':''}" data-order="done">Terminées</button><button class="${orderFilter==='cancelled'?'active':''}" data-order="cancelled">Annulées</button></div><div class="nb-list">${orderList()}</div></div>`;}
