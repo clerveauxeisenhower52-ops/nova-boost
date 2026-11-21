@@ -92,6 +92,7 @@ const STATUS_HTTP = {
   invalid_pin: 400, invalid_input: 400, invalid_amount: 400, invalid_action: 400, invalid_code: 400,
   invalid_destination: 400, invalid_status: 400, invalid_codes: 400, self: 400,
   pin_already_set: 409, pin_not_set: 409, invalid_state: 409, invalid_transition: 409, order_not_refundable: 409, no_debit: 409,
+  already_used: 409,
   insufficient_funds: 402, wallet_frozen: 423, wallet_missing: 404, not_found: 404, order_not_found: 404,
   service_unavailable: 404, amount_out_of_range: 400, too_many_attempts: 429, too_many_pending: 429,
   pack_unavailable: 404, pack_required: 400,
@@ -216,6 +217,17 @@ async function route(request, env, url) {
   }
 
   // ---- Money-moving (gated by FINANCIAL_OPS_ENABLED) ----
+  // Dépôt MonCash / NatCash : le client colle le code du SMS (Txn ID 12 chiffres, TransCode 14 chiffres).
+  // Le montant vient toujours du SMS enregistré côté serveur, jamais du client (voir db/migrations/0009_sms_deposits.sql).
+  if (path === '/api/deposit/sms' && method === 'POST') {
+    requireFinancialOps(env);
+    const b = await readJson(request);
+    const provider = typeof b.provider === 'string' ? b.provider.trim() : '';
+    if (!/^(moncash|natcash)$/i.test(provider)) throw new ApiError(400, 'invalid_code');
+    const code = typeof b.code === 'string' ? b.code.replace(/\D/g, '') : '';
+    if (code.length < 6 || code.length > 14) throw new ApiError(400, 'invalid_code');
+    return call(env, userId, sql => sql`SELECT public.nova_wallet_deposit_sms(${userId}::uuid, ${provider}::text, ${code}::text) AS r`);
+  }
   if (path === '/api/purchase' && method === 'POST') {
     requireFinancialOps(env);
     const b = await readJson(request);
@@ -339,7 +351,7 @@ export async function handleApi(request, env) {
   const url = new URL(request.url);
   const owned = ['/api/wallet', '/api/transactions', '/api/orders', '/api/payment-requests', '/api/withdrawals',
     '/api/gift-codes', '/api/notifications', '/api/pin/', '/api/purchase', '/api/transfer', '/api/withdraw', '/api/admin/', '/api/packs',
-    '/api/bloodstrike/'];
+    '/api/bloodstrike/', '/api/deposit/'];
   if (!owned.some(p => url.pathname === p || (p.endsWith('/') ? url.pathname.startsWith(p) : url.pathname.startsWith(p + '/')))) return null;
   try {
     return await route(request, env, url);
