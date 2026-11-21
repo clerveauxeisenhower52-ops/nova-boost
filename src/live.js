@@ -1,13 +1,16 @@
 // Live account data and financial flows for Nova Boost (staging).
 // No provider call and no real payment: money-moving routes stay disabled server-side
 // until FINANCIAL_OPS_ENABLED is set on the staging Worker.
+// Monnaie : HTG. Les colonnes et clés JSON gardent leurs anciens noms (balance_usd, amount_usd) mais contiennent des gourdes.
 const PIN_RE = /^\d{4}$/;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 const CODE_RE = /^(NB-)?[A-HJ-NP-Z2-9]{4}$/i;
 const NET_RE = /^[a-z0-9_]{2,20}$/;
+// Minimums côté interface (le serveur applique en plus les limites de chaque service).
+export const MIN_DEPOSIT = 50, MIN_TRANSFER = 25, MIN_WITHDRAW = 100;
 
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const usd = v => (v == null || v === '' ? '—' : `${Number(v).toFixed(2)} USD`);
+export const htg = v => (v == null || v === '' ? '—' : `${Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} HTG`);
 export const date = v => { try { return new Date(v).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
 
 const MESSAGES = {
@@ -190,26 +193,26 @@ async function authorize(auth, action, title, text) {
 }
 
 // Purchase from wallet balance: PIN setup if needed -> amount -> PIN check -> purchase.
-// A new request_id per attempt makes retries of the SAME attempt idempotent server-side.
+// (Remplacé dans l'interface par la page de commande src/order.js ; conservé comme repli.)
 export async function runPurchase({ auth, service }) {
   const pre = await ensurePin(auth); if (pre) return pre;
   const order = await askForm({
     title: `Commander ${service.name}`, submit: 'Continuer',
     fields: [
-      { name: 'amount', label: 'Montant (USD)', inputMode: 'decimal', placeholder: '10.00' },
+      { name: 'amount', label: 'Montant (HTG)', inputMode: 'decimal', placeholder: '1000' },
       { name: 'target', label: 'Identifiant du compte à recharger (ID joueur, e-mail…)', maxLength: 120 }
     ],
     validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) <= 0 ? 'Le montant doit être supérieur à 0.' : !x.target ? 'Identifiant requis.' : ''
   });
   if (!order) return cancelled;
-  const a = await authorize(auth, 'purchase', 'Confirme avec ton PIN', `${service.name} · ${Number(order.amount).toFixed(2)} USD`);
+  const a = await authorize(auth, 'purchase', 'Confirme avec ton PIN', `${service.name} · ${htg(order.amount)}`);
   if (!a.ok) return a;
   const buy = await api(auth, '/api/purchase', {
     method: 'POST',
     body: { request_id: crypto.randomUUID(), service_code: service.code, amount_usd: order.amount, target: { account: order.target }, pin_authorization: a.authorization }
   });
   if (!buy.data?.ok) return fail(buy.data);
-  return { ok: true, refresh: true, message: `Commande enregistrée. Nouveau solde : ${usd(buy.data.balance_usd)}.` };
+  return { ok: true, refresh: true, message: `Commande enregistrée. Nouveau solde : ${htg(buy.data.balance_usd)}.` };
 }
 
 // Internal transfer by wallet code (NB-XXXX): PIN setup -> code lookup -> amount -> PIN -> transfer.
@@ -225,17 +228,17 @@ export async function runTransfer({ auth }) {
   if (!look.data?.ok) return fail(look.data);
   const amt = await askForm({
     title: 'Montant du transfert', text: `Destinataire : ${look.data.display}`, submit: 'Continuer',
-    fields: [{ name: 'amount', label: 'Montant (USD)', inputMode: 'decimal', placeholder: '5.00' }],
-    validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) < 0.5 ? 'Minimum 0.50 USD.' : ''
+    fields: [{ name: 'amount', label: 'Montant (HTG)', inputMode: 'decimal', placeholder: '500' }],
+    validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) < MIN_TRANSFER ? `Minimum ${MIN_TRANSFER} HTG.` : ''
   });
   if (!amt) return cancelled;
-  const a = await authorize(auth, 'transfer', 'Confirme avec ton PIN', `${Number(amt.amount).toFixed(2)} USD vers ${look.data.display}`);
+  const a = await authorize(auth, 'transfer', 'Confirme avec ton PIN', `${htg(amt.amount)} vers ${look.data.display}`);
   if (!a.ok) return a;
   const r = await api(auth, '/api/transfer', {
     method: 'POST', body: { to_code: dest.code, amount: amt.amount, request_id: crypto.randomUUID(), pin_authorization: a.authorization }
   });
   if (!r.data?.ok) return fail(r.data);
-  return { ok: true, refresh: true, message: `Transfert envoyé. Nouveau solde : ${usd(r.data.balance_usd)}.` };
+  return { ok: true, refresh: true, message: `Transfert envoyé. Nouveau solde : ${htg(r.data.balance_usd)}.` };
 }
 
 // Withdrawal request: the amount is held immediately and paid out manually after admin review.
@@ -244,20 +247,20 @@ export async function runWithdraw({ auth }) {
   const v = await askForm({
     title: 'Demander un retrait', text: 'Le montant est bloqué jusqu’au traitement de la demande.', submit: 'Continuer',
     fields: [
-      { name: 'amount', label: 'Montant (USD)', inputMode: 'decimal', placeholder: '20.00' },
+      { name: 'amount', label: 'Montant (HTG)', inputMode: 'decimal', placeholder: '1000' },
       { name: 'network', label: 'Réseau (ex. moncash, natcash, usdt_trc20)', maxLength: 20 },
       { name: 'destination', label: 'Numéro ou adresse de destination', maxLength: 120 }
     ],
-    validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) < 1 ? 'Minimum 1 USD.' : !NET_RE.test(x.network.toLowerCase()) ? 'Réseau invalide (lettres, chiffres, _).' : x.destination.length < 4 ? 'Destination trop courte.' : ''
+    validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) < MIN_WITHDRAW ? `Minimum ${MIN_WITHDRAW} HTG.` : !NET_RE.test(x.network.toLowerCase()) ? 'Réseau invalide (lettres, chiffres, _).' : x.destination.length < 4 ? 'Destination trop courte.' : ''
   });
   if (!v) return cancelled;
-  const a = await authorize(auth, 'withdraw', 'Confirme avec ton PIN', `Retrait de ${Number(v.amount).toFixed(2)} USD (${v.network})`);
+  const a = await authorize(auth, 'withdraw', 'Confirme avec ton PIN', `Retrait de ${htg(v.amount)} (${v.network})`);
   if (!a.ok) return a;
   const r = await api(auth, '/api/withdraw', {
     method: 'POST', body: { request_id: crypto.randomUUID(), amount: v.amount, network: v.network.toLowerCase(), destination: v.destination, pin_authorization: a.authorization }
   });
   if (!r.data?.ok) return fail(r.data);
-  return { ok: true, refresh: true, message: `Demande de retrait enregistrée. Nouveau solde : ${usd(r.data.balance_usd)}.` };
+  return { ok: true, refresh: true, message: `Demande de retrait enregistrée. Nouveau solde : ${htg(r.data.balance_usd)}.` };
 }
 
 // Deposit request: the user declares a payment, an admin approves it and the wallet is credited.
@@ -265,11 +268,11 @@ export async function runDeposit({ auth }) {
   const v = await askForm({
     title: 'Ajouter des fonds', text: 'Fais ton paiement, puis déclare-le ici. Ton solde sera crédité après vérification.', submit: 'Envoyer la demande',
     fields: [
-      { name: 'amount', label: 'Montant (USD)', inputMode: 'decimal', placeholder: '10.00' },
+      { name: 'amount', label: 'Montant (HTG)', inputMode: 'decimal', placeholder: '1000' },
       { name: 'method', label: 'Méthode (moncash, natcash, usdt)', maxLength: 20 },
       { name: 'reference', label: 'Référence de la transaction (optionnel)', maxLength: 120, optional: true }
     ],
-    validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) < 1 ? 'Minimum 1 USD.' : !NET_RE.test(x.method.toLowerCase()) ? 'Méthode invalide.' : ''
+    validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) < MIN_DEPOSIT ? `Minimum ${MIN_DEPOSIT} HTG.` : !NET_RE.test(x.method.toLowerCase()) ? 'Méthode invalide.' : ''
   });
   if (!v) return cancelled;
   const r = await api(auth, '/api/payment-requests', {
