@@ -2,6 +2,7 @@
 // Aucun appel fournisseur ici : l'achat passe par /api/purchase, désactivé côté serveur
 // tant que FINANCIAL_OPS_ENABLED n'est pas à true sur le Worker.
 // Si le service a des packs (table service_packs), le prix vient du serveur : le client n'envoie que le code du pack.
+// Blood Strike : l'ID joueur doit être vérifié (/api/bloodstrike/validate) avant l'achat ; le serveur l'impose aussi.
 // Monnaie : HTG (la clé JSON amount_usd garde son ancien nom mais contient des gourdes).
 import { api, askForm, esc, htg, messageFor } from './live.js';
 
@@ -11,7 +12,11 @@ const PRESETS = [250, 500, 1000, 2500, 5000];
 
 const PACK_MSG = {
   pack_unavailable: 'Ce pack n’est plus disponible. Choisis-en un autre.',
-  pack_required: 'Ce service se commande par pack. Choisis un pack.'
+  pack_required: 'Ce service se commande par pack. Choisis un pack.',
+  id_not_verified: 'Vérifie ton ID joueur avant de payer.',
+  player_not_found: 'Aucun joueur trouvé avec cet ID.',
+  rate_limited: 'Trop de vérifications. Réessaie dans quelques minutes.',
+  unavailable: 'La vérification est indisponible pour le moment. Réessaie plus tard.'
 };
 const msgOf = code => PACK_MSG[code] || messageFor(code);
 
@@ -41,6 +46,10 @@ const CSS = `
 .nbo-field{display:grid;gap:6px;font-size:13px;color:var(--nb-muted,#aeb4c2)}
 .nbo-field input{padding:13px;border-radius:12px;border:1px solid #304363;background:#0d1320;color:#fff;font-size:16px}
 .nbo-help{margin:0;font-size:12px;color:var(--nb-muted,#aeb4c2)}
+.nbo-vrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:-6px}
+.nbo-vstat{font-size:13px;font-weight:700;color:var(--nb-muted,#aeb4c2)}
+.nbo-vstat.ok{color:#63dfbd}
+.nbo-vstat.ko{color:#ff9db3}
 .nbo-wallet{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #3986f6;border-radius:16px;background:#0f1d36}
 .nbo-wallet .info{flex:1;min-width:0}
 .nbo-wallet strong{display:block;font-size:14px}
@@ -114,6 +123,7 @@ async function authorizePurchase(auth, text) {
 export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   injectStyle();
   const cfg = TARGET[service.category] || TARGET.finance;
+  const isBS = service.code === 'blood_strike';
   const root = document.createElement('div');
   root.className = 'nbo';
   document.body.append(root);
@@ -122,6 +132,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   let amount = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
   let packs = null, packMode = false, packCode = '';
+  let bsChecked = ''; // ID joueur Blood Strike vérifié (le serveur l'impose aussi à l'achat)
   const close = () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; root.remove(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
@@ -135,6 +146,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     <div class="nbo-card">
       <label class="nbo-field" id="nboAmountField">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       <label class="nbo-field">${esc(cfg.label)}<input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>
+      <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
       <div class="nbo-wallet"><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
       <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>Je confirme que ces informations sont correctes</span></label>
@@ -149,6 +161,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const num = () => (AMOUNT_RE.test(amount) ? Number(amount) : NaN);
   const curPack = () => (packMode ? packs.find(p => p.code === packCode) || null : null);
   const price = () => (packMode ? (curPack() ? Number(curPack().price_htg) : NaN) : num());
+  const cleanId = () => $('nboTarget').value.replace(/\s/g, '');
+  const vstat = (text, cls = '') => { const el = $('nboVStat'); el.className = 'nbo-vstat' + (cls ? ' ' + cls : ''); el.textContent = text; };
 
   function renderPacks() {
     const box = $('nboPacks');
@@ -193,6 +207,28 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     paint();
   }
 
+  // Blood Strike : vérifie l'ID joueur auprès du fournisseur (le résultat est enregistré côté serveur).
+  async function verifyId() {
+    const id = cleanId();
+    if (!/^\d{5,20}$/.test(id)) { bsChecked = ''; return vstat('ID invalide : 5 à 20 chiffres.', 'ko'); }
+    const btn = $('nboVerifyBtn');
+    btn.disabled = true; vstat('Vérification…');
+    try {
+      const r = await api(auth, '/api/bloodstrike/validate', { method: 'POST', body: { player_id: id } });
+      const d = r.data || {};
+      if (cleanId() !== id) return; // l'ID a changé pendant la vérification
+      if (d.ok && d.status === 'valid') { bsChecked = id; vstat(`✓ Joueur trouvé : ${d.player_name}`, 'ok'); }
+      else if (d.ok && d.status === 'not_recognized') { bsChecked = id; vstat('ID non reconnu automatiquement. Vérifie-le bien avant de payer.'); }
+      else if (d.ok && d.status === 'invalid') { bsChecked = ''; vstat('Aucun joueur avec cet ID.', 'ko'); }
+      else { bsChecked = ''; vstat(msgOf(d.ok ? 'unavailable' : (d.status === 'invalid_format' ? 'invalid_input' : d.status)), 'ko'); }
+    } catch (error) {
+      console.error('Vérification ID Blood Strike :', error);
+      bsChecked = ''; vstat(messageFor('server_error'), 'ko');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   function showDone(order) {
     $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Ton paiement est confirmé. Retrouve le suivi dans « Mes commandes ».</p><div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b>${order.pack ? `<small>Pack</small><b>${esc(order.pack)}</b>` : ''}<small>Montant</small><b>${esc(htg(order.amount))}</b><small>${esc(cfg.label)}</small><b>${esc(order.target)}</b><small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
     $('nboClose').onclick = close;
@@ -202,11 +238,12 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   async function pay() {
     if (busy || packs === null) return;
-    const target = $('nboTarget').value.trim(), n = price(), pk = curPack();
+    const target = isBS ? cleanId() : $('nboTarget').value.trim(), n = price(), pk = curPack();
     if (packMode && !pk) return msg('Choisis un pack.');
     if (!Number.isFinite(n) || n <= 0) return msg('Montant invalide (2 décimales maximum).');
     if (!target) return msg(`${cfg.label} requis.`);
     if (cfg.mode === 'email' && !/^\S+@\S+\.\S+$/.test(target)) return msg('Adresse e-mail invalide.');
+    if (isBS && bsChecked !== target) return msg('Vérifie ton ID joueur avant de payer.');
     const bal = getBalance();
     if (bal != null && n > bal) return msg('Solde insuffisant. Ajoute des fonds dans ton portefeuille.');
     if (!conf) { warn = true; msg(''); paint(); try { navigator.vibrate?.(60); } catch { /* sans effet */ } $('nboConfBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
@@ -219,7 +256,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       // Même requête rejouée = même request_id (idempotence côté serveur) ; nouvelle saisie = nouvel identifiant.
       const key = `${service.code}|${pk ? `pack:${pk.code}` : amount}|${target}`;
       if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
-      const body = { request_id: reqId, service_code: service.code, target: { account: target }, pin_authorization: a.authorization };
+      const body = { request_id: reqId, service_code: service.code, target: isBS ? { player_id: target } : { account: target }, pin_authorization: a.authorization };
       if (pk) body.pack_code = pk.code; else body.amount_usd = amount;
       const buy = await api(auth, '/api/purchase', { method: 'POST', body });
       if (!buy.data?.ok) return msg(msgOf(buy.data?.status));
@@ -246,6 +283,11 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   };
   $('nboAmount').addEventListener('input', e => { amount = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
   $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; paint(); });
+  if (isBS) {
+    $('nboVerify').hidden = false;
+    $('nboVerifyBtn').onclick = verifyId;
+    $('nboTarget').addEventListener('input', () => { if (cleanId() !== bsChecked) { bsChecked = ''; vstat(''); } });
+  }
   $('nboPay').onclick = pay;
   paint();
   loadPacks();
