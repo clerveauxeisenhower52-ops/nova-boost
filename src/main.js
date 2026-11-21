@@ -70,7 +70,18 @@ function txList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucune transaction à afficher.')}</div>`;
   const rows=account.transactions.filter(t=>txFilter==='all'||(TX_KIND[t.type]?.[1]===txFilter));
   if(!rows.length)return '<div class="nb-empty">Aucune transaction à afficher.</div>';
-  return rows.map(t=>{const k=TX_KIND[t.type]||['•',''];const sign=TX_NEGATIVE.has(t.type)?'-':'+';return `<div class="nb-setting"><span class="nb-list-icon">${k[0]}</span><span class="detail"><strong>${escapeHtml(displayTxDescription(t.description||t.type))}</strong><small>${escapeHtml(live.date(t.created_at))}</small></span><span class="arrow">${sign}${escapeHtml(live.htg(t.amount_usd))}</span></div>`;}).join('');
+  return rows.map(t=>{
+    const k=TX_KIND[t.type]||['•',''];
+    const sign=TX_NEGATIVE.has(t.type)?'-':'+';
+    const description=String(t.description||t.type);
+    const deposit=description.match(/^Dépôt\\s+(MonCash|NatCash)\\s+(\\d{6,14})$/i);
+    if(t.type==='credit'&&deposit){
+      const provider=deposit[1][0].toUpperCase()+deposit[1].slice(1).toLowerCase();
+      const reference=deposit[2];
+      return `<div class="nb-tx-card"><span class="nb-tx-icon">↙</span><span class="nb-tx-main"><strong>Dépôt ${escapeHtml(provider)}</strong><small>${escapeHtml(live.date(t.created_at))}</small><small class="nb-tx-reference">Référence : •••• ${escapeHtml(reference.slice(-4))}</small></span><span class="nb-tx-amount"><strong>+${escapeHtml(live.htg(t.amount_usd))}</strong><em>✓ Réussi</em></span></div>`;
+    }
+    return `<div class="nb-setting"><span class="nb-list-icon">${k[0]}</span><span class="detail"><strong>${escapeHtml(displayTxDescription(description))}</strong><small>${escapeHtml(live.date(t.created_at))}</small></span><span class="arrow">${sign}${escapeHtml(live.htg(t.amount_usd))}</span></div>`;
+  }).join('');
 }
 function orderList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucune commande à afficher.')}</div>`;
