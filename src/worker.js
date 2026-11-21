@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import { handleApi } from './api.js';
 
 const AUTH_BASE_URL = 'https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth';
 const JWKS_URL = `${AUTH_BASE_URL}/.well-known/jwks.json`;
@@ -104,6 +105,11 @@ export default {
           : 500;
         return Response.json({ error: status === 500 ? 'Webhook processing failed; retry later' : 'Webhook rejected' }, { status });
       }
+    }
+    if (url.pathname.startsWith('/api/')) {
+      const apiResponse = await handleApi(request, env);
+      if (apiResponse) return apiResponse;
+      return Response.json({ ok: false, status: 'not_found' }, { status: 404 });
     }
     return env.ASSETS.fetch(request);
   }
