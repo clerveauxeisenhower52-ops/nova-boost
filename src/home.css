@@ -109,3 +109,30 @@
 .nbh-footer>small{display:block;color:#77869d;font-size:10px;margin-top:16px}
 @media(min-width:680px){.nbh-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.nbh-benefits{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.nbh-footer-links{gap:22px}}
 @media(max-width:560px){.nbh-section-head{align-items:flex-start}.nbh-section-mark{padding-top:4px}.nbh-category{padding:15px 12px}.nbh-wallet{padding:21px 16px}.nbh-footer{margin-left:-22px;margin-right:-22px}.nbh-hero-actions>*{flex:1 1 auto}.nbh-secondary{padding:12px 14px}}
+
+/* Original Nova Boost hero — distinct composition, same brand palette */
+.nbh-hero-showcase{min-height:500px;padding:34px 24px 22px;background:radial-gradient(ellipse at 82% 30%,#124b6755,transparent 42%),linear-gradient(145deg,#111d34 0%,#0b111d 62%,#0a1118 100%);display:flex;flex-direction:column;justify-content:space-between;isolation:isolate}
+.nbh-hero-showcase:before{width:330px;height:330px;right:-105px;top:-105px;background:radial-gradient(circle,#1bbbd333,transparent 68%);z-index:-1}
+.nbh-hero-content{position:relative;z-index:2;max-width:590px}
+.nbh-hero-showcase .nbh-hero-kicker{font-size:10px;margin-bottom:22px}
+.nbh-hero-showcase .nbh-title{font-size:clamp(32px,7.2vw,48px);line-height:1.04;letter-spacing:-1.7px;max-width:560px;margin-bottom:16px}
+.nbh-hero-showcase .nbh-title .g{background:linear-gradient(100deg,#65a5ff 5%,#1bc8e8 88%);-webkit-background-clip:text;background-clip:text}
+.nbh-hero-showcase .nbh-sub{font-size:15px;line-height:1.65;max-width:510px;margin-bottom:23px}
+.nbh-hero-showcase .nbh-hero-actions{gap:11px}
+.nbh-hero-showcase .nbh-main{min-height:48px;padding:14px 21px}
+.nbh-hero-showcase .nbh-secondary{min-height:48px;padding:13px 18px}
+.nbh-hero-art{position:absolute;right:-10px;top:36px;width:210px;height:210px;z-index:0;pointer-events:none;opacity:.9}
+.nbh-orbit{position:absolute;display:block;border:1px solid #56c9ed30;border-radius:50%;transform:rotate(-28deg)}
+.nbh-orbit-one{inset:10px 0 25px 28px}
+.nbh-orbit-two{inset:31px 22px 2px 2px;transform:rotate(35deg);border-color:#478bf533}
+.nbh-orbit-three{inset:53px 47px 46px 48px;border-color:#8edcff44;box-shadow:0 0 45px #18bde522}
+.nbh-hero-monogram{position:absolute;inset:0;display:grid;place-items:center;font-size:112px;font-weight:950;letter-spacing:-12px;color:#b6eaff12;text-shadow:0 0 38px #22bde51c}
+.nbh-hero-spark{position:absolute;right:22px;top:18px;color:#5ce0d0;font-size:19px;text-shadow:0 0 18px #5ce0d0}
+.nbh-hero-index{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:35px;border-top:1px solid #ffffff1c;padding-top:17px}
+.nbh-hero-index>div{display:flex;flex-direction:column;gap:4px;padding:0 10px;border-right:1px solid #ffffff16;min-width:0}
+.nbh-hero-index>div:first-child{padding-left:0}
+.nbh-hero-index>div:last-child{border:0;padding-right:0}
+.nbh-hero-index span{font-size:10px;font-weight:900;letter-spacing:.13em;color:#52cbe6}
+.nbh-hero-index b{font-size:13px;color:#edf5ff}
+.nbh-hero-index small{font-size:10px;line-height:1.35;color:#9eacc0}
+@media(max-width:560px){.nbh-hero-showcase{min-height:490px;padding:27px 16px 19px}.nbh-hero-art{right:-28px;top:42px;width:180px;height:180px;opacity:.65}.nbh-hero-showcase .nbh-hero-kicker{max-width:70%;margin-bottom:24px}.nbh-hero-showcase .nbh-title{font-size:clamp(31px,8vw,40px);max-width:100%;letter-spacing:-1.3px}.nbh-hero-showcase .nbh-sub{font-size:14px;max-width:100%}.nbh-hero-showcase .nbh-hero-actions{flex-direction:column;align-items:stretch}.nbh-hero-showcase .nbh-hero-actions>*{width:100%;flex:1 1 auto}.nbh-hero-index{margin-top:29px;padding-top:14px}.nbh-hero-index>div{padding:0 7px}.nbh-hero-index b{font-size:12px}.nbh-hero-index small{font-size:9px}}
