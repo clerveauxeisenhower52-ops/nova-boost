@@ -202,7 +202,7 @@ function render(){
   app.querySelectorAll('[data-back-wallet]').forEach(b=>b.addEventListener('click',()=>setTab('wallet')));
   app.querySelectorAll('[data-deposit-provider]').forEach(b=>b.addEventListener('click',()=>{depositProvider=b.dataset.depositProvider;depositCode='';depositMessage='';depositMessageType='';render();}));
   const depositInput=document.getElementById('depositCode');
-  if(depositInput)depositInput.addEventListener('input',e=>{depositCode=e.target.value.replace(/\\D/g,'').slice(0,depositProvider==='NatCash'?14:12);e.target.value=depositCode;const count=document.getElementById('depositCodeCount');if(count)count.textContent=depositCode.length+'/'+(depositProvider==='NatCash'?14:12);const submit=document.getElementById('depositVerify');if(submit)submit.disabled=depositBusy||depositCode.length!==(depositProvider==='NatCash'?14:12);});
+  if(depositInput)depositInput.addEventListener('input',e=>{depositCode=e.target.value.replace(/\D/g,'').slice(0,depositProvider==='NatCash'?14:12);e.target.value=depositCode;const count=document.getElementById('depositCodeCount');if(count)count.textContent=depositCode.length+'/'+(depositProvider==='NatCash'?14:12);const submit=document.getElementById('depositVerify');if(submit)submit.disabled=depositBusy||depositCode.length!==(depositProvider==='NatCash'?14:12);});
   document.getElementById('depositVerify')?.addEventListener('click',submitSmsDeposit);
   document.getElementById('transferBtn')?.addEventListener('click',()=>runFlow('Transfert',()=>live.runTransfer({auth})));
   document.getElementById('withdrawBtn')?.addEventListener('click',()=>runFlow('Retrait',()=>live.runWithdraw({auth})));
