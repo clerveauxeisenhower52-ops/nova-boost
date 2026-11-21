@@ -40,12 +40,19 @@ export function homePage({ services, esc }) {
   return `<div class="page-shell">
 <section class="nbh-promo" aria-label="Univers Nova Boost">${slides}</section>
 
-<section class="nbh-hero">
-  <div class="nbh-hero-kicker"><span class="nbh-live-dot"></span> TON ESPACE DIGITAL</div>
-  <h1 class="nbh-title"><span>Le digital avance.</span><span class="g">Boost tes possibilités.</span></h1>
-  <p class="nbh-sub">Tes services numériques, tes recharges et tes cartes cadeaux réunis dans un seul espace. Choisis, paie et retrouve le suivi de tes opérations avec Nova Boost.</p>
-  <div class="nbh-hero-actions"><button type="button" class="nbh-main" data-go="services">Découvrir les services <span aria-hidden="true">→</span></button><button type="button" class="nbh-secondary" data-go="wallet">Mon portefeuille</button></div>
-  <div class="nbh-trust"><div><i>⚡</i><strong>Simple</strong><small>Un parcours clair</small></div><div><i>🔒</i><strong>Contrôlé</strong><small>Opérations vérifiées</small></div><div><i>◈</i><strong>Centralisé</strong><small>Un espace unique</small></div></div>
+<section class="nbh-hero nbh-hero-showcase">
+  <div class="nbh-hero-art" aria-hidden="true"><span class="nbh-orbit nbh-orbit-one"></span><span class="nbh-orbit nbh-orbit-two"></span><span class="nbh-orbit nbh-orbit-three"></span><span class="nbh-hero-monogram">N</span><span class="nbh-hero-spark">✦</span></div>
+  <div class="nbh-hero-content">
+    <div class="nbh-hero-kicker"><span class="nbh-live-dot"></span> BIENVENUE DANS NOVA BOOST</div>
+    <h1 class="nbh-title"><span>Tout ton univers</span><span class="g">numérique, au même endroit.</span></h1>
+    <p class="nbh-sub">Découvre tes services, retrouve tes recharges et cartes cadeaux, puis garde un œil sur tes opérations depuis ton espace Nova Boost.</p>
+    <div class="nbh-hero-actions"><button type="button" class="nbh-main" data-go="services">Explorer Nova Boost <span aria-hidden="true">→</span></button><button type="button" class="nbh-secondary" data-go="wallet">Voir mon portefeuille</button></div>
+  </div>
+  <div class="nbh-hero-index">
+    <div><span>01</span><b>Services</b><small>Un catalogue organisé</small></div>
+    <div><span>02</span><b>Portefeuille</b><small>Ton espace de paiement</small></div>
+    <div><span>03</span><b>Commandes</b><small>Un suivi centralisé</small></div>
+  </div>
 </section>
 
 <section class="nbh-univers">
