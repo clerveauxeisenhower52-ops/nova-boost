@@ -267,6 +267,14 @@ async function submitSmsDeposit(){
 function render(){
   const pages={home:homePage,services:servicesPage,orders:ordersPage,gifts:giftsPage,wallet:walletPage,deposit:depositPage,account:accountPage};
   app.innerHTML=(pages[activeTab]||homePage)();
+  if(activeTab==='account'){
+    const seenAccountRows=new Set();
+    app.querySelectorAll('.account-group .account-row').forEach(row=>{
+      const title=row.querySelector('.account-row-copy strong')?.textContent?.trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+      if(title&&seenAccountRows.has(title)) row.remove();
+      else if(title) seenAccountRows.add(title);
+    });
+  }
   if(accountState==='loading'){
     headerBalance.innerHTML='<span class="header-balance-loading" role="status" aria-label="Chargement du portefeuille"></span>';
   }else{
