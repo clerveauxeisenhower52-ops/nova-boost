@@ -262,18 +262,19 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 .deposit-recipient-note{margin:10px 0 0;color:var(--muted,#aab3c2);font-size:13px;line-height:1.5}
 
 
-/* Carte des coordonnées de dépôt, inspirée d'une présentation de compte claire */
-.deposit-recipient{padding:22px}
-.deposit-recipient-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.deposit-recipient-heading>div{display:grid;gap:9px;min-width:0}
-.deposit-recipient-heading small,.deposit-recipient-account small{display:block;color:var(--muted,#aab3c2);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-.deposit-recipient-heading>div>strong{display:block;font-size:19px;line-height:1.35;overflow-wrap:anywhere}
-.deposit-recipient-badge{flex:0 0 auto;white-space:nowrap}
-.deposit-recipient-account{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:20px;padding-top:18px;border-top:1px solid rgba(140,165,205,.16)}
-.deposit-recipient-account>div{min-width:0}
-.deposit-recipient-number{display:block;margin-top:8px;padding:0;border:0;background:none;font-size:clamp(23px,6vw,29px);font-weight:850;letter-spacing:1px;color:#70d5ff;overflow-wrap:anywhere}
-.deposit-copy-button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 15px;border:1px solid rgba(72,169,238,.38);border-radius:13px;background:rgba(38,132,220,.14);color:#8edbff;font-weight:750}
-.deposit-copy-button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.deposit-copy-button:active{transform:scale(.98)}
-.deposit-recipient-note{margin:14px 0 0;color:var(--muted,#aab3c2);font-size:13px;line-height:1.5}
-@media(max-width:380px){.deposit-recipient{padding:17px}.deposit-recipient-badge{font-size:10px}.deposit-copy-button{padding:0 10px;min-height:44px}}
+
+/* Recipient card: explicit layout overrides to prevent inherited button styles */
+.deposit-recipient{display:block!important;box-sizing:border-box!important;padding:22px!important;overflow:hidden}
+.deposit-recipient-heading{display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:space-between!important;gap:14px!important;flex-wrap:wrap!important}
+.deposit-recipient-heading>div{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:8px!important;min-width:0!important}
+.deposit-recipient-heading small,.deposit-recipient-account small{display:block!important;color:#aab3c2!important;font-size:12px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase!important;line-height:1.4!important}
+.deposit-recipient-heading>div>strong{display:block!important;font-size:19px!important;line-height:1.35!important;overflow-wrap:anywhere!important}
+.deposit-recipient-badge{display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;white-space:nowrap!important;font-size:11px!important;color:#55d6aa!important;background:rgba(38,190,139,.13)!important;border:1px solid rgba(38,190,139,.28)!important;padding:6px 10px!important;border-radius:999px!important}
+.deposit-recipient-account{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;flex-wrap:wrap!important;margin-top:20px!important;padding-top:18px!important;border-top:1px solid rgba(140,165,205,.16)!important}
+.deposit-recipient-account>div{display:flex!important;flex-direction:column!important;gap:8px!important;min-width:0!important}
+.deposit-recipient-number{display:block!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;font-size:clamp(23px,6vw,29px)!important;font-weight:850!important;letter-spacing:1px!important;line-height:1.2!important;color:#70d5ff!important;overflow-wrap:anywhere!important}
+.deposit-recipient .deposit-copy-button{box-sizing:border-box!important;flex:0 0 auto!important;width:auto!important;min-width:112px!important;max-width:100%!important;min-height:48px!important;height:48px!important;padding:0 15px!important;display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:8px!important;border:1px solid rgba(72,169,238,.38)!important;border-radius:13px!important;background:rgba(38,132,220,.14)!important;color:#8edbff!important;font-size:14px!important;font-weight:750!important;line-height:1!important;box-shadow:none!important;text-transform:none!important}
+.deposit-recipient .deposit-copy-button svg{display:block!important;flex:0 0 19px!important;width:19px!important;height:19px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.deposit-recipient .deposit-copy-button span{display:inline!important;white-space:nowrap!important}
+.deposit-recipient-note{margin:14px 0 0!important;color:#aab3c2!important;font-size:13px!important;line-height:1.5!important}
+@media(max-width:380px){.deposit-recipient{padding:17px!important}.deposit-recipient-badge{font-size:10px!important}.deposit-recipient .deposit-copy-button{min-width:100px!important;padding:0 10px!important}}
