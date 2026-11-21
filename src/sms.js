@@ -76,7 +76,7 @@ export function parseSms(text) {
 export async function handleSmsIngest(request, env) {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
   // Échec fermé : sans secret ou sans accès base, on n'accepte rien.
-  if (!env.SMS_WEBHOOK_SECRET || !env.BACKEND_DATABASE_URL) return json({ ok: false, status: 'not_configured' }, 503);
+  if (!env.SMS_WEBHOOK_SECRET || !env.API_DATABASE_URL) return json({ ok: false, status: 'not_configured' }, 503);
   const provided = request.headers.get('x-internal-secret') || '';
   if (!(await safeEqual(provided, env.SMS_WEBHOOK_SECRET))) return json({ ok: false, status: 'unauthorized' }, 401);
 
@@ -94,9 +94,14 @@ export async function handleSmsIngest(request, env) {
     return json({ ok: false, status: 'unrecognized' }, 400);
   }
 
-  const sql = neon(env.BACKEND_DATABASE_URL);
-  const rows = await sql`SELECT public.nova_sms_ingest(${sms.provider}::text, ${sms.transcode}::text, ${sms.amount}::numeric, ${text}::text, ${sms.sender}::text) AS r`;
-  const result = rows?.[0]?.r;
+  const sql = neon(env.API_DATABASE_URL);
+  // The existing API database credential already has membership in nova_boost_api.
+  // Run the SECURITY DEFINER ingestion function under the same restricted role used by API routes.
+  const rows = await sql.transaction([
+    sql`SET LOCAL ROLE nova_boost_api`,
+    sql`SELECT public.nova_sms_ingest(${sms.provider}::text, ${sms.transcode}::text, ${sms.amount}::numeric, ${text}::text, ${sms.sender}::text) AS r`
+  ]);
+  const result = rows?.[1]?.[0]?.r;
   if (!result || typeof result !== 'object') return json({ ok: false, status: 'server_error' }, 500);
   if (!result.ok) return json({ ok: false, status: 'invalid' }, 400);
   return json({ ok: true, status: result.status });
