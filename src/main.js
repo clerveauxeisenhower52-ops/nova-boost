@@ -28,6 +28,7 @@ const services = [
 ];
 let activeTab='home',activeCategory='all',searchText='',currentUser=null,modalMode='login',balanceVisible=true,orderFilter='all',txFilter='all',pendingTab=null;
 let account=null,accountState='idle',accountError='';
+let depositProvider='MonCash',depositCode='',depositBusy=false,depositMessage='',depositMessageType='';
 
 const escapeHtml=live.esc;
 const initials=name=>String(name||'N').split(/[ ._-]/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')||'N';
@@ -42,9 +43,9 @@ function openAuth(mode='login'){
 }
 function closeAuth(){modal.classList.remove('open');}
 function setTab(tab){
-  const protectedTabs=['orders','gifts','wallet','account'];
+  const protectedTabs=['orders','gifts','wallet','account','deposit'];
   if(!currentUser&&protectedTabs.includes(tab)){pendingTab=tab;openAuth('login');return;}
-  activeTab=tab;document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  activeTab=tab;document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===(tab==='deposit'?'wallet':tab)));
   render();window.scrollTo({top:0,behavior:'instant'});
   try{sessionStorage.setItem('nova_last_tab',tab);}catch(_){}
 }
@@ -114,6 +115,36 @@ function walletPage(){
   const orders=account?.orders||[],txs=account?.transactions||[];
   return `<div class="page-shell"><div class="eyebrow">Portefeuille</div><h1 class="page-title">Mon portefeuille</h1><p class="sub">Retrouve ton solde, tes dépôts et tes mouvements.</p><section class="nb-card"><div class="nb-row"><span class="nb-muted">Solde disponible</span><button class="filter" id="balanceToggle">${balanceVisible?'Masquer':'Afficher'}</button></div><div class="nb-balance">${balanceVisible?escapeHtml(balance):'•••••• HTG'}</div><div class="nb-muted">${escapeHtml(note)}</div><div class="nb-actions"><button class="nb-action primary" id="depositBtn">＋ Ajouter des fonds</button><button class="nb-action" id="transferBtn">➤ Transfert interne</button><button class="nb-action" id="withdrawBtn">⇥ Demander un retrait</button><button class="nb-action" data-go="services">▣ Acheter avec mon solde</button></div></section><div class="nb-stats"><div class="nb-stat"><strong>${count(orders,()=>true)}</strong><span>Mes commandes</span></div><div class="nb-stat"><strong>${count(txs,t=>t.type==='credit')}</strong><span>Dépôts</span></div><div class="nb-stat"><strong>${count(txs,()=>true)}</strong><span>Mouvements</span></div><div class="nb-stat"><strong>${pendingCount()}</strong><span>En attente</span></div></div><h2 class="section-title">Historique des transactions</h2><div class="nb-filter"><button class="${txFilter==='all'?'active':''}" data-tx="all">Tout</button><button class="${txFilter==='deposit'?'active':''}" data-tx="deposit">Dépôts</button><button class="${txFilter==='purchase'?'active':''}" data-tx="purchase">Achats</button><button class="${txFilter==='transfer'?'active':''}" data-tx="transfer">Transferts</button><button class="${txFilter==='withdrawal'?'active':''}" data-tx="withdrawal">Retraits</button></div><div class="nb-list">${txList()}</div></div>`;
 }
+function depositPage(){
+  const nat=depositProvider==='NatCash',need=nat?14:12;
+  const ready=accountState==='ready'&&account?.wallet;
+  const balance=ready?live.htg(account.wallet.balance_usd):'— HTG';
+  return `<div class="page-shell deposit-page">
+    <button class="deposit-back" data-back-wallet>‹ Retour au portefeuille</button>
+    <div class="eyebrow">Portefeuille · Dépôt</div>
+    <h1 class="page-title">Ajouter des fonds</h1>
+    <p class="sub">Recharge ton portefeuille avec MonCash ou NatCash. Le montant sera lu directement dans le SMS de paiement vérifié.</p>
+    <section class="nb-card deposit-balance"><span class="nb-muted">Solde actuel</span><strong>${escapeHtml(balance)}</strong></section>
+    <div class="deposit-providers" role="group" aria-label="Choisir le moyen de paiement">
+      <button type="button" class="deposit-provider ${nat?'':'active'}" data-deposit-provider="MonCash" aria-pressed="${!nat}"><span class="deposit-provider-mark moncash-mark">M</span><span><strong>MonCash</strong><small>Txn ID · 12 chiffres</small></span></button>
+      <button type="button" class="deposit-provider ${nat?'active':''}" data-deposit-provider="NatCash" aria-pressed="${nat}"><span class="deposit-provider-mark natcash-mark">N</span><span><strong>NatCash</strong><small>TransCode · 14 chiffres</small></span></button>
+    </div>
+    <section class="nb-card deposit-instructions">
+      <div class="deposit-step"><span>1</span><div><strong>Effectue ton paiement</strong><p>Utilise uniquement les coordonnées officielles de réception de Nova Boost communiquées par l'administration.</p></div></div>
+      <div class="deposit-step"><span>2</span><div><strong>Récupère le code dans le SMS</strong><p>${nat?'Ouvre le SMS NatCash et copie le TransCode de 14 chiffres.':'Ouvre le SMS MonCash et copie le Txn ID de 12 chiffres.'}</p></div></div>
+      <div class="deposit-step"><span>3</span><div><strong>Vérifie ton dépôt</strong><p>Le montant est extrait du SMS enregistré côté serveur. Ne saisis aucun montant manuellement.</p></div></div>
+    </section>
+    <section class="nb-card deposit-form">
+      <label class="deposit-label" for="depositCode">${nat?'TransCode NatCash':'Txn ID MonCash'}</label>
+      <input id="depositCode" class="deposit-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="${need}" placeholder="${nat?'Ex. 26072853633942':'Ex. 003560896244'}" value="${escapeHtml(depositCode)}">
+      <div class="deposit-code-meta"><span>Code à ${need} chiffres</span><strong id="depositCodeCount">${depositCode.length}/${need}</strong></div>
+      <div class="deposit-message ${depositMessageType}" id="depositMessage" role="status" aria-live="polite" ${depositMessage?'':'hidden'}>${escapeHtml(depositMessage)}</div>
+      <button class="nb-action primary deposit-submit" id="depositVerify" ${depositBusy||depositCode.length!==need?'disabled':''}>${depositBusy?'Vérification en cours…':'Vérifier mon dépôt'}</button>
+      <p class="deposit-safety">Le même code ne peut créditer qu'un seul portefeuille. Aucun montant n'est accepté depuis le navigateur.</p>
+    </section>
+    <p class="deposit-warning">Important : les coordonnées de réception doivent être configurées et confirmées avant tout paiement. N'envoie pas d'argent à un numéro non vérifié.</p>
+  </div>`;
+}
 function accountPage(){const email=currentUser?.email||'',name=currentUser?.name||email.split('@')[0]||'Mon compte';const ready=accountState==='ready'&&account;const purchases=ready?String(account.orders.length):'—';const since=ready&&account.profile?.created_at?new Date(account.profile.created_at).toLocaleDateString('fr-FR',{month:'long',year:'numeric'}):'—';return `<div class="page-shell"><div class="eyebrow">Compte</div><h1 class="page-title">Mon compte</h1><p class="sub">Gère tes informations personnelles et la sécurité de ton espace.</p><div class="nb-profile"><div class="nb-avatar">${escapeHtml(initials(name))}</div><div><h2>${escapeHtml(name)}</h2><div class="nb-muted">${escapeHtml(email)}</div><small class="nb-muted">Espace Nova Boost</small></div></div><div class="nb-stats"><div class="nb-stat"><strong>${escapeHtml(purchases)}</strong><span>Achats au total</span></div><div class="nb-stat"><strong>${escapeHtml(since)}</strong><span>Membre depuis</span></div></div><h2 class="section-title">Mon espace</h2><div class="nb-list"><button class="nb-setting" data-go="orders"><span class="nb-list-icon">▤</span><span class="detail"><strong>Mes commandes</strong><small>Voir l'historique et le suivi</small></span><span class="arrow">›</span></button><button class="nb-setting" data-info="La modification de l'adresse e-mail sera ajoutée avec son parcours de vérification."><span class="nb-list-icon">✉</span><span class="detail"><strong>Modifier l'e-mail</strong><small>Changer l'adresse du compte</small></span><span class="arrow">›</span></button><button class="nb-setting" data-info="Le changement de mot de passe nécessite un parcours sécurisé de réinitialisation."><span class="nb-list-icon">⌑</span><span class="detail"><strong>Changer le mot de passe</strong><small>Modifier le mot de passe du compte</small></span><span class="arrow">›</span></button><button class="nb-setting" id="changePinBtn"><span class="nb-list-icon">⌘</span><span class="detail"><strong>Code PIN du portefeuille</strong><small>Changer le PIN à 4 chiffres</small></span><span class="arrow">›</span></button><button class="nb-setting" data-info="La connexion biométrique sera configurée dans une étape dédiée."><span class="nb-list-icon">⌁</span><span class="detail"><strong>Connexion rapide</strong><small>Biométrie ou code du téléphone</small></span><span class="arrow">›</span></button><button class="nb-setting" id="notifBtn"><span class="nb-list-icon">♧</span><span class="detail"><strong>Notifications</strong><small>Alertes concernant tes commandes et ton portefeuille</small></span><span class="arrow">›</span></button><button class="nb-setting" data-info="Le programme de parrainage sera ajouté après la création de ses règles et contrôles serveur."><span class="nb-list-icon">♧</span><span class="detail"><strong>Parrainage</strong><small>Inviter des amis et suivre les bonus</small></span><span class="arrow">›</span></button>${currentUser?'<button class="nb-setting danger" id="signOutBtn"><span class="nb-list-icon">⇥</span><span class="detail"><strong>Déconnexion</strong><small>Quitter ton compte Nova Boost</small></span><span class="arrow">›</span></button>':'<button class="nb-setting" data-auth="login"><span class="nb-list-icon">↗</span><span class="detail"><strong>Connexion</strong><small>Accéder à ton espace personnel</small></span><span class="arrow">›</span></button>'}</div><div class="nb-card"><strong>Sécurité du compte</strong><p class="nb-muted">Les fonctions sensibles et les opérations financières sont vérifiées côté serveur et restent désactivées tant que le backend n'est pas validé.</p></div></div>`;}
 function ordersPage(){return `<div class="page-shell"><div class="eyebrow">Historique</div><h1 class="page-title">Mes commandes</h1><p class="sub">Consulte le statut et le suivi de tes commandes.</p><div class="nb-filter"><button class="${orderFilter==='all'?'active':''}" data-order="all">Toutes</button><button class="${orderFilter==='pending'?'active':''}" data-order="pending">En attente</button><button class="${orderFilter==='done'?'active':''}" data-order="done">Terminées</button><button class="${orderFilter==='cancelled'?'active':''}" data-order="cancelled">Annulées</button></div><div class="nb-list">${orderList()}</div></div>`;}
 function giftsPage(){return `<div class="page-shell"><div class="eyebrow">Cartes cadeaux</div><h1 class="page-title">Mes Gift Codes</h1><p class="sub">Retrouve tes codes cadeaux et les informations associées à tes commandes.</p><div class="nb-list">${giftList()}</div></div>`;}
@@ -124,8 +155,37 @@ async function changePin(){
   try{const r=await live.api(auth,'/api/pin/change',{method:'POST',body:{old_pin:v.old,new_pin:v.next}});info(r.data?.ok?'PIN modifié.':live.messageFor(r.data?.status));}
   catch(error){console.error(error);info(live.messageFor('server_error'));}
 }
+
+async function submitSmsDeposit(){
+  const required=depositProvider==='NatCash'?14:12;
+  if(!currentUser){openAuth('login');return;}
+  if(depositCode.length!==required){depositMessage='Le code doit contenir exactement '+required+' chiffres.';depositMessageType='error';render();return;}
+  depositBusy=true;depositMessage='Vérification sécurisée du code…';depositMessageType='';render();
+  try{
+    const response=await live.api(auth,'/api/deposit/sms',{method:'POST',body:{provider:depositProvider,code:depositCode}});
+    const result=response.data||{};
+    if(response.status===200&&result.ok&&result.status==='credited'){
+      depositCode='';depositMessage='Dépôt confirmé : '+Number(result.amount).toLocaleString('fr-FR')+' HTG ont été ajoutés à ton portefeuille.';depositMessageType='success';
+      await refreshAccount();
+    }else{
+      const messages={
+        operations_disabled:'Les opérations financières sont désactivées sur cet environnement de test. Aucun dépôt n’a été effectué.',
+        not_found:'Code introuvable pour le moment. Vérifie le SMS et réessaie après sa réception par le serveur.',
+        already_used:'Ce code a déjà été utilisé.',
+        invalid_code:'Le code ne correspond pas au format '+required+' chiffres attendu pour '+depositProvider+'.',
+        too_many_attempts:'Trop de tentatives. Réessaie dans 15 minutes.',
+        wallet_frozen:'Ton portefeuille est bloqué. Contacte l’assistance.',
+        wallet_missing:'Portefeuille introuvable pour ce compte.',
+        backend_not_configured:'Le backend de test n’est pas encore configuré.'
+      };
+      depositMessage=messages[result.status]||'Vérification impossible. Réessaie plus tard.';
+      depositMessageType='error';
+    }
+  }catch(error){console.error('Dépôt Nova Boost non vérifié :',error);depositMessage='Connexion au serveur impossible. Aucun crédit n’a été confirmé.';depositMessageType='error';}
+  finally{depositBusy=false;render();}
+}
 function render(){
-  const pages={home:homePage,services:servicesPage,orders:ordersPage,gifts:giftsPage,wallet:walletPage,account:accountPage};
+  const pages={home:homePage,services:servicesPage,orders:ordersPage,gifts:giftsPage,wallet:walletPage,deposit:depositPage,account:accountPage};
   app.innerHTML=(pages[activeTab]||homePage)();
   headerBalance.textContent=accountState==='ready'&&account?.wallet?live.htg(account.wallet.balance_usd):'Portefeuille';
   app.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.go)));
@@ -138,7 +198,12 @@ function render(){
   const search=document.getElementById('serviceSearch');
   if(search)search.addEventListener('input',e=>{const pos=e.target.selectionStart;searchText=e.target.value;render();const next=document.getElementById('serviceSearch');next.focus();next.setSelectionRange(pos,pos);});
   document.getElementById('balanceToggle')?.addEventListener('click',()=>{balanceVisible=!balanceVisible;render();});
-  document.getElementById('depositBtn')?.addEventListener('click',()=>runFlow('Dépôt',()=>live.runDeposit({auth})));
+  document.getElementById('depositBtn')?.addEventListener('click',()=>{depositProvider='MonCash';depositCode='';depositMessage='';depositMessageType='';setTab('deposit');});
+  app.querySelectorAll('[data-back-wallet]').forEach(b=>b.addEventListener('click',()=>setTab('wallet')));
+  app.querySelectorAll('[data-deposit-provider]').forEach(b=>b.addEventListener('click',()=>{depositProvider=b.dataset.depositProvider;depositCode='';depositMessage='';depositMessageType='';render();}));
+  const depositInput=document.getElementById('depositCode');
+  if(depositInput)depositInput.addEventListener('input',e=>{depositCode=e.target.value.replace(/\\D/g,'').slice(0,depositProvider==='NatCash'?14:12);e.target.value=depositCode;const count=document.getElementById('depositCodeCount');if(count)count.textContent=depositCode.length+'/'+(depositProvider==='NatCash'?14:12);const submit=document.getElementById('depositVerify');if(submit)submit.disabled=depositBusy||depositCode.length!==(depositProvider==='NatCash'?14:12);});
+  document.getElementById('depositVerify')?.addEventListener('click',submitSmsDeposit);
   document.getElementById('transferBtn')?.addEventListener('click',()=>runFlow('Transfert',()=>live.runTransfer({auth})));
   document.getElementById('withdrawBtn')?.addEventListener('click',()=>runFlow('Retrait',()=>live.runWithdraw({auth})));
   document.getElementById('notifBtn')?.addEventListener('click',()=>runFlow('Notifications',()=>live.showNotifications(auth)));
