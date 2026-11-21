@@ -245,6 +245,10 @@ async function route(request, env, url) {
   if (path === '/api/admin/overview' && method === 'GET') {
     return call(env, userId, sql => sql`SELECT public.nova_admin_overview() AS r`);
   }
+  if (path === '/api/admin/queue' && method === 'GET') {
+    // Lecture seule : demandes de dépôt, retraits et commandes à traiter, plus la liste des services.
+    return call(env, userId, sql => sql`SELECT public.nova_admin_queue(50) AS r`);
+  }
   if ((m = path.match(/^\/api\/admin\/payment-requests\/([^/]+)\/(approve|reject)$/)) && method === 'POST') {
     requireFinancialOps(env);
     const id = requireUuid(m[1]);
