@@ -218,7 +218,6 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       const d = r.data || {};
       if (cleanId() !== id) return; // l'ID a changé pendant la vérification
       if (d.ok && d.status === 'valid') { bsChecked = id; vstat(`✓ Joueur trouvé : ${d.player_name}`, 'ok'); }
-      else if (d.ok && d.status === 'not_recognized') { bsChecked = id; vstat('ID non reconnu automatiquement. Vérifie-le bien avant de payer.'); }
       else if (d.ok && d.status === 'invalid') { bsChecked = ''; vstat('Aucun joueur avec cet ID.', 'ko'); }
       else { bsChecked = ''; vstat(msgOf(d.ok ? 'unavailable' : (d.status === 'invalid_format' ? 'invalid_input' : d.status)), 'ko'); }
     } catch (error) {
