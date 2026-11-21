@@ -1,4 +1,5 @@
 import './home.css';
+import './extras.js';
 
 // Accueil et liste des services de Nova Boost, repris de la structure de l’accueil du site Cash Boost.
 const CAT = { finance: 'Finance et crypto', games: 'Jeux', gift: 'Carte cadeau' };
@@ -47,6 +48,7 @@ export function homePage({ services, esc }) {
 <li><i>✓</i><span><b>Suivi de commande</b>Le statut de chaque commande est visible dans l’onglet « Commandes ».</span></li>
 <li><i>✓</i><span><b>Portefeuille protégé</b>Un code PIN à 4 chiffres confirme chaque achat, transfert et retrait.</span></li>
 </ul>
+<button type="button" class="nbf-open" data-faq><span>Questions fréquentes</span><span aria-hidden="true">→</span></button>
 </section>
 <section class="nbh-journey">
 <div class="eyebrow">Un parcours fluide</div>
