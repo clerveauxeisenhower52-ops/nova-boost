@@ -1,12 +1,19 @@
-// Page de commande d'un service (plein écran) : montant, identifiant du compte, paiement avec le solde.
+// Page de commande d'un service (plein écran) : pack ou montant, identifiant du compte, paiement avec le solde.
 // Aucun appel fournisseur ici : l'achat passe par /api/purchase, désactivé côté serveur
 // tant que FINANCIAL_OPS_ENABLED n'est pas à true sur le Worker.
+// Si le service a des packs (table service_packs), le prix vient du serveur : le client n'envoie que le code du pack.
 // Monnaie : HTG (la clé JSON amount_usd garde son ancien nom mais contient des gourdes).
 import { api, askForm, esc, htg, messageFor } from './live.js';
 
 const PIN_RE = /^\d{4}$/;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 const PRESETS = [250, 500, 1000, 2500, 5000];
+
+const PACK_MSG = {
+  pack_unavailable: 'Ce pack n’est plus disponible. Choisis-en un autre.',
+  pack_required: 'Ce service se commande par pack. Choisis un pack.'
+};
+const msgOf = code => PACK_MSG[code] || messageFor(code);
 
 const TARGET = {
   games: { label: 'ID joueur', help: 'Vérifie soigneusement ton ID avant de confirmer.', placeholder: 'ID', mode: 'text' },
@@ -23,8 +30,13 @@ const CSS = `
 .nbo-sub{margin:0;color:var(--nb-muted,#aeb4c2);font-size:14px;line-height:1.5}
 .nbo-price{font-size:30px;font-weight:800;letter-spacing:-1px;min-height:38px}
 .nbo-packs{display:flex;flex-wrap:wrap;gap:8px}
+.nbo-packs.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .nbo-pack{padding:9px 16px;border-radius:12px;border:1px solid #304363;background:#15233a;color:inherit;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.nbo-packs.grid .nbo-pack{display:grid;gap:3px;text-align:left;padding:12px 14px;word-break:break-word}
+.nbo-pack small{font-size:12px;font-weight:700;color:#aeb4c2}
 .nbo-pack.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}
+.nbo-pack.sel small{color:#8fc0ff}
+.nbo-loading{font-size:13px;color:var(--nb-muted,#aeb4c2)}
 .nbo-card{background:linear-gradient(145deg,#141e31,#10141e);border:1px solid #2b3a55;border-radius:22px;padding:18px;display:grid;gap:14px}
 .nbo-field{display:grid;gap:6px;font-size:13px;color:var(--nb-muted,#aeb4c2)}
 .nbo-field input{padding:13px;border-radius:12px;border:1px solid #304363;background:#0d1320;color:#fff;font-size:16px}
@@ -61,7 +73,7 @@ function injectStyle() {
 // Crée le PIN si l'utilisateur n'en a pas encore. Retourne null si prêt, sinon un message d'erreur ('' = annulé).
 async function ensurePin(auth) {
   const st = await api(auth, '/api/pin/status');
-  if (!st.data?.ok) return messageFor(st.data?.status);
+  if (!st.data?.ok) return msgOf(st.data?.status);
   if (st.data.configured) return null;
   const v = await askForm({
     title: 'Crée ton code PIN', text: 'Ce code à 4 chiffres protège tes opérations sur solde.', submit: 'Créer le PIN',
@@ -73,7 +85,7 @@ async function ensurePin(auth) {
   });
   if (!v) return '';
   const r = await api(auth, '/api/pin/set', { method: 'POST', body: { pin: v.pin } });
-  if (!r.data?.ok && r.data?.status !== 'pin_already_set') return messageFor(r.data?.status);
+  if (!r.data?.ok && r.data?.status !== 'pin_already_set') return msgOf(r.data?.status);
   return null;
 }
 
@@ -86,7 +98,7 @@ async function authorizePurchase(auth, text) {
   });
   if (!pin) return { error: '' };
   const ver = await api(auth, '/api/pin/verify', { method: 'POST', body: { pin: pin.pin, action: 'purchase' } });
-  if (!ver.data?.ok) return { error: messageFor(ver.data?.status) };
+  if (!ver.data?.ok) return { error: msgOf(ver.data?.status) };
   return { authorization: ver.data.authorization };
 }
 
@@ -109,6 +121,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   document.body.style.overflow = 'hidden';
 
   let amount = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
+  let packs = null, packMode = false, packCode = '';
   const close = () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; root.remove(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
@@ -118,9 +131,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     <h1>Recharger ${esc(service.name)}${service.auto ? '<span class="nbo-badge">Auto</span>' : ''}</h1>
     ${service.subtitle ? `<p class="nbo-sub">${esc(service.subtitle)}</p>` : ''}
     <div class="nbo-price" id="nboPrice">—</div>
-    <div class="nbo-packs" id="nboPacks">${PRESETS.map(p => `<button type="button" class="nbo-pack" data-amt="${p}">${p} HTG</button>`).join('')}</div>
+    <div class="nbo-packs" id="nboPacks"><span class="nbo-loading">Chargement des packs…</span></div>
     <div class="nbo-card">
-      <label class="nbo-field">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
+      <label class="nbo-field" id="nboAmountField">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       <label class="nbo-field">${esc(cfg.label)}<input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>
       <div class="nbo-wallet"><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
@@ -134,30 +147,63 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const $ = id => root.querySelector('#' + id);
   const msg = t => { $('nboMsg').textContent = t || ''; };
   const num = () => (AMOUNT_RE.test(amount) ? Number(amount) : NaN);
+  const curPack = () => (packMode ? packs.find(p => p.code === packCode) || null : null);
+  const price = () => (packMode ? (curPack() ? Number(curPack().price_htg) : NaN) : num());
+
+  function renderPacks() {
+    const box = $('nboPacks');
+    if (packMode) {
+      box.className = 'nbo-packs grid';
+      box.innerHTML = packs.map(p => `<button type="button" class="nbo-pack" data-pack="${esc(p.code)}"><span>${esc(p.label)}</span><small>${esc(htg(p.price_htg))}</small></button>`).join('');
+      $('nboAmountField').hidden = true;
+    } else {
+      box.className = 'nbo-packs';
+      box.innerHTML = PRESETS.map(p => `<button type="button" class="nbo-pack" data-amt="${p}">${p} HTG</button>`).join('');
+      $('nboAmountField').hidden = false;
+    }
+  }
 
   function paint() {
-    const n = num(), bal = getBalance();
+    const n = price(), bal = getBalance();
     $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
-    root.querySelectorAll('[data-amt]').forEach(b => b.classList.toggle('sel', Number(b.dataset.amt) === n));
+    root.querySelectorAll('[data-amt]').forEach(b => b.classList.toggle('sel', !packMode && Number(b.dataset.amt) === n));
+    root.querySelectorAll('[data-pack]').forEach(b => b.classList.toggle('sel', packMode && b.dataset.pack === packCode));
     $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
     const hint = $('nboHint');
     if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${htg(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
     else hint.hidden = true;
     $('nboConfBox').classList.toggle('warn', warn && !conf);
-    $('nboPay').disabled = busy;
+    $('nboPay').disabled = busy || packs === null;
     $('nboPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
   }
 
+  async function loadPacks() {
+    try {
+      const r = await api(auth, `/api/packs?service=${encodeURIComponent(service.code)}`);
+      packs = r.data?.ok && Array.isArray(r.data.packs) ? r.data.packs : [];
+      if (!r.data?.ok) msg(msgOf(r.data?.status));
+    } catch (error) {
+      console.error('Packs Nova Boost non chargés :', error);
+      packs = [];
+      msg(messageFor('server_error'));
+    }
+    packMode = packs.length > 0;
+    if (!$('nboPacks')) return;
+    renderPacks();
+    paint();
+  }
+
   function showDone(order) {
-    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Ton paiement est confirmé. Retrouve le suivi dans « Mes commandes ».</p><div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b><small>Montant</small><b>${esc(htg(order.amount))}</b><small>${esc(cfg.label)}</small><b>${esc(order.target)}</b><small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
+    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Ton paiement est confirmé. Retrouve le suivi dans « Mes commandes ».</p><div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b>${order.pack ? `<small>Pack</small><b>${esc(order.pack)}</b>` : ''}<small>Montant</small><b>${esc(htg(order.amount))}</b><small>${esc(cfg.label)}</small><b>${esc(order.target)}</b><small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
     $('nboClose').onclick = close;
     $('nboAgain').onclick = () => { close(); openOrder({ auth, service, getBalance, onPaid, onAddFunds }); };
     root.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function pay() {
-    if (busy) return;
-    const target = $('nboTarget').value.trim(), n = num();
+    if (busy || packs === null) return;
+    const target = $('nboTarget').value.trim(), n = price(), pk = curPack();
+    if (packMode && !pk) return msg('Choisis un pack.');
     if (!Number.isFinite(n) || n <= 0) return msg('Montant invalide (2 décimales maximum).');
     if (!target) return msg(`${cfg.label} requis.`);
     if (cfg.mode === 'email' && !/^\S+@\S+\.\S+$/.test(target)) return msg('Adresse e-mail invalide.');
@@ -168,18 +214,17 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     try {
       const pre = await ensurePin(auth);
       if (pre !== null) return msg(pre);
-      const a = await authorizePurchase(auth, `${service.name} · ${htg(n)}`);
+      const a = await authorizePurchase(auth, `${pk ? `${service.name} · ${pk.label}` : service.name} · ${htg(n)}`);
       if (a.error !== undefined) return msg(a.error);
       // Même requête rejouée = même request_id (idempotence côté serveur) ; nouvelle saisie = nouvel identifiant.
-      const key = `${service.code}|${amount}|${target}`;
+      const key = `${service.code}|${pk ? `pack:${pk.code}` : amount}|${target}`;
       if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
-      const buy = await api(auth, '/api/purchase', {
-        method: 'POST',
-        body: { request_id: reqId, service_code: service.code, amount_usd: amount, target: { account: target }, pin_authorization: a.authorization }
-      });
-      if (!buy.data?.ok) return msg(messageFor(buy.data?.status));
+      const body = { request_id: reqId, service_code: service.code, target: { account: target }, pin_authorization: a.authorization };
+      if (pk) body.pack_code = pk.code; else body.amount_usd = amount;
+      const buy = await api(auth, '/api/purchase', { method: 'POST', body });
+      if (!buy.data?.ok) return msg(msgOf(buy.data?.status));
       reqId = null;
-      showDone({ amount: n, target, balance: buy.data.balance_usd });
+      showDone({ amount: n, target, balance: buy.data.balance_usd, pack: pk?.label || '' });
       try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
     } catch (error) {
       console.error('Commande Nova Boost :', error);
@@ -192,10 +237,16 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   $('nboBack').onclick = close;
   $('nboAdd').onclick = () => { close(); onAddFunds(); };
-  $('nboPacks').onclick = e => { const b = e.target.closest('[data-amt]'); if (!b) return; amount = b.dataset.amt; $('nboAmount').value = amount; msg(''); paint(); };
+  $('nboPacks').onclick = e => {
+    const p = e.target.closest('[data-pack]');
+    if (p) { packCode = p.dataset.pack; msg(''); paint(); return; }
+    const b = e.target.closest('[data-amt]');
+    if (!b) return;
+    amount = b.dataset.amt; $('nboAmount').value = amount; msg(''); paint();
+  };
   $('nboAmount').addEventListener('input', e => { amount = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
   $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; paint(); });
   $('nboPay').onclick = pay;
   paint();
-  $('nboAmount').focus({ preventScroll: true });
+  loadPacks();
 }
