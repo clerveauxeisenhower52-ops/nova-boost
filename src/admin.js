@@ -209,7 +209,7 @@ async function ensureButton() {
     const btn = document.createElement('button');
     btn.id = 'nbAdminBtn';
     btn.className = 'account-row nb-setting';
-    btn.innerHTML = '<span class="account-row-icon blue"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.03a1.7 1.7 0 0 0-1.85.35l-.07.06h-3.4l-.02-.09a1.7 1.7 0 0 0-1.34-1.34l-.09-.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 10 14.0l-.03-.08v-3.4l.09-.02a1.7 1.7 0 0 0 1.34-1.34l.02-.09h3.4l.07.06a1.7 1.7 0 0 0 1.85.35l.08-.03 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 15Z"/></svg></span><span class="account-row-copy"><strong>Espace admin</strong><small>Dépôts, retraits, commandes et services</small></span><span class="account-row-arrow" aria-hidden="true">›</span>';
+    btn.innerHTML = '<span class="account-row-icon blue"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.8h4l.55 2.15a7.5 7.5 0 0 1 1.55.9l2.1-.75 2 3.45-1.55 1.55a7.5 7.5 0 0 1 0 1.8l1.55 1.55-2 3.45-2.1-.75a7.5 7.5 0 0 1-1.55.9L14 19.2h-4l-.55-2.15a7.5 7.5 0 0 1-1.55-.9l-2.1.75-2-3.45 1.55-1.55a7.5 7.5 0 0 1 0-1.8L3.8 8.55l2-3.45 2.1.75a7.5 7.5 0 0 1 1.55-.9L10 2.8Z"/><circle cx="12" cy="11.5" r="2.5"/></svg></span><span class="account-row-copy"><strong>Espace admin</strong><small>Dépôts, retraits, commandes et services</small></span><span class="account-row-arrow" aria-hidden="true">›</span>';
     btn.addEventListener('click', () => openAdmin());
     again.before(btn);
   } finally { probing = false; }
