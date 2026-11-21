@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import { checkPlayerWithProvider, cleanPlayerId, isPlayerId } from './bloodstrike.js';
 
 // Nova Boost staging API. Every request carries a Neon Auth JWT (Authorization: Bearer ...).
 // The Worker verifies its EdDSA signature against the Neon Auth JWKS, then calls the
@@ -16,6 +17,7 @@ const SERVICE_RE = /^[a-z0-9_-]{1,64}$/i;
 const PACK_RE = /^[a-z0-9_-]{1,64}$/i;
 const FILTER_RE = /^[a-z_]{1,30}$/;
 const MAX_BODY_BYTES = 4096;
+const NO_STORE = { 'Cache-Control': 'no-store' };
 
 class ApiError extends Error {
   constructor(status, code, reason) { super(code); this.status = status; this.code = code; this.reason = reason; }
@@ -92,14 +94,15 @@ const STATUS_HTTP = {
   pin_already_set: 409, pin_not_set: 409, invalid_state: 409, invalid_transition: 409, order_not_refundable: 409, no_debit: 409,
   insufficient_funds: 402, wallet_frozen: 423, wallet_missing: 404, not_found: 404, order_not_found: 404,
   service_unavailable: 404, amount_out_of_range: 400, too_many_attempts: 429, too_many_pending: 429,
-  pack_unavailable: 404, pack_required: 400
+  pack_unavailable: 404, pack_required: 400,
+  id_not_verified: 409, player_not_found: 422
 };
 
 function fnResponse(rows, fnName = 'r') {
   const result = rows?.[0]?.[fnName];
   if (!result || typeof result !== 'object') throw new ApiError(500, 'unexpected_result');
   const status = result.ok ? 200 : (STATUS_HTTP[result.status] || 400);
-  return Response.json(result, { status, headers: { 'Cache-Control': 'no-store' } });
+  return Response.json(result, { status, headers: NO_STORE });
 }
 
 const call = async (env, userId, build) => fnResponse(await runAs(env, userId, build));
@@ -173,6 +176,22 @@ async function route(request, env, url) {
     const service = url.searchParams.get('service') || '';
     if (!SERVICE_RE.test(service)) throw new ApiError(400, 'invalid_input');
     return call(env, userId, sql => sql`SELECT public.nova_service_packs(${service}::text) AS r`);
+  }
+
+  // ---- Blood Strike : vérification de l'ID joueur (ne déplace pas d'argent) ----
+  // Limite de requêtes par compte ; la trace enregistrée autorise ensuite l'achat (30 min, voir nova_wallet_purchase_pack).
+  if (path === '/api/bloodstrike/validate' && method === 'POST') {
+    const b = await readJson(request);
+    const playerId = cleanPlayerId(b.player_id);
+    if (!isPlayerId(playerId)) return Response.json({ ok: false, status: 'invalid_format' }, { headers: NO_STORE });
+    const allowedRows = await runAs(env, userId, sql => sql`SELECT public.nova_bloodstrike_allow_request(${userId}::uuid) AS r`);
+    if (allowedRows?.[0]?.r !== true) return Response.json({ ok: false, status: 'rate_limited' }, { status: 429, headers: NO_STORE });
+    const check = await checkPlayerWithProvider(env, playerId);
+    const name = check.player_name || null;
+    const recRows = await runAs(env, userId, sql => sql`SELECT public.nova_bloodstrike_record_check(${userId}::uuid, ${playerId}::text, ${check.status}::text, ${name}::text) AS r`);
+    // Une vérification réussie doit être enregistrée : c'est elle qui autorise l'achat.
+    if (recRows?.[0]?.r !== true) return Response.json({ ok: false, status: 'unavailable' }, { headers: NO_STORE });
+    return Response.json({ ok: true, status: check.status, player_name: name }, { headers: NO_STORE });
   }
 
   // ---- PIN (does not move money) ----
@@ -319,7 +338,8 @@ async function route(request, env, url) {
 export async function handleApi(request, env) {
   const url = new URL(request.url);
   const owned = ['/api/wallet', '/api/transactions', '/api/orders', '/api/payment-requests', '/api/withdrawals',
-    '/api/gift-codes', '/api/notifications', '/api/pin/', '/api/purchase', '/api/transfer', '/api/withdraw', '/api/admin/', '/api/packs'];
+    '/api/gift-codes', '/api/notifications', '/api/pin/', '/api/purchase', '/api/transfer', '/api/withdraw', '/api/admin/', '/api/packs',
+    '/api/bloodstrike/'];
   if (!owned.some(p => url.pathname === p || (p.endsWith('/') ? url.pathname.startsWith(p) : url.pathname.startsWith(p + '/')))) return null;
   try {
     return await route(request, env, url);
@@ -327,9 +347,9 @@ export async function handleApi(request, env) {
     if (error instanceof ApiError) {
       const body = { ok: false, status: error.code };
       if (error.reason) body.reason = error.reason;
-      return Response.json(body, { status: error.status, headers: { 'Cache-Control': 'no-store' } });
+      return Response.json(body, { status: error.status, headers: NO_STORE });
     }
     console.error('API route failed:', error?.message || error);
-    return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: NO_STORE });
   }
 }
