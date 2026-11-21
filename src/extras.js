@@ -1,5 +1,6 @@
-// Finitions reprises de Cash Boost : FAQ, barre du bas qui se cache au défilement, installation en appli (PWA).
+// Finitions reprises de Cash Boost : FAQ, barre du bas qui se cache au défilement, installation en appli (PWA), assistant d'aide.
 // Rien ici n'appelle le backend : le contenu de la FAQ décrit uniquement ce que Nova Boost fait déjà.
+import './assistant.js';
 
 const GROUPS = [
   { t: 'Commander et payer', items: [
