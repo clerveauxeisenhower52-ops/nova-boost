@@ -70,7 +70,7 @@ function payments(list) {
 
 function withdrawals(list) {
   if (!list.length) return '<div class="nba-empty">Aucun retrait en attente.</div>';
-  return list.map(w => `<div class="nba-card"><div class="nba-line"><b>${esc(htg(w.amount_usd))}</b><span class="nba-tag">${esc(w.network || '')} · ${w.status === 'processing' ? 'En cours' : 'En attente'}</span></div><div class="nba-meta">${who(w)} · ${esc(date(w.created_at))}<br>Destination : ${esc(w.destination || '')}</div><div class="nba-acts">${w.status === 'pending' ? button('wd_lock', w.id, 'Verrouiller', 'ok') : button('wd_complete', w.id, 'Marquer payé', 'ok')}${button('wd_fail', w.id, 'Échec + remboursement', 'bad')}</div></div>`).join('');
+  return list.map(w => `<div class="nba-card"><div class="nba-line"><b>${esc(htg(w.amount_usd))}</b><span class="nba-tag">${esc(w.network || '')} · ${w.status === 'processing' ? 'En cours' : 'En attente'}</span></div><div class="nba-meta">${who(w)} · ${esc(date(w.created_at))}<br>Destination : ${esc(w.destination || '')}</div><div class="nba-acts">${w.status === 'pending' ? button('wd_lock', w.id, 'Verrouiller', 'ok') : button('wd_complete', w.id, 'Marquer payé', 'ok', w.payout_nonce ? '' : 'disabled')}${button('wd_fail', w.id, 'Échec + remboursement', 'bad')}</div></div>`).join('');
 }
 
 function orders(list) {
@@ -153,7 +153,10 @@ export async function openAdmin() {
     if (act === 'wd_complete') {
       const v = await askForm({ title: 'Retrait payé', text: 'Indique la référence du paiement effectué.', submit: 'Confirmer', fields: [{ name: 'ref', label: 'Référence du paiement', maxLength: 200 }] });
       if (!v) return;
-      return send(`/api/admin/withdrawals/${id}/complete`, { provider_reference: v.ref }, 'Retrait marqué comme payé.');
+      const queue = await api(auth, '/api/admin/queue');
+      const withdrawal = (queue.data?.withdrawals || []).find(w => w.id === id);
+      if (!withdrawal?.payout_nonce) { note = 'Jeton de paiement introuvable. Actualise la liste avant de confirmer.'; noteGood = false; await load(); return; }
+      return send(`/api/admin/withdrawals/${id}/complete`, { provider_reference: v.ref, payout_nonce: withdrawal.payout_nonce }, 'Retrait marqué comme payé.');
     }
     if (act === 'wd_fail') {
       const v = await reasonForm('Retrait en échec'); if (!v) return;
