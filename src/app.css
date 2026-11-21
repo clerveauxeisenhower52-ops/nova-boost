@@ -127,3 +127,16 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 
 .nb-tx-purchase .nb-tx-icon{background:#30264f;color:#b99aff}
 .nb-tx-purchase .nb-tx-amount strong{color:#f18ba1}
+
+/* Wallet dashboard — modern quick actions */
+.wallet-modern .wallet-balance-panel{padding:24px;border:1px solid #293a56;border-radius:24px;background:linear-gradient(145deg,#172945 0%,#101827 100%);margin:24px 0 18px}
+.wallet-balance-top{display:flex;align-items:center;justify-content:space-between;color:#b9c6d8;font-size:14px}
+.wallet-eye{border:0;border-radius:999px;background:#090d16;color:#dce6f5;width:42px;height:42px;font-size:19px}
+.wallet-balance-value{margin:18px 0 12px;color:#f7f9ff;font-size:clamp(29px,7vw,38px);font-weight:850;letter-spacing:-1.2px;line-height:1.15}
+.wallet-code{color:#aebbd0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.wallet-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 24px}
+.wallet-shortcut{min-height:108px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;border:1px solid #263752;border-radius:17px;background:#15243a;color:#f3f6fc;font:inherit}
+.wallet-shortcut strong{font-size:14px;font-weight:750}
+.wallet-shortcut-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#1d3556;color:#69baff;font-size:25px;font-weight:700}
+.wallet-shortcut-deposit{background:linear-gradient(145deg,#18375c,#142b48);border-color:#31527a}
+.wallet-modern .nb-stats{margin-top:6px}
