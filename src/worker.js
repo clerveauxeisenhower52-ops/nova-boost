@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { handleApi } from './api.js';
 import { sweepBloodStrike } from './bloodstrike.js';
+import { handleSmsIngest } from './sms.js';
 
 const AUTH_BASE_URL = 'https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth';
 const JWKS_URL = `${AUTH_BASE_URL}/.well-known/jwks.json`;
@@ -102,6 +103,11 @@ export default {
           : 500;
         return Response.json({ error: status === 500 ? 'Webhook processing failed; retry later' : 'Webhook rejected' }, { status });
       }
+    }
+    // Réception des SMS MonCash / NatCash (secret partagé x-internal-secret, voir src/sms.js).
+    if (url.pathname === '/api/sms/ingest') {
+      try { return await handleSmsIngest(request, env); }
+      catch (error) { console.error('SMS ingest failed:', error?.message || error); return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } }); }
     }
     if (url.pathname.startsWith('/api/')) {
       // Authenticated routes use their own secret: a login role that is a member of
