@@ -1,7 +1,8 @@
 -- 0009 : dépôts MonCash / NatCash par code de transaction (équivalent de wallet_deposit de Cash Boost).
--- Staging uniquement (branche Neon nova-auth-rls-test). Rejouable. NON appliquée tant que tu ne l'as pas validée.
+-- Staging uniquement (branche Neon nova-auth-rls-test). Rejouable. Appliquée et testée sur la branche de staging (21 nov. 2026).
 -- Montants en HTG : comme pour les achats (price_htg), la colonne wallets.balance_usd contient des HTG.
 -- Les SMS arrivent par nova_sms_ingest (rôle backend, appelé par le Worker), jamais depuis le navigateur.
+-- Note plpgsql : un CASE ... THEN dans une condition IF doit être entre parenthèses, sinon le THEN coupe la condition.
 
 CREATE TABLE IF NOT EXISTS public.sms_receipts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -38,7 +39,7 @@ DECLARE v_prov text; v_code text; n integer;
 BEGIN
   v_prov := CASE lower(regexp_replace(coalesce(p_provider, ''), '[^a-zA-Z]', '', 'g')) WHEN 'moncash' THEN 'MonCash' WHEN 'natcash' THEN 'NatCash' END;
   v_code := regexp_replace(coalesce(p_transcode, ''), '\D', '', 'g');
-  IF v_prov IS NULL OR length(v_code) <> CASE v_prov WHEN 'NatCash' THEN 14 ELSE 12 END
+  IF v_prov IS NULL OR length(v_code) <> (CASE v_prov WHEN 'NatCash' THEN 14 ELSE 12 END)
      OR p_amount IS NULL OR p_amount <= 0 OR p_amount > 500000 THEN
     RETURN jsonb_build_object('ok', false, 'status', 'invalid');
   END IF;
@@ -59,7 +60,7 @@ BEGIN
   END IF;
   v_code := regexp_replace(coalesce(p_transcode, ''), '\D', '', 'g');
   v_prov := CASE lower(regexp_replace(coalesce(p_provider, ''), '[^a-zA-Z]', '', 'g')) WHEN 'moncash' THEN 'MonCash' WHEN 'natcash' THEN 'NatCash' END;
-  IF v_prov IS NULL OR length(v_code) <> CASE v_prov WHEN 'NatCash' THEN 14 ELSE 12 END THEN
+  IF v_prov IS NULL OR length(v_code) <> (CASE v_prov WHEN 'NatCash' THEN 14 ELSE 12 END) THEN
     RETURN jsonb_build_object('ok', false, 'status', 'invalid_code');
   END IF;
 
