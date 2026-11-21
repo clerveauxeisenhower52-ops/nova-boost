@@ -64,7 +64,7 @@ const TX_NEGATIVE=new Set(['debit','transfer_out','withdrawal_hold']);
 function stateNote(){return accountState==='loading'?'Chargement…':accountState==='error'?`Impossible de charger tes données pour le moment${accountError?` (${accountError})`:''}.`:'';}
 function displayTxDescription(value){
   const text=String(value||'');
-  return text.replace(/^(Dépôt\\s+(?:MonCash|NatCash)\\s+)(\\d{6,14})$/i,(_,label,code)=>`${label}••••${code.slice(-4)}`);
+  return text.replace(/^(Dépôt\s+(?:MonCash|NatCash)\s+)(\d{6,14})$/i,(_,label,code)=>`${label}••••${code.slice(-4)}`);
 }
 function txList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucune transaction à afficher.')}</div>`;
