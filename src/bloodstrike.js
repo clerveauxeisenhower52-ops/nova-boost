@@ -4,7 +4,7 @@ import { neon } from '@neondatabase/serverless';
 // Porté des fonctions Supabase bloodstrike-validate (Shop2Topup) et blood-strike-topup (FazerCards) de Cash Boost.
 // - La vérification est appelée par l'utilisateur connecté (route /api/bloodstrike/validate dans api.js).
 // - La livraison est un balayage (cron + Worker) qui lit les commandes via les fonctions SQL nova_bs_* du rôle
-//   nova_boost_backend (secret BACKEND_DATABASE_URL). Elle reste inactive tant que BLOODSTRIKE_AUTOFULFIL !== 'true'.
+//   nova_boost_backend (secret DATABASE_URL). Elle reste inactive tant que BLOODSTRIKE_AUTOFULFIL !== 'true'.
 
 const FZ_API = 'https://api.fzr.cards/api/v2';
 const MAX_DRIFT = 1.15; // tolérance sur le prix fournisseur par rapport au coût enregistré
@@ -13,9 +13,9 @@ const FAIL_STATUSES = new Set(['failed', 'failure', 'canceled', 'cancelled', 're
 
 const norm = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const cleanName = v => (typeof v === 'string' ? v.replace(/[\r\n]+/g, ' ').trim().slice(0, 40) : null);
+const cleanName = v => (typeof v === 'string' ? v.replace(/[\\r\\n]+/g, ' ').trim().slice(0, 40) : null);
 
-export const cleanPlayerId = v => String(v ?? '').replace(/\s/g, '');
+export const cleanPlayerId = v => String(v ?? '').replace(/\\s/g, '');
 export const isPlayerId = v => PLAYER_RE.test(v);
 
 // ---------- Vérification de l'ID joueur (Shop2Topup) ----------
@@ -24,7 +24,7 @@ export const isPlayerId = v => PLAYER_RE.test(v);
 export async function checkPlayerWithProvider(env, playerId, fetchImpl = fetch) {
   const key = env.SHOP2TOPUP_API_KEY || '';
   if (!key) return { status: 'unavailable' };
-  const base = (env.SHOP2TOPUP_API_BASE || 'https://shop2topup.com/api/endpoints/v1').replace(/\/+$/, '');
+  const base = (env.SHOP2TOPUP_API_BASE || 'https://shop2topup.com/api/endpoints/v1').replace(/\\/+$/, '');
   const subCategoryId = Number(env.SHOP2TOPUP_BS_SUB_CATEGORY_ID || '1638');
   try {
     const response = await fetchImpl(base + '/player/validate', {
@@ -92,8 +92,8 @@ async function getCategory(env, fetchImpl) {
 function offerMatchesPack(offerName, job) {
   const n = String(offerName || '');
   if (job.pack_kind === 'bc') {
-    const want = String(job.pack_label || '').match(/\d+/)?.[0];
-    const got = n.match(/\d+/)?.[0];
+    const want = String(job.pack_label || '').match(/\\d+/)?.[0];
+    const got = n.match(/\\d+/)?.[0];
     return !!want && want === got && !/pass|bag/i.test(n);
   }
   const a = norm(n), b = norm(job.fazer_product || job.pack_label);
@@ -168,8 +168,9 @@ async function fulfil(env, sql, fetchImpl, job) {
 // Balayage appelé par le cron (et utilisable à la main). Ne fait rien tant que BLOODSTRIKE_AUTOFULFIL !== 'true'.
 export async function sweepBloodStrike(env, fetchImpl = fetch) {
   if (env.BLOODSTRIKE_AUTOFULFIL !== 'true') return { skipped: 'disabled' };
-  if (!env.BACKEND_DATABASE_URL || !env.FAZERCARDS_API_KEY) return { skipped: 'not_configured' };
-  const sql = neon(env.BACKEND_DATABASE_URL);
+  const databaseUrl = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
+  if (!databaseUrl || !env.FAZERCARDS_API_KEY) return { skipped: 'not_configured' };
+  const sql = neon(databaseUrl);
   const rows = await sql`SELECT public.nova_bs_work(5) AS r`;
   const work = rows[0]?.r || {};
   const out = [];
