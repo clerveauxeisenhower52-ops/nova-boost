@@ -336,19 +336,20 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   }
 
   async function showCode(orderId) {
-    let entries = [];
+    let entries = [], deliveredAt = '';
     try {
       const r = await api(auth, '/api/gift-codes');
       const items = r.data?.items || [];
       const latest = [...items].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
       const mine = items.find(g => g.order_id === orderId) || (items.every(g => !g.order_id) ? latest : null);
       entries = (Array.isArray(mine?.codes) ? mine.codes : []).map(c => String(typeof c === 'string' ? c : (c?.code || c?.pin || JSON.stringify(c))));
+      deliveredAt = mine?.created_at || ''; // même date que celle affichée dans « Mes Gift Codes »
     } catch (error) { console.warn('Lecture du code échouée :', error); }
     try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
     if (!$('nboPrep')) return;
     if (!entries.length) { setPrep('Ta carte est livrée', 'Retrouve ton code dans « Mes Gift Codes ».'); return; }
     setPrep('Ta carte est prête', isApple ? 'Utilise le code dans l’App Store avec ton compte Apple américain.' : 'Voici ton code. Tu le retrouveras aussi dans « Mes Gift Codes ».');
-    $('nboCodes').innerHTML = entries.map((c, i) => `<div class="nbo-code"><small>${esc(date(new Date().toISOString()))}</small><code>${esc(c)}</code><button type="button" class="nbo-sec" data-copy="${i}">Copier</button></div>`).join('');
+    $('nboCodes').innerHTML = entries.map((c, i) => `<div class="nbo-code">${deliveredAt ? `<small>Livrée le ${esc(date(deliveredAt))}</small>` : ''}<code>${esc(c)}</code><button type="button" class="nbo-sec" data-copy="${i}">Copier</button></div>`).join('');
     $('nboCodes').onclick = async e => {
       const b = e.target.closest('[data-copy]');
       if (!b) return;
