@@ -1,8 +1,9 @@
 /* Nova Boost - front-end connecté aux API Worker */
 import { createAuthClient } from '@neon/neon-js/auth';
-import { getWallet, getTransactions, getServices, getPacks, getOrders, getGiftCodes, getNotifications, markNotificationRead, createRequestId } from './api.js';
+import { configureAuth, getWallet, getTransactions, getServices, getPacks, getOrders, getGiftCodes, getNotifications, markNotificationRead, createRequestId } from './api.js';
 
 const auth = createAuthClient('https://ep-broad-smoke-bb3mb9zz.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
+configureAuth(auth);
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
 const authForm = document.getElementById('authForm');
