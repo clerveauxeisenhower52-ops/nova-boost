@@ -287,10 +287,12 @@ async function route(request, env, url) {
   if (path === '/api/deposit/sms' && method === 'POST') {
     requireDepositsEnabled(env);
     const b = await readJson(request);
-    const provider = typeof b.provider === 'string' ? b.provider.trim() : '';
-    if (!/^(moncash|natcash)$/i.test(provider)) throw new ApiError(400, 'invalid_code');
+    const providerInput = typeof b.provider === 'string' ? b.provider.trim().toLowerCase() : '';
+    if (providerInput !== 'moncash' && providerInput !== 'natcash') throw new ApiError(400, 'invalid_code');
+    const provider = providerInput;
     const code = typeof b.code === 'string' ? b.code.replace(/\D/g, '') : '';
-    if (code.length < 6 || code.length > 14) throw new ApiError(400, 'invalid_code');
+    const expectedLength = provider === 'moncash' ? 12 : 14;
+    if (code.length !== expectedLength) throw new ApiError(400, 'invalid_code');
     return call(env, userId, sql => sql`SELECT public.nova_wallet_deposit_sms(${userId}::uuid, ${provider}::text, ${code}::text) AS r`);
   }
   if (path === '/api/purchase' && method === 'POST') {
