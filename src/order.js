@@ -301,6 +301,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   // Carte cadeau : « en préparation », puis le code s'affiche dès que la commande est livrée (comme sur Cash Boost).
   function showPrep(order, orderId) {
+    // Comme sur Cash Boost : on cache tout le haut de la page (fourchette de prix, packs, EFFACER, prix, avertissement, description).
+    // Il ne reste que « Retour aux services », le titre et la carte de suivi.
+    root.querySelectorAll('.nbo-in > :not(.nbo-back):not(h1):not(.nbo-card)').forEach(el => { el.hidden = true; });
     $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done" id="nboPrep"><div class="nbo-check">✓</div><h2 id="nboPrepTitle">Ta carte est en préparation…</h2><p class="nbo-sub" id="nboPrepText">Ton code s’affichera ici et dans « Mes Gift Codes » dès qu’il est prêt. Tu peux quitter cette page.</p>${recapHtml(order)}<div id="nboCodes"></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button></div>`;
     $('nboClose').onclick = close;
     root.scrollTo({ top: 0, behavior: 'smooth' });
