@@ -34,7 +34,7 @@ function decodeJson(part) {
 }
 
 // Returns the verified user id (JWT `sub`) or throws ApiError(401, 'unauthenticated', reason).
-async function verifyBearer(request, env) {
+export async function verifyBearer(request, env) {
   const { jwks: JWKS_URL, origin: AUTH_ORIGIN } = authUrls(env);
   const deny = reason => new ApiError(401, 'unauthenticated', reason);
   const auth = request.headers.get('Authorization') || '';
