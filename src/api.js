@@ -15,6 +15,7 @@ const PIN_RE = /^\d{4}$/;
 const SERVICE_RE = /^[a-z0-9_-]{1,64}$/i;
 const PACK_RE = /^[a-z0-9_-]{1,64}$/i;
 const FILTER_RE = /^[a-z_]{1,30}$/;
+const GAME_RE = /^(freefire|pubg|poppo|netflix|app_store|nintendo)$/;
 const MAX_BODY_BYTES = 4096;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -224,6 +225,99 @@ async function route(request, env, url) {
     if (!SERVICE_RE.test(service)) throw new ApiError(400, 'invalid_input');
     return call(env, userId, sql => sql`SELECT public.nova_service_packs(${service}::text) AS r`);
   }
+  // ---- Réglages (port de get_settings / set_settings) ----
+  if (path === '/api/settings' && method === 'GET') {
+    return call(env, userId, sql => sql`SELECT public.nova_settings_get() AS r`);
+  }
+  if (path === '/api/settings' && method === 'POST') {
+    const b = await readJson(request);
+    const key = requireText(b.key, 100);
+    const value = requireText(b.value, 2000);
+    return call(env, userId, sql => sql`SELECT public.nova_settings_set(${key}, ${value}) AS r`);
+  }
+
+  // ---- Notifications push (port de push_subscription_*) ----
+  if (path === '/api/push/subscriptions' && method === 'GET') {
+    return call(env, userId, sql => sql`SELECT public.nova_my_push_subscriptions() AS r`);
+  }
+  if (path === '/api/push/subscriptions' && method === 'POST') {
+    const b = await readJson(request);
+    const endpoint = requireText(b.endpoint, 500);
+    const p256dh = requireText(b.p256dh, 500);
+    const auth = requireText(b.auth, 500);
+    const isAdmin = b.is_admin === true;
+    return call(env, userId, sql => sql`SELECT public.nova_push_subscription_upsert(${endpoint}, ${p256dh}, ${auth}, ${isAdmin}::boolean) AS r`);
+  }
+  if (path === '/api/push/subscriptions' && method === 'DELETE') {
+    const b = await readJson(request);
+    const endpoint = requireText(b.endpoint, 500);
+    return call(env, userId, sql => sql`SELECT public.nova_push_subscription_delete(${endpoint}) AS r`);
+  }
+
+  // ---- Assistant IA (port de assistant_request_allow) ----
+  if (path === '/api/assistant/request' && method === 'POST') {
+    return call(env, userId, sql => sql`SELECT public.nova_assistant_request_allow() AS r`);
+  }
+
+  // ---- Crypto (port de crypto_address_get_or_create / record_crypto_deposit) ----
+  if (path === '/api/crypto/address' && method === 'GET') {
+    return call(env, userId, sql => sql`SELECT public.nova_crypto_address_get_or_create() AS r`);
+  }
+  if (path === '/api/admin/crypto-deposits' && method === 'POST') {
+    requireFinancialOps(env);
+    const b = await readJson(request);
+    const user = requireUuid(b.user_id);
+    const network = requireText(b.network, 30);
+    const txHash = requireText(b.tx_hash, 200);
+    const logIndex = Number(b.log_index);
+    if (!Number.isInteger(logIndex)) throw new ApiError(400, 'invalid_input');
+    const fromAddress = requireText(b.from_address, 200);
+    const toAddress = requireText(b.to_address, 200);
+    const amountUsdt = requireAmount(b.amount_usdt);
+    const rateHtg = requireAmount(b.rate_htg);
+    const amountHtg = requireAmount(b.amount_htg);
+    return call(env, userId, sql => sql`SELECT public.nova_crypto_deposit_record(${user}::uuid, ${network}, ${txHash}, ${logIndex}::int, ${fromAddress}, ${toAddress}, ${amountUsdt}::numeric, ${rateHtg}::numeric, ${amountHtg}::numeric) AS r`);
+  }
+
+  // ---- Validations joueurs (port de *_validate / *_player_check) ----
+  if (path === '/api/game/validate' && method === 'POST') {
+    const b = await readJson(request);
+    const game = requireText(b.game, 20);
+    if (!GAME_RE.test(game)) throw new ApiError(400, 'invalid_input');
+    return call(env, userId, sql => sql`SELECT public.nova_game_validate_allow(${game}) AS r`);
+  }
+  if (path === '/api/game/player-check' && method === 'POST') {
+    const b = await readJson(request);
+    const game = requireText(b.game, 20);
+    if (!GAME_RE.test(game)) throw new ApiError(400, 'invalid_input');
+    const playerId = requireText(b.player_id, 100);
+    const status = requireText(b.status, 30);
+    const region = b.region == null ? null : requireText(b.region, 50);
+    const playerName = b.player_name == null ? null : requireText(b.player_name, 100);
+    return call(env, userId, sql => sql`SELECT public.nova_game_player_check_record(${game}, ${playerId}, ${status}, ${region}, ${playerName}) AS r`);
+  }
+  if (path === '/api/game/packs' && method === 'GET') {
+    const game = url.searchParams.get('game') || '';
+    if (!GAME_RE.test(game)) throw new ApiError(400, 'invalid_input');
+    return call(env, userId, sql => sql`SELECT public.nova_game_packs(${game}) AS r`);
+  }
+
+  // ---- Anti-fraude (port de used_transaction / used_image) ----
+  if (path === '/api/admin/used-transactions' && method === 'POST') {
+    requireFinancialOps(env);
+    const b = await readJson(request);
+    const idTransaction = requireText(b.id_transaction, 200);
+    const orderId = requireUuid(b.order_id);
+    const amountHtg = requireAmount(b.amount_htg);
+    return call(env, userId, sql => sql`SELECT public.nova_used_transaction_record(${idTransaction}, ${orderId}::uuid, ${amountHtg}::numeric) AS r`);
+  }
+  if (path === '/api/admin/used-images' && method === 'POST') {
+    requireFinancialOps(env);
+    const b = await readJson(request);
+    const imageHash = requireText(b.image_hash, 200);
+    const orderId = requireUuid(b.order_id);
+    return call(env, userId, sql => sql`SELECT public.nova_used_image_record(${imageHash}, ${orderId}::uuid) AS r`);
+  }
 
   // ---- Blood Strike : vérification de l'ID joueur (ne déplace pas d'argent) ----
   // Limite de requêtes par compte ; la trace enregistrée autorise ensuite l'achat (30 min, voir nova_wallet_purchase_pack).
@@ -430,7 +524,8 @@ export async function handleApi(request, env) {
   const url = new URL(request.url);
   const owned = ['/api/wallet', '/api/transactions', '/api/orders', '/api/payment-requests', '/api/withdrawals',
     '/api/gift-codes', '/api/notifications', '/api/pin/', '/api/purchase', '/api/transfer', '/api/withdraw', '/api/admin/', '/api/packs',
-    '/api/bloodstrike/', '/api/deposit/', '/api/referral', '/api/reviews'];
+   '/api/bloodstrike/', '/api/deposit/', '/api/referral', '/api/reviews',
+   '/api/settings', '/api/push/', '/api/assistant/', '/api/crypto/', '/api/game/'];
   if (!owned.some(p => url.pathname === p || (p.endsWith('/') ? url.pathname.startsWith(p) : url.pathname.startsWith(p + '/')))) return null;
   try {
     return await route(request, env, url);
