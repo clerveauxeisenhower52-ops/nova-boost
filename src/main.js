@@ -42,6 +42,19 @@ function openAuth(mode='login'){
   document.getElementById('modalIntro').hidden=false;authForm.hidden=false;nameField.hidden=mode!=='signup';
   document.getElementById('password').autocomplete=mode==='signup'?'new-password':'current-password';
   authSubmit.textContent=mode==='signup'?'Créer mon compte':'Se connecter';authNotice.hidden=true;modal.classList.add('open');
+  document.getElementById('fullName').required=mode==='signup';
+  document.getElementById('authSwitchText').textContent=mode==='signup'?'Déjà un compte ?':'Pas encore de compte ?';
+  document.getElementById('authSwitch').textContent=mode==='signup'?'Se connecter':'Créer un compte';
+}
+// Messages Neon Auth (anglais) traduits pour l'utilisateur.
+function authErrorFr(message){
+  const m=String(message||'');
+  if(/invalid email or password/i.test(m))return 'E-mail ou mot de passe incorrect. Pas encore de compte ? Utilise « Créer un compte ».';
+  if(/already exists|already registered/i.test(m))return 'Un compte existe déjà avec cette adresse. Connecte-toi.';
+  if(/password.*(short|least|minimum)/i.test(m))return 'Le mot de passe doit contenir au moins 8 caractères.';
+  if(/invalid email/i.test(m))return 'Adresse e-mail invalide.';
+  if(/too many|rate limit/i.test(m))return 'Trop de tentatives. Réessaie dans quelques minutes.';
+  return m||'Authentification impossible.';
 }
 function closeAuth(){modal.classList.remove('open');}
 function setTab(tab){
@@ -223,7 +236,7 @@ function accountPage(){
       ${row('quick','Connexion rapide','Biométrie ou code du téléphone','data-info="La connexion biométrique sera configurée dans une étape dédiée."','green')}
       ${row('bell','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"','green')}
       ${row('referral','Parrainage','Inviter des amis et suivre les bonus','data-go="referral"','gold')}
-      ${currentUser?row('logout','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')}
+      ${currentUser?row('logout','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')+row('login','Créer un compte','Ouvrir ton espace Nova Boost','data-auth="signup"')}
     </section>
     <section class="account-security-note"><div class="account-security-heading"><span>${svg('<path d="m5 12 4 4L19 6"/>')}</span><strong>Sécurité du compte</strong></div><p>Les fonctions sensibles et les opérations financières sont vérifiées côté serveur et restent désactivées tant que le backend n’est pas validé.</p></section>
   </div>`;
@@ -332,18 +345,24 @@ document.getElementById('closeModal').addEventListener('click',closeAuth);
 modal.addEventListener('click',e=>{if(e.target===modal)closeAuth();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAuth();});
 document.getElementById('notificationBtn').addEventListener('click',()=>runFlow('Notifications',()=>live.showNotifications(auth)));
+document.getElementById('authSwitch').addEventListener('click',()=>openAuth(modalMode==='signup'?'login':'signup'));
+document.getElementById('authGoogle').addEventListener('click',async e=>{
+  const btn=e.currentTarget;btn.disabled=true;authNotice.hidden=true;
+  try{const r=await auth.signIn.social({provider:'google',callbackURL:window.location.origin+'/'});if(r?.error)throw new Error(authErrorFr(r.error.message));}
+  catch(error){showNotice(error.message||'Connexion Google impossible.',true);btn.disabled=false;}
+});
 authForm.addEventListener('submit',async e=>{
   e.preventDefault();authSubmit.disabled=true;authSubmit.textContent='Veuillez patienter…';authNotice.hidden=true;
   const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;
   try{
     const result=modalMode==='signup'?await auth.signUp.email({email,password,name:document.getElementById('fullName').value.trim()}):await auth.signIn.email({email,password});
-    if(result.error)throw new Error(result.error.message||'Authentification impossible.');
+    if(result.error)throw new Error(authErrorFr(result.error.message));
     let user=result.data?.user||null;if(!user){const session=await auth.getSession();if(!session.error)user=session.data?.user||null;}
     live.clearSession();currentUser=user;authNotice.textContent=modalMode==='signup'?'Compte créé.':'Connexion réussie.';authNotice.hidden=false;
     if(modalMode==='signup'&&!user){showNotice('Compte créé. Vérifie le retour de Neon Auth avant de poursuivre.');}
     render();if(user)refreshAccount();
     window.setTimeout(()=>{closeAuth();if(modalMode==='signup'&&currentUser&&growth.hasPendingReferral()){pendingTab=null;setTab('referral');}else if(pendingTab&&currentUser){const t=pendingTab;pendingTab=null;setTab(t);}},900);
-  }catch(error){showNotice(error.message||'Une erreur est survenue.',true);}
+  }catch(error){showNotice(authErrorFr(error.message||'Une erreur est survenue.'),true);}
   finally{authSubmit.disabled=false;authSubmit.textContent=modalMode==='signup'?'Créer mon compte':'Se connecter';}
 });
 growth.captureReferralFromUrl();
