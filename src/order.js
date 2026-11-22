@@ -194,14 +194,24 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   async function loadPacks() {
     try {
       const r = await api(auth, `/api/packs?service=${encodeURIComponent(service.code)}`);
-      packs = r.data?.ok && Array.isArray(r.data.packs) ? r.data.packs : [];
-      if (!r.data?.ok) msg(msgOf(r.data?.status));
+      if (!r.data?.ok || !Array.isArray(r.data.packs)) {
+        packs = null;
+        packMode = false;
+        msg(msgOf(r.data?.status || 'server_error'));
+        paint();
+        return;
+      }
+      packs = r.data.packs;
+      packMode = packs.length > 0;
     } catch (error) {
       console.error('Packs Nova Boost non chargés :', error);
-      packs = [];
+      // Fail closed: never fall back to free-form amount when the server catalogue failed.
+      packs = null;
+      packMode = false;
       msg(messageFor('server_error'));
+      paint();
+      return;
     }
-    packMode = packs.length > 0;
     if (!$('nboPacks')) return;
     renderPacks();
     paint();
