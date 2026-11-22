@@ -277,7 +277,10 @@ export default {
       catch (error) { console.error('Public stats endpoint failed:', error?.message || error); return Response.json({ error: 'Unable to load stats' }, { status: 500 }); }
     }
     if (url.pathname === '/api/stock/app-store') {
-      try { return await handleAppStoreStock(request, env); }
+      try {
+        // Least-privilege API role (nova_boost_backend -> nova_boost_api): the webhook role cannot read/update app_store_pack_costs nor run is_active_admin().
+        return await handleAppStoreStock(request, { ...env, DATABASE_URL: env.API_DATABASE_URL });
+      }
       catch (error) {
         const message = String(error?.message || 'unknown').slice(0, 180);
         const code = String(error?.code || '');
