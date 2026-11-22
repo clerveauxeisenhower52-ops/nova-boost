@@ -63,6 +63,17 @@ async function handlePublicServices(request, env) {
   });
 }
 
+// Statistiques publiques (accueil) : agrégats et avis publiés, noms masqués, sans compte.
+async function handlePublicStats(request, env) {
+  if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
+  if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503 });
+  const sql = neon(env.DATABASE_URL);
+  const rows = await sql`SELECT public.nova_public_stats() AS stats`;
+  return Response.json(rows[0]?.stats ?? {}, {
+    headers: { 'Cache-Control': 'public, max-age=120, stale-while-revalidate=600' }
+  });
+}
+
 async function readWebhookBody(request) {
   const maxBytes = 16 * 1024;
   const declaredLength = Number(request.headers.get('content-length'));
@@ -127,6 +138,10 @@ export default {
     if (url.pathname === '/api/services') {
       try { return await handlePublicServices(request, env); }
       catch (error) { console.error('Public services endpoint failed:', error?.message || error); return Response.json({ error: 'Unable to load services' }, { status: 500 }); }
+    }
+    if (url.pathname === '/api/public/stats') {
+      try { return await handlePublicStats(request, env); }
+      catch (error) { console.error('Public stats endpoint failed:', error?.message || error); return Response.json({ error: 'Unable to load stats' }, { status: 500 }); }
     }
     if (url.pathname === '/api/neon-auth/webhook') {
       try {
