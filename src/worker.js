@@ -3,6 +3,7 @@ import { authUrls } from './auth-config.js';
 import { handleApi, verifyBearer } from './api.js';
 import { sweepBloodStrike } from './bloodstrike.js';
 import { handleSmsIngest } from './sms.js';
+import { handleProviderStock } from './provider-stock.js';
 
 const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000;
 
@@ -285,6 +286,10 @@ export default {
     if (url.pathname === '/api/public/stats') {
       try { return await handlePublicStats(request, env); }
       catch (error) { console.error('Public stats endpoint failed:', error?.message || error); return Response.json({ error: 'Unable to load stats' }, { status: 500 }); }
+    }
+    if (url.pathname === '/api/stock/provider') {
+      // Netflix / Nintendo : cache public + synchronisation admin (lecture seule chez le fournisseur).
+      return handleProviderStock(request, { ...env, DATABASE_URL: env.API_DATABASE_URL });
     }
     if (url.pathname === '/api/stock/app-store') {
       try {
