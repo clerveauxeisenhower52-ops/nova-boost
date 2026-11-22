@@ -100,11 +100,10 @@ async function handleAppStoreStock(request, env) {
 
   // Only active administrators may refresh the supplier catalogue.
   const authz = await sql.transaction([
-    sql`SET LOCAL ROLE nova_boost_api`,
     sql`SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)`,
     sql`SELECT public.is_active_admin() AS is_admin`
   ]);
-  if (authz[2]?.[0]?.is_admin !== true) return Response.json({ ok: false, error: 'forbidden' }, { status: 403 });
+  if (authz[1]?.[0]?.is_admin !== true) return Response.json({ ok: false, error: 'forbidden' }, { status: 403 });
 
   const fazer = env.FAZERCARDS_API_KEY;
   if (!fazer) return Response.json({ ok: false, error: 'provider_configuration_missing' }, { status: 503 });
