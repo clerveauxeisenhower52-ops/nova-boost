@@ -8,7 +8,7 @@ const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000;
 
 function base64UrlToBytes(value) {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
-  const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
   const binary = atob(padded);
   return Uint8Array.from(binary, char => char.charCodeAt(0));
 }
@@ -51,19 +51,16 @@ async function verifyNeonWebhook(rawBody, request, env) {
   return JSON.parse(rawBody);
 }
 
-
 async function handlePublicServices(request, env) {
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
   if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503 });
   const sql = neon(env.DATABASE_URL);
-  // Only active, non-sensitive catalogue columns, through a SECURITY DEFINER function.
   const rows = await sql`SELECT public.list_active_services() AS services`;
   return Response.json({ services: rows[0]?.services ?? [], financial_ops_enabled: env.FINANCIAL_OPS_ENABLED === 'true', deposits_enabled: env.DEPOSITS_ENABLED === 'true' }, {
     headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
   });
 }
 
-// Statistiques publiques (accueil) : agrégats et avis publiés, noms masqués, sans compte.
 async function handlePublicStats(request, env) {
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
   if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503 });
@@ -72,6 +69,65 @@ async function handlePublicStats(request, env) {
   return Response.json(rows[0]?.stats ?? {}, {
     headers: { 'Cache-Control': 'public, max-age=120, stale-while-revalidate=600' }
   });
+}
+
+async function handleAppStoreStock(request, env) {
+  if (!env.DATABASE_URL) return Response.json({ ok: false, error: 'configuration_missing' }, { status: 503 });
+  const sql = neon(env.DATABASE_URL);
+
+  if (request.method === 'GET') {
+    const rows = await sql`SELECT pack_id, provider_stock, stock_checked_at FROM public.app_store_pack_costs ORDER BY pack_id`;
+    const packs = rows.map(row => ({
+      pack_id: row.pack_id,
+      stock: row.provider_stock == null ? null : Number(row.provider_stock),
+      checked_at: row.stock_checked_at
+    }));
+    return Response.json({ ok: true, cached: true, packs }, {
+      headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
+    });
+  }
+
+  if (request.method !== 'POST') {
+    return Response.json({ ok: false, error: 'method_not_allowed' }, { status: 405 });
+  }
+
+  const auth = request.headers.get('Authorization') || '';
+  if (!auth.toLowerCase().startsWith('bearer ')) {
+    return Response.json({ ok: false, error: 'unauthorized' }, { status: 401 });
+  }
+
+  const fazer = env.FAZERCARDS_API_KEY;
+  if (!fazer) return Response.json({ ok: false, error: 'provider_configuration_missing' }, { status: 503 });
+
+  const rows = await sql`SELECT pack_id, fazer_offer_id FROM public.app_store_pack_costs ORDER BY pack_id`;
+  const response = await fetch('https://api.fzr.cards/api/v2/giftcards/cards?category_id=app_store_itunes_us', {
+    headers: { 'X-API-Key': fazer },
+    signal: AbortSignal.timeout(12000)
+  });
+  const body = await response.json();
+  if (!response.ok || body?.ok === false || !Array.isArray(body?.offers)) {
+    return Response.json({ ok: false, error: 'provider_unavailable' }, { status: 502 });
+  }
+
+  const offers = new Map(body.offers.map(offer => [String(offer.card_id), offer]));
+  const checkedAt = new Date().toISOString();
+  const packs = [];
+
+  for (const row of rows) {
+    const offer = offers.get(String(row.fazer_offer_id));
+    const raw = offer?.stock;
+    const stock = raw == null || raw === ''
+      ? null
+      : Number.isFinite(Number(raw)) ? Math.max(0, Math.floor(Number(raw))) : null;
+
+    await sql`UPDATE public.app_store_pack_costs
+      SET provider_stock = ${stock}, stock_checked_at = ${checkedAt}, updated_at = now()
+      WHERE pack_id = ${row.pack_id}`;
+
+    packs.push({ pack_id: row.pack_id, stock });
+  }
+
+  return Response.json({ ok: true, cached: false, packs, checked_at: checkedAt });
 }
 
 async function readWebhookBody(request) {
@@ -143,6 +199,10 @@ export default {
       try { return await handlePublicStats(request, env); }
       catch (error) { console.error('Public stats endpoint failed:', error?.message || error); return Response.json({ error: 'Unable to load stats' }, { status: 500 }); }
     }
+    if (url.pathname === '/api/stock/app-store') {
+      try { return await handleAppStoreStock(request, env); }
+      catch (error) { console.error('App Store stock endpoint failed:', error?.message || error); return Response.json({ ok: false, error: 'stock_temporarily_unavailable' }, { status: 502 }); }
+    }
     if (url.pathname === '/api/neon-auth/webhook') {
       try {
         return await handleNeonWebhook(request, env);
@@ -155,14 +215,11 @@ export default {
         return Response.json({ error: status === 500 ? 'Webhook processing failed; retry later' : 'Webhook rejected' }, { status });
       }
     }
-    // Réception des SMS MonCash / NatCash (secret partagé x-internal-secret, voir src/sms.js).
     if (url.pathname === '/api/sms/ingest') {
       try { return await handleSmsIngest(request, env); }
       catch (error) { console.error('SMS ingest failed:', error?.message || error); return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } }); }
     }
     if (url.pathname.startsWith('/api/')) {
-      // Authenticated routes use their own secret: a login role that is a member of
-      // nova_boost_api and nova_boost_app (the webhook role cannot assume them).
       const apiResponse = await handleApi(request, { ...env, DATABASE_URL: env.API_DATABASE_URL });
       if (apiResponse) return apiResponse;
       return Response.json({ ok: false, status: 'not_found' }, { status: 404 });
@@ -170,8 +227,6 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // Cron (chaque minute) : livraison automatique des commandes Blood Strike.
-  // Sans effet tant que BLOODSTRIKE_AUTOFULFIL n'est pas à 'true' sur le Worker.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(sweepBloodStrike(env).then(
       r => { if (r && !r.skipped) console.log('Blood Strike balayage :', JSON.stringify(r)); },
