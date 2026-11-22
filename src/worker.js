@@ -99,11 +99,15 @@ async function handleAppStoreStock(request, env) {
   }
 
   // Only active administrators may refresh the supplier catalogue.
-  const authz = await sql.transaction([
-    sql`SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)`,
-    sql`SELECT public.is_active_admin() AS is_admin`
-  ]);
-  if (authz[1]?.[0]?.is_admin !== true) return Response.json({ ok: false, error: 'forbidden' }, { status: 403 });
+  // Set the verified Neon Auth subject and evaluate the admin check in the
+  // same SQL statement/transaction. A materialized CTE guarantees the JWT
+  // claims are installed before current_auth_user_id() is evaluated.
+  const authz = await sql`WITH request_claims AS MATERIALIZED (
+    SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)
+  )
+  SELECT public.is_active_admin() AS is_admin
+  FROM request_claims`;
+  if (authz[0]?.is_admin !== true) return Response.json({ ok: false, error: 'forbidden' }, { status: 403 });
 
   const fazer = env.FAZERCARDS_API_KEY;
   if (!fazer) return Response.json({ ok: false, error: 'provider_configuration_missing' }, { status: 503 });
