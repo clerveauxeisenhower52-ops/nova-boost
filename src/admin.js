@@ -92,6 +92,14 @@ function stats(o) {
   return `<div class="nba-stats"><div class="nba-stat"><strong>${esc(o.users ?? '—')}</strong><span>Utilisateurs</span></div><div class="nba-stat"><strong>${esc(htg(o.wallet_total_usd))}</strong><span>Total des portefeuilles</span></div><div class="nba-stat"><strong>${esc(o.pending_payment_requests ?? '—')}</strong><span>Dépôts en attente</span></div><div class="nba-stat"><strong>${esc(o.pending_withdrawals ?? '—')}</strong><span>Retraits en attente</span></div><div class="nba-stat"><strong>${esc(o.active_services ?? '—')}</strong><span>Services actifs</span></div></div>${by ? `<p class="nba-meta">Commandes par statut — ${by}</p>` : ''}`;
 }
 
+// Synchronisation du stock fournisseur (lecture seule chez FazerCards) : une ligne par service.
+const STOCK_SERVICES = [
+  { id: 'apple', title: 'Stock Apple Gift Card' },
+  { id: 'netflix_card_usd', title: 'Stock Netflix' },
+  { id: 'nintendo_eshop_usa', title: 'Stock Nintendo eShop' }
+];
+const stockCards = () => STOCK_SERVICES.map(s => `<div class="nba-card"><div class="nba-line"><div><b>${esc(s.title)}</b><div class="nba-meta">Actualiser les offres et les stocks depuis FazerCards</div></div>${button('stock_sync', s.id, 'Synchroniser', 'ok')}</div></div>`).join('');
+
 export async function openAdmin() {
   injectStyle();
   const root = document.createElement('div');
@@ -117,7 +125,7 @@ export async function openAdmin() {
       return;
     }
     const d = q.data;
-    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div class="nba-card"><div class="nba-line"><div><b>Stock Apple Gift Card</b><div class="nba-meta">Actualiser les offres et les stocks depuis FazerCards</div></div>${button('stock_sync', 'apple', 'Synchroniser', 'ok')}</div></div><div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter</h2>${orders(d.orders || [], d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
+    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter</h2>${orders(d.orders || [], d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
     root.querySelector('#nbaBack').onclick = close;
     root.querySelector('#nbaRefresh').onclick = () => { note = ''; load(); };
   }
@@ -140,22 +148,26 @@ export async function openAdmin() {
     if (!b || busy) return;
     const act = b.dataset.act, id = b.dataset.id;
     if (act === 'stock_sync') {
+      const isApple = id === 'apple';
+      const label = STOCK_SERVICES.find(s => s.id === id)?.title || 'Stock';
       busy = true;
       b.disabled = true;
       note = 'Synchronisation FazerCards en cours…'; noteGood = false;
       const m = root.querySelector('#nbaMsg'); if (m) m.textContent = note;
       try {
-        const r = await api(auth, '/api/stock/app-store', { method: 'POST', body: {} });
+        const r = isApple
+          ? await api(auth, '/api/stock/app-store', { method: 'POST', body: {} })
+          : await api(auth, '/api/stock/provider', { method: 'POST', body: { service: id } });
         if (r.data?.ok) {
-          note = `Stock Apple synchronisé : ${r.data.mapped_packs} packs associés.`;
+          note = `${label} synchronisé : ${r.data.mapped_packs} packs associés.`;
           noteGood = true;
         } else {
           const code = r.data?.error || r.data?.status || 'stock_sync_failed';
-          const labels = { provider_configuration_missing: 'Clé FazerCards absente.', apple_us_category_not_found: 'Catégorie Apple USA introuvable chez FazerCards.', apple_category_ambiguous: 'Plusieurs catégories Apple USA trouvées : association à vérifier.', offer_mapping_incomplete: 'Certaines offres Apple ne correspondent pas exactement aux packs Nova Boost.', provider_unavailable: 'FazerCards ne répond pas correctement.', unauthenticated: 'Session administrateur expirée.', forbidden: 'Accès administrateur refusé.' };
+          const labels = { provider_configuration_missing: 'Clé FazerCards absente.', apple_us_category_not_found: 'Catégorie Apple USA introuvable chez FazerCards.', apple_category_ambiguous: 'Plusieurs catégories Apple USA trouvées : association à vérifier.', offer_mapping_incomplete: isApple ? 'Certaines offres Apple ne correspondent pas exactement aux packs Nova Boost.' : `Certaines offres ne correspondent pas exactement aux packs Nova Boost${Array.isArray(r.data?.unmapped) && r.data.unmapped.length ? ` : ${r.data.unmapped.join(', ')}` : ''}.`, no_packs_visible: 'Aucun pack visible : vérifie le rôle administrateur.', unknown_service: 'Service inconnu.', provider_offers_invalid: 'Réponse FazerCards invalide.', provider_unavailable: 'FazerCards ne répond pas correctement.', unauthenticated: 'Session administrateur expirée.', forbidden: 'Accès administrateur refusé.' };
           note = labels[code] || `Échec de synchronisation : ${code}`;
           noteGood = false;
         }
-      } catch (error) { console.error('Synchronisation stock Apple :', error); note = 'Impossible de contacter le service de synchronisation.'; noteGood = false; }
+      } catch (error) { console.error('Synchronisation stock :', error); note = 'Impossible de contacter le service de synchronisation.'; noteGood = false; }
       busy = false;
       await load();
       return;
