@@ -78,6 +78,26 @@ const CSS = `
 .nbo-description summary{font-weight:800;cursor:pointer;list-style:none}
 .nbo-description summary::-webkit-details-marker{display:none}
 .nbo-description p{color:var(--nb-muted,#aeb4c2);font-size:13px;line-height:1.55}
+/* Espacement resserré (aligné sur Cash Boost) */
+.nbo .nbo-in{gap:10px}
+.nbo .nbo-back{padding:4px 0}
+.nbo h1{line-height:1.1}
+.nbo .nbo-range,.nbo .nbo-price{min-height:0;line-height:1.15;font-size:28px}
+.nbo .nbo-packs.grid{margin:2px 0 0;gap:6px 8px}
+.nbo .nbo-pack-wrap{gap:2px}
+.nbo .nbo-packs.grid .nbo-pack{padding:5px 12px}
+.nbo .nbo-sep{margin:0}
+.nbo .nbo-clear{margin:0;padding:0}
+.nbo .nbo-disclaimer{padding:10px 12px}
+.nbo .nbo-card{padding:14px;gap:10px;border-radius:20px}
+.nbo .nbo-conf{padding:9px 12px;gap:10px;font-size:13.5px}
+.nbo .nbo-wallet{padding:8px 12px}
+.nbo .nbo-hint{padding:8px 12px}
+.nbo .nbo-pay{padding:13px}
+.nbo .nbo-msg{min-height:0}
+.nbo .nbo-msg:empty{display:none}
+.nbo .nbo-note{margin-top:-2px}
+.nbo .nbo-description{padding:10px 4px}
 ` ;
 
 function injectStyle() {
