@@ -49,7 +49,7 @@ if (typeof document !== 'undefined' && !document.getElementById('nb-growth-css')
 }
 
 const REF_MESSAGES = {
-  invalid_code: 'Code de parrainage invalide. Format attendu : NOVA suivi de 6 caractères.',
+  invalid_code: 'Code de parrainage introuvable. Vérifie-le (format NOVA suivi de 6 caractères).',
   self: 'Tu ne peux pas utiliser ton propre code.',
   already_referred: 'Un code de parrainage est déjà associé à ton compte.',
   circular: 'Ce membre est déjà ton filleul : le parrainage croisé n’est pas permis.',
