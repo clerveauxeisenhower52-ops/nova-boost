@@ -18,7 +18,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Build against the staging Neon Auth branch
         env:
-          VITE_NEON_AUTH_URL: https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth
+          VITE_NEON_AUTH_URL: https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth
         run: npm run check && npm run build
       - name: Archive static build for review
         uses: actions/upload-artifact@v4
