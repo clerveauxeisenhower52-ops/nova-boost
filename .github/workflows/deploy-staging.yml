@@ -1,12 +1,14 @@
-name: Deploy Nova Boost staging
+name: Validate Nova Boost staging build
 
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
-  deploy:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,10 +16,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # No package-lock.json is committed yet, so npm ci would fail.
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
       - run: npm run build
-      - name: Deploy to Cloudflare Workers staging
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --name nova-boost-staging --env staging
+      - name: Archive static build for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-boost-static-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
