@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nova-boost-staging",
-  "main": "src/worker.js",
+  "main": "src/entry.js",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -9,7 +9,8 @@
     "NEON_AUTH_URL": "https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth",
     "DEPOSITS_ENABLED": "false",
     "FINANCIAL_OPS_ENABLED": "false",
-    "BLOODSTRIKE_AUTOFULFIL": "true"
+    "BLOODSTRIKE_AUTOFULFIL": "true",
+    "GIFTCARDS_AUTOFULFIL": "false"
   },
   "assets": {
     "directory": "./dist",
