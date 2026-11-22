@@ -4,6 +4,7 @@ import { api } from './live.js';
 import { createPinFlow } from './pin-pad.js';
 import './app-notice.js';
 import './pin-fields.js';
+import './pin-change.js';
 
 // Comme sur Cash Boost : un compte connecté sans PIN doit en créer un tout de suite (écran plein écran).
 // Ce module surveille la session de son côté, sans toucher à main.js.
