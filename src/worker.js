@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { authUrls } from './auth-config.js';
-import { handleApi } from './api.js';
+import { handleApi, verifyBearer } from './api.js';
 import { sweepBloodStrike } from './bloodstrike.js';
 import { handleSmsIngest } from './sms.js';
 
@@ -76,11 +76,12 @@ async function handleAppStoreStock(request, env) {
   const sql = neon(env.DATABASE_URL);
 
   if (request.method === 'GET') {
-    const rows = await sql`SELECT pack_id, provider_stock, stock_checked_at FROM public.app_store_pack_costs ORDER BY pack_id`;
+    const rows = await sql`SELECT pack_id, provider_stock, stock_checked_at, fazer_offer_id FROM public.app_store_pack_costs ORDER BY pack_id`;
     const packs = rows.map(row => ({
       pack_id: row.pack_id,
       stock: row.provider_stock == null ? null : Number(row.provider_stock),
-      checked_at: row.stock_checked_at
+      checked_at: row.stock_checked_at,
+      mapped: Boolean(row.fazer_offer_id)
     }));
     return Response.json({ ok: true, cached: true, packs }, {
       headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
@@ -91,54 +92,109 @@ async function handleAppStoreStock(request, env) {
     return Response.json({ ok: false, error: 'method_not_allowed' }, { status: 405 });
   }
 
-  const auth = request.headers.get('Authorization') || '';
-  if (!auth.toLowerCase().startsWith('bearer ')) {
-    return Response.json({ ok: false, error: 'unauthorized' }, { status: 401 });
+  let userId;
+  try { userId = await verifyBearer(request, env); }
+  catch (error) {
+    return Response.json({ ok: false, error: error?.code || 'unauthenticated' }, { status: error?.status || 401 });
   }
+
+  // Only active administrators may refresh the supplier catalogue.
+  const authz = await sql.transaction([
+    sql`SET LOCAL ROLE nova_boost_api`,
+    sql`SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)`,
+    sql`SELECT public.is_active_admin() AS is_admin`
+  ]);
+  if (authz[2]?.[0]?.is_admin !== true) return Response.json({ ok: false, error: 'forbidden' }, { status: 403 });
 
   const fazer = env.FAZERCARDS_API_KEY;
   if (!fazer) return Response.json({ ok: false, error: 'provider_configuration_missing' }, { status: 503 });
 
-  const rows = await sql`SELECT pack_id, fazer_offer_id FROM public.app_store_pack_costs ORDER BY pack_id`;
-  // Do not guess provider IDs: refuse a live refresh until every pack is mapped.
-  if (rows.some(row => !row.fazer_offer_id || !String(row.fazer_offer_id).trim())) {
-    return Response.json({ ok: false, error: 'offer_mapping_incomplete' }, { status: 409 });
+  const headers = { 'X-API-Key': fazer, Accept: 'application/json' };
+  const fetchJson = async url => {
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
+    let body;
+    try { body = await response.json(); } catch { throw new Error('provider_invalid_json'); }
+    if (!response.ok || body?.ok === false) throw new Error('provider_unavailable');
+    return body;
+  };
+
+  // Discover the real US Apple/iTunes category from the supplier catalogue.
+  const categories = [];
+  let cursor = null;
+  for (let page = 0; page < 10; page++) {
+    const url = new URL('https://api.fzr.cards/api/v2/giftcards');
+    url.searchParams.set('limit', '200');
+    if (cursor) url.searchParams.set('cursor', cursor);
+    const body = await fetchJson(url.toString());
+    if (!Array.isArray(body.items)) return Response.json({ ok: false, error: 'provider_catalog_invalid' }, { status: 502 });
+    categories.push(...body.items);
+    if (!body.meta?.has_more || !body.meta?.next_cursor) break;
+    cursor = body.meta.next_cursor;
   }
-  const response = await fetch('https://api.fzr.cards/api/v2/giftcards/cards?category_id=app_store_itunes_us', {
-    headers: { 'X-API-Key': fazer },
-    signal: AbortSignal.timeout(12000)
+
+  const appleUs = categories.filter(item => {
+    const name = String(item.name || '').toLowerCase();
+    const id = String(item.category_id || '').toLowerCase();
+    const apple = name.includes('apple') || name.includes('itunes') || id.includes('apple') || id.includes('itunes');
+    const us = /\\b(us|usa|united states)\\b/.test(name) || /_us(a)?$/.test(id);
+    return apple && us && item.category_id;
   });
-  const body = await response.json();
-  console.log('FazerCards App Store stock response:', JSON.stringify({
-  status: response.status,
-  ok: body?.ok,
-  offers_count: Array.isArray(body?.offers) ? body.offers.length : null,
-  error: body?.error ?? null,
-  message: body?.message ?? null
-}));
-  if (!response.ok || body?.ok === false || !Array.isArray(body?.offers)) {
-    return Response.json({ ok: false, error: 'provider_unavailable' }, { status: 502 });
+  if (appleUs.length !== 1) {
+    return Response.json({
+      ok: false,
+      error: appleUs.length ? 'apple_category_ambiguous' : 'apple_us_category_not_found',
+      candidates: appleUs.map(item => ({ category_id: item.category_id, name: item.name }))
+    }, { status: 409 });
   }
 
-  const offers = new Map(body.offers.map(offer => [String(offer.card_id), offer]));
+  const categoryId = appleUs[0].category_id;
+  const offerBody = await fetchJson('https://api.fzr.cards/api/v2/giftcards/cards?category_id=' + encodeURIComponent(categoryId));
+  if (!Array.isArray(offerBody.offers)) return Response.json({ ok: false, error: 'provider_offers_invalid' }, { status: 502 });
+
+  const packs = await sql`SELECT pack_id FROM public.app_store_pack_costs ORDER BY pack_id`;
+  const parseUsd = value => {
+    const name = String(value || '');
+    const match = name.match(/(?:\\$|USD\\s*)(\\d+(?:\\.\\d{1,2})?)|((?:\\d+(?:\\.\\d{1,2})?))\\s*(?:USD|US\\$)/i);
+    return match ? Number(match[1] || match[2]) : null;
+  };
+  const offersByAmount = new Map();
+  for (const offer of offerBody.offers) {
+    const amount = parseUsd(offer.name);
+    if (amount == null || !offer.card_id) continue;
+    const list = offersByAmount.get(amount) || [];
+    list.push(offer);
+    offersByAmount.set(amount, list);
+  }
+
   const checkedAt = new Date().toISOString();
-  const packs = [];
-
-  for (const row of rows) {
-    const offer = offers.get(String(row.fazer_offer_id));
-    const raw = offer?.stock;
-    const stock = raw == null || raw === ''
-      ? null
-      : Number.isFinite(Number(raw)) ? Math.max(0, Math.floor(Number(raw))) : null;
-
-    await sql`UPDATE public.app_store_pack_costs
-      SET provider_stock = ${stock}, stock_checked_at = ${checkedAt}, updated_at = now()
-      WHERE pack_id = ${row.pack_id}`;
-
-    packs.push({ pack_id: row.pack_id, stock });
+  const updates = [];
+  const unmapped = [];
+  for (const pack of packs) {
+    const amount = Number(String(pack.pack_id).match(/^(\\d+(?:\\.\\d+)?)_usd$/)?.[1]);
+    const candidates = offersByAmount.get(amount) || [];
+    if (candidates.length !== 1) { unmapped.push(pack.pack_id); continue; }
+    const offer = candidates[0];
+    const stock = offer.stock == null || offer.stock === '' ? null
+      : Number.isFinite(Number(offer.stock)) ? Math.max(0, Math.floor(Number(offer.stock))) : null;
+    updates.push({ pack_id: pack.pack_id, card_id: String(offer.card_id), stock });
   }
 
-  return Response.json({ ok: true, cached: false, packs, checked_at: checkedAt });
+  if (unmapped.length) {
+    return Response.json({ ok: false, error: 'offer_mapping_incomplete', category_id: categoryId, unmapped }, { status: 409 });
+  }
+
+  for (const item of updates) {
+    await sql`UPDATE public.app_store_pack_costs
+      SET fazer_offer_id = ${item.card_id}, provider_stock = ${item.stock},
+          stock_checked_at = ${checkedAt}, updated_at = now()
+      WHERE pack_id = ${item.pack_id}`;
+  }
+
+  return Response.json({
+    ok: true, category_id: categoryId, category_name: appleUs[0].name,
+    mapped_packs: updates.length, checked_at: checkedAt,
+    packs: updates.map(({ pack_id, stock }) => ({ pack_id, stock }))
+  });
 }
 
 async function readWebhookBody(request) {
