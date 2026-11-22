@@ -100,6 +100,10 @@ async function handleAppStoreStock(request, env) {
   if (!fazer) return Response.json({ ok: false, error: 'provider_configuration_missing' }, { status: 503 });
 
   const rows = await sql`SELECT pack_id, fazer_offer_id FROM public.app_store_pack_costs ORDER BY pack_id`;
+  // Do not guess provider IDs: refuse a live refresh until every pack is mapped.
+  if (rows.some(row => !row.fazer_offer_id || !String(row.fazer_offer_id).trim())) {
+    return Response.json({ ok: false, error: 'offer_mapping_incomplete' }, { status: 409 });
+  }
   const response = await fetch('https://api.fzr.cards/api/v2/giftcards/cards?category_id=app_store_itunes_us', {
     headers: { 'X-API-Key': fazer },
     signal: AbortSignal.timeout(12000)
