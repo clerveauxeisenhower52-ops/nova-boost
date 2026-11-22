@@ -22,7 +22,8 @@ const ICONS = {
 
 // Une ligne de service (utilisée sur l’accueil et dans l’onglet Services).
 export function serviceRow(s, esc) {
-  return `<article class="nbh-row ${s.isActive ? '' : 'is-off'}"><div class="service-art nbh-art ${esc(s.style)}"><span class="art-symbol">${esc(s.symbol)}</span></div><div class="nbh-info"><h3>${esc(s.name)} ${s.auto ? '<span class="tag">Auto</span>' : ''}</h3><p>${esc(s.subtitle || CAT[s.category] || '')}</p></div><button class="order-btn" data-service="${esc(s.code)}" ${s.isActive ? '' : 'disabled'}>${s.isActive ? 'COMMANDER' : 'BIENTÔT'}</button></article>`;
+  const canOrder = s.isActive && s.canOrder === true;
+  return `<article class="nbh-row ${canOrder ? '' : 'is-off'}"><div class="service-art nbh-art ${esc(s.style)}"><span class="art-symbol">${esc(s.symbol)}</span></div><div class="nbh-info"><h3>${esc(s.name)} ${s.auto ? '<span class="tag">Auto</span>' : ''}</h3><p>${esc(s.subtitle || CAT[s.category] || '')}</p></div><button class="order-btn" data-service="${esc(s.code)}" ${canOrder ? '' : 'disabled'}>${canOrder ? 'COMMANDER' : 'BIENTÔT'}</button></article>`;
 }
 
 export function homePage({ services, esc }) {
