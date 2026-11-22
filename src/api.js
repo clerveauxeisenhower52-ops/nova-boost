@@ -62,7 +62,17 @@ async function verifyBearer(request, env) {
   if (typeof payload.nbf === 'number' && payload.nbf > now + 30) throw deny('not_yet_valid');
   if (typeof payload.sub !== 'string' || !UUID_RE.test(payload.sub)) throw deny('bad_sub');
   // Émetteur : uniquement l'instance Neon Auth de Nova Boost (défense en profondeur, en plus de la JWKS).
-  if (payload.iss != null && (typeof payload.iss !== 'string' || new URL(payload.iss, AUTH_ORIGIN).origin !== AUTH_ORIGIN)) throw deny('bad_issuer');
+  if (payload.iss != null) {
+    if (typeof payload.iss !== 'string' || payload.iss.length > 512) throw deny('bad_issuer');
+    try {
+      // JWT iss must be an absolute URL; relative values must never inherit AUTH_ORIGIN.
+      const issuer = new URL(payload.iss);
+      if (issuer.origin !== AUTH_ORIGIN) throw deny('bad_issuer');
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw deny('bad_issuer');
+    }
+  }
   return payload.sub;
 }
 
