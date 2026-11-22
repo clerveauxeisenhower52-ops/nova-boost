@@ -9,6 +9,7 @@ import { checkPlayerWithProvider, cleanPlayerId, isPlayerId } from './bloodstrik
 // FINANCIAL_OPS_ENABLED === 'true' (staging switch, off by default).
 
 const AUTH_BASE_URL = 'https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth';
+const AUTH_ORIGIN = new URL(AUTH_BASE_URL).origin;
 const JWKS_URL = `${AUTH_BASE_URL}/.well-known/jwks.json`;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
@@ -61,6 +62,8 @@ async function verifyBearer(request) {
   if (typeof payload.exp !== 'number' || payload.exp <= now) throw deny('expired');
   if (typeof payload.nbf === 'number' && payload.nbf > now + 30) throw deny('not_yet_valid');
   if (typeof payload.sub !== 'string' || !UUID_RE.test(payload.sub)) throw deny('bad_sub');
+  // Émetteur : uniquement l'instance Neon Auth de Nova Boost (défense en profondeur, en plus de la JWKS).
+  if (payload.iss != null && (typeof payload.iss !== 'string' || new URL(payload.iss, AUTH_ORIGIN).origin !== AUTH_ORIGIN)) throw deny('bad_issuer');
   return payload.sub;
 }
 
@@ -123,8 +126,11 @@ const STATUS_HTTP = {
   insufficient_funds: 402, wallet_frozen: 423, wallet_missing: 404, not_found: 404, order_not_found: 404,
   service_unavailable: 404, amount_out_of_range: 400, too_many_attempts: 429, too_many_pending: 429,
   pack_unavailable: 404, pack_required: 400,
-  id_not_verified: 409, player_not_found: 422
+  id_not_verified: 409, player_not_found: 422,
+  already_referred: 409, circular: 400, too_late: 409,
+  invalid_rating: 400, comment_too_long: 400, order_not_eligible: 409, already_reviewed: 409
 };
+const REFERRAL_RE = /^NOVA[A-HJ-NP-Z2-9]{6}$/;
 
 function fnResponse(rows, fnName = 'r') {
   const result = rows?.[0]?.[fnName];
@@ -251,6 +257,29 @@ async function route(request, env, url) {
     const b = await readJson(request);
     const oldPin = requirePin(b.old_pin), newPin = requirePin(b.new_pin);
     return call(env, userId, sql => sql`SELECT public.nova_pin_change(${userId}::uuid, ${oldPin}, ${newPin}) AS r`);
+  }
+
+  // ---- Parrainage (port de referral_* de Cash Boost) ----
+  if (path === '/api/referral' && method === 'GET') {
+    return call(env, userId, sql => sql`SELECT public.nova_referral_summary(${userId}::uuid) AS r`);
+  }
+  if (path === '/api/referral/apply' && method === 'POST') {
+    const b = await readJson(request);
+    const code = typeof b.code === 'string' ? b.code.replace(/\s/g, '').toUpperCase() : '';
+    if (!REFERRAL_RE.test(code)) throw new ApiError(400, 'invalid_code');
+    return call(env, userId, sql => sql`SELECT public.nova_referral_apply(${userId}::uuid, ${code}::text) AS r`);
+  }
+  // ---- Avis sur une commande livrée (port de submit_order_review) ----
+  if (path === '/api/reviews' && method === 'POST') {
+    const b = await readJson(request);
+    const orderId = requireUuid(b.order_id);
+    const rating = Number(b.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new ApiError(400, 'invalid_rating');
+    const comment = b.comment == null ? null : String(b.comment);
+    if (comment && comment.length > 300) throw new ApiError(400, 'comment_too_long');
+    const showName = b.show_name !== false;
+    return call(env, userId, sql => sql`
+      SELECT public.nova_submit_order_review(${userId}::uuid, ${orderId}::uuid, ${rating}::int, ${comment}::text, ${showName}::boolean) AS r`);
   }
 
   // ---- Money-moving (gated by FINANCIAL_OPS_ENABLED) ----
@@ -390,7 +419,7 @@ export async function handleApi(request, env) {
   const url = new URL(request.url);
   const owned = ['/api/wallet', '/api/transactions', '/api/orders', '/api/payment-requests', '/api/withdrawals',
     '/api/gift-codes', '/api/notifications', '/api/pin/', '/api/purchase', '/api/transfer', '/api/withdraw', '/api/admin/', '/api/packs',
-    '/api/bloodstrike/', '/api/deposit/'];
+    '/api/bloodstrike/', '/api/deposit/', '/api/referral', '/api/reviews'];
   if (!owned.some(p => url.pathname === p || (p.endsWith('/') ? url.pathname.startsWith(p) : url.pathname.startsWith(p + '/')))) return null;
   try {
     return await route(request, env, url);

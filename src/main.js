@@ -3,6 +3,7 @@ import { createAuthClient } from '@neon/neon-js/auth';
 import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
 import { openOrder } from './order.js';
+import * as growth from './growth.js';
 
 const auth = createAuthClient('https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
 const app = document.getElementById('app');
@@ -43,10 +44,11 @@ function openAuth(mode='login'){
 }
 function closeAuth(){modal.classList.remove('open');}
 function setTab(tab){
-  const protectedTabs=['orders','gifts','wallet','account','deposit'];
+  const protectedTabs=['orders','gifts','wallet','account','deposit','referral'];
   if(!currentUser&&protectedTabs.includes(tab)){pendingTab=tab;openAuth('login');return;}
-  activeTab=tab;document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===(tab==='deposit'?'wallet':tab)));
+  activeTab=tab;document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===(tab==='deposit'?'wallet':tab==='referral'?'account':tab)));
   render();window.scrollTo({left:0,top:0,behavior:'instant'});
+  if(tab==='referral')growth.loadReferral(auth).then(()=>{if(activeTab==='referral')render();});
   try{sessionStorage.setItem('nova_last_tab',tab);}catch(_){}
 }
 
@@ -59,7 +61,7 @@ async function refreshAccount(){
   render();
 }
 const ORDER_STATUS={pending:['En attente','pending'],processing:['En cours','pending'],completed:['Terminée','done'],delivered:['Livrée','done'],cancelled:['Annulée','cancelled'],failed:['Échouée','cancelled'],refunded:['Remboursée','cancelled']};
-const TX_KIND={credit:['＋','deposit'],debit:['−','purchase'],refund:['↺','purchase'],transfer_in:['＋','transfer'],transfer_out:['➤','transfer'],withdrawal_hold:['⇥','withdrawal'],withdrawal_release:['↺','withdrawal']};
+const TX_KIND={credit:['＋','deposit'],debit:['−','purchase'],refund:['↺','purchase'],transfer_in:['＋','transfer'],transfer_out:['➤','transfer'],withdrawal_hold:['⇥','withdrawal'],withdrawal_release:['↺','withdrawal'],adjustment:['★','bonus']};
 const TX_NEGATIVE=new Set(['debit','transfer_out','withdrawal_hold']);
 function stateNote(){return accountState==='loading'?'Chargement…':accountState==='error'?`Impossible de charger tes données pour le moment${accountError?` (${accountError})`:''}.`:'';}
 function displayTxDescription(value){
@@ -91,7 +93,7 @@ function orderList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucune commande à afficher.')}</div>`;
   const rows=account.orders.filter(o=>orderFilter==='all'||(ORDER_STATUS[o.status]?.[1]===orderFilter));
   if(!rows.length)return '<div class="nb-empty">Aucune commande à afficher.</div>';
-  return rows.map(o=>{const label=ORDER_STATUS[o.status]?.[0]||o.status;const name=o.service_name?`${escapeHtml(o.service_name)} · `:'';return `<div class="nb-setting"><span class="nb-list-icon">▤</span><span class="detail"><strong>${name}${escapeHtml(live.htg(o.amount_usd))}</strong><small>${escapeHtml(live.date(o.created_at))}</small></span><span class="arrow">${escapeHtml(label)}</span></div>`;}).join('');
+  return rows.map(o=>{const label=ORDER_STATUS[o.status]?.[0]||o.status;const name=o.service_name?`${escapeHtml(o.service_name)} · `:'';const pack=o.pack_label?`<small>${escapeHtml(o.pack_label)}</small>`:'';return `<div class="nb-setting"><span class="nb-list-icon">▤</span><span class="detail"><strong>${name}${escapeHtml(live.htg(o.amount_usd))}</strong>${pack}<small>${escapeHtml(live.date(o.created_at))}</small>${growth.reviewControl(o,escapeHtml)}</span><span class="arrow">${escapeHtml(label)}</span></div>`;}).join('');
 }
 function giftList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucun Gift Code à afficher.')}</div>`;
@@ -125,7 +127,7 @@ function serviceSections(){
   const section=(cat,title)=>`<h2 class="section-title">${title}</h2><div class="nbh-list">${filtered.filter(s=>s.category===cat).map(s=>serviceRow(s,escapeHtml)).join('')||'<div class="empty">Aucun service trouvé.</div>'}</div>`;
   return `<label class="search-label" for="serviceSearch">Trouver un service</label><input class="search" id="serviceSearch" placeholder="⌕  Rechercher un service..." value="${escapeHtml(searchText)}"><p class="hint">Recherche parmi les services disponibles.</p><div class="chips"><button class="chip ${activeCategory==='all'?'active':''}" data-category="all">Tout</button><button class="chip ${activeCategory==='finance'?'active':''}" data-category="finance">💱 Échange</button><button class="chip ${activeCategory==='games'?'active':''}" data-category="games">🎮 Jeux</button><button class="chip ${activeCategory==='gift'?'active':''}" data-category="gift">🎁 Gift Card</button></div>${activeCategory==='all'||activeCategory==='finance'?section('finance','FINANCE ET CRYPTO'):''}${activeCategory==='all'||activeCategory==='games'?section('games','JEUX'):''}${activeCategory==='all'||activeCategory==='gift'?section('gift','GIFT CARD'):''}`;
 }
-function homePage(){return homeView({services,esc:escapeHtml});}
+function homePage(){return homeView({services,esc:escapeHtml}).replace('<section class="nbh-journey">',growth.trustSection(escapeHtml)+'<section class="nbh-journey">');}
 function servicesPage(){return `<div class="page-shell"><div class="eyebrow">Catalogue</div><h1 class="page-title">Nos services</h1><p class="sub">Choisis un service et retrouve son parcours de commande.</p>${serviceSections()}</div>`;}
 function walletPage(){
   const ready=accountState==='ready'&&account?.wallet;
@@ -219,7 +221,7 @@ function accountPage(){
       ${row('pin','Code PIN du portefeuille','Changer le PIN à 4 chiffres','id="changePinBtn"','purple')}
       ${row('quick','Connexion rapide','Biométrie ou code du téléphone','data-info="La connexion biométrique sera configurée dans une étape dédiée."','green')}
       ${row('bell','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"','green')}
-      ${row('referral','Parrainage','Inviter des amis et suivre les bonus','data-info="Le programme de parrainage sera ajouté après la création de ses règles et contrôles serveur."','gold')}
+      ${row('referral','Parrainage','Inviter des amis et suivre les bonus','data-go="referral"','gold')}
       ${currentUser?row('logout','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')}
     </section>
     <section class="account-security-note"><div class="account-security-heading"><span>${svg('<path d="m5 12 4 4L19 6"/>')}</span><strong>Sécurité du compte</strong></div><p>Les fonctions sensibles et les opérations financières sont vérifiées côté serveur et restent désactivées tant que le backend n’est pas validé.</p></section>
@@ -264,7 +266,7 @@ async function submitSmsDeposit(){
   finally{depositBusy=false;render();}
 }
 function render(){
-  const pages={home:homePage,services:servicesPage,orders:ordersPage,gifts:giftsPage,wallet:walletPage,deposit:depositPage,account:accountPage};
+  const pages={home:homePage,services:servicesPage,orders:ordersPage,gifts:giftsPage,wallet:walletPage,deposit:depositPage,account:accountPage,referral:()=>growth.referralPage(escapeHtml)};
   app.innerHTML=(pages[activeTab]||homePage)();
   if(activeTab==='account'){
     const seenAccountRows=new Set();
@@ -285,6 +287,8 @@ function render(){
   app.querySelectorAll('[data-service]:not(:disabled)').forEach(b=>b.addEventListener('click',()=>startPurchase(b.dataset.service)));
   app.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>{activeCategory=b.dataset.category;render();}));
   app.querySelectorAll('[data-order]').forEach(b=>b.addEventListener('click',()=>{orderFilter=b.dataset.order;render();}));
+  if(activeTab==='referral')growth.bindReferral(app,auth,render);
+  app.querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',async()=>{const o=(account?.orders||[]).find(x=>x.id===b.dataset.review);if(await growth.openReviewDialog(auth,b.dataset.review,o?.service_name)){info('Merci pour ton avis.');await refreshAccount();}}));
   app.querySelectorAll('[data-tx]').forEach(b=>b.addEventListener('click',()=>{txFilter=b.dataset.tx;render();}));
   const search=document.getElementById('serviceSearch');
   if(search)search.addEventListener('input',e=>{const pos=e.target.selectionStart;searchText=e.target.value;render();const next=document.getElementById('serviceSearch');next.focus();next.setSelectionRange(pos,pos);});
@@ -337,8 +341,10 @@ authForm.addEventListener('submit',async e=>{
     live.clearSession();currentUser=user;authNotice.textContent=modalMode==='signup'?'Compte créé.':'Connexion réussie.';authNotice.hidden=false;
     if(modalMode==='signup'&&!user){showNotice('Compte créé. Vérifie le retour de Neon Auth avant de poursuivre.');}
     render();if(user)refreshAccount();
-    window.setTimeout(()=>{closeAuth();if(pendingTab&&currentUser){const t=pendingTab;pendingTab=null;setTab(t);}},900);
+    window.setTimeout(()=>{closeAuth();if(modalMode==='signup'&&currentUser&&growth.hasPendingReferral()){pendingTab=null;setTab('referral');}else if(pendingTab&&currentUser){const t=pendingTab;pendingTab=null;setTab(t);}},900);
   }catch(error){showNotice(error.message||'Une erreur est survenue.',true);}
   finally{authSubmit.disabled=false;authSubmit.textContent=modalMode==='signup'?'Créer mon compte':'Se connecter';}
 });
+growth.captureReferralFromUrl();
+growth.loadPublicStats().then(()=>{if(activeTab==='home')render();});
 (async()=>{accountState='loading';render();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;if(currentUser)refreshAccount();else{accountState='idle';render();}}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
