@@ -14,6 +14,6 @@ export function authUrls(env) {
     throw new Error('NEON_AUTH_URL must be a clean HTTPS URL');
   }
 
-  const base = configured.replace(/\\/+$/, '');
+  const base = configured.replace(/\/+$/, '');
   return { base, origin: parsed.origin, jwks: `${base}/.well-known/jwks.json` };
 }
