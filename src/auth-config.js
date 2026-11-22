@@ -1,8 +1,19 @@
-// Adresse Neon Auth utilisée par les Workers. Chaque environnement la fixe via la variable
-// NEON_AUTH_URL (wrangler.*.jsonc) ; à défaut, l'instance du staging est utilisée.
-export const STAGING_AUTH_BASE_URL = 'https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth';
-
+// Neon Auth must be explicitly configured per Worker environment.
+// Never silently point a production Worker at the staging identity provider.
 export function authUrls(env) {
-  const base = String(env?.NEON_AUTH_URL || STAGING_AUTH_BASE_URL).replace(/\/+$/, '');
-  return { base, origin: new URL(base).origin, jwks: `${base}/.well-known/jwks.json` };
+  const configured = typeof env?.NEON_AUTH_URL === 'string' ? env.NEON_AUTH_URL.trim() : '';
+  if (!configured) throw new Error('NEON_AUTH_URL is required for this Worker environment');
+
+  let parsed;
+  try {
+    parsed = new URL(configured);
+  } catch {
+    throw new Error('NEON_AUTH_URL is invalid');
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('NEON_AUTH_URL must be a clean HTTPS URL');
+  }
+
+  const base = configured.replace(/\\/+$/, '');
+  return { base, origin: parsed.origin, jwks: `${base}/.well-known/jwks.json` };
 }
