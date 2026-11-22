@@ -27,6 +27,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npm run check
       - run: npm run build
       - name: Deploy isolated staging Worker
         run: npx wrangler deploy --config wrangler.staging.jsonc
