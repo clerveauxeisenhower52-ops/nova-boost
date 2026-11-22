@@ -1,12 +1,6 @@
 // Assistant d'aide Nova Boost (français / créole haïtien) — v2.
 // Il répond avec des réponses écrites à l'avance (mots-clés) : aucune IA, aucun appel serveur, aucune action sur le portefeuille.
 // Le boutons d'action ne font que changer d'onglet.
-import { createAuthClient } from '@neon/neon-js/auth';
-import { AUTH_BASE_URL } from './config.js';
-import { api } from './live.js';
-
-const auth = createAuthClient(AUTH_BASE_URL);
-
 const NAME = 'Nova';
 
 const UI = {
@@ -210,26 +204,8 @@ function init() {
   async function ask(text) {
     const q = String(text).trim();
     if (!q) return;
-    try {
-      const response = await api(auth, '/api/assistant/request', { method: 'POST' });
-      if (!response?.data?.ok) {
-        const status = response?.data?.status;
-        if (status === 'too_many_requests') {
-          addMsg('Tu as atteint la limite de demandes pour aujourd’hui. Réessaie demain.', 'bot');
-          return;
-        }
-        if (status === 'unauthenticated' || status === 'no_jwt') {
-          addMsg('Session expirée. Reconnecte-toi puis réessaie.', 'bot');
-          return;
-        }
-        addMsg('L’assistant est indisponible pour le moment. Réessaie plus tard.', 'bot');
-        return;
-      }
-    } catch (error) {
-      console.error('Assistant Nova Boost :', error);
-      addMsg('Connexion à l’assistant impossible. Réessaie plus tard.', 'bot');
-      return;
-    }
+
+    // Nova est une aide FAQ locale : aucune authentification ni requête réseau.
     started = true;
     quick.style.display = 'none';
     msgs.querySelectorAll('.nba-actions').forEach(n => n.remove());
