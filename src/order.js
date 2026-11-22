@@ -35,7 +35,7 @@ const CSS = `
 .nbo-sub{margin:0;color:var(--nb-muted,#aeb4c2);font-size:14px;line-height:1.5}
 .nbo-price{font-size:30px;font-weight:800;letter-spacing:-1px;min-height:38px}
 .nbo-packs{display:flex;flex-wrap:wrap;gap:8px}
-.nbo-packs.grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+.nbo-packs.grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:12px 0 4px}.nbo-pack-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.nbo-packs.grid .nbo-pack{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;padding:6px 12px;border:1px solid #282b34;border-radius:8px;background:#090b10;color:inherit;font-size:16px;white-space:nowrap}.nbo-packs.grid .nbo-pack.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}.nbo-packs.grid .nbo-pack:disabled{opacity:.45;cursor:not-allowed}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{font-size:11px;line-height:1.2;color:#aeb4c2;padding-left:2px;white-space:nowrap}.nbo-price.hidden{display:none}.nbo-clear{display:block;margin:2px 0 0;padding:2px 0;border:0;background:none;color:#aeb4c2;font:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer}.nbo-sep{border:0;border-top:1px solid #303541;margin:8px 0}
 .nbo-pack{padding:9px 16px;border-radius:12px;border:1px solid #304363;background:#15233a;color:inherit;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
 .nbo-packs.grid .nbo-pack{display:grid;gap:3px;text-align:center;align-content:center;min-width:0;flex:1 0 calc(20% - 8px);padding:9px 7px;word-break:normal;background:#090b10;border-color:#282b34;border-radius:11px}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{display:block;font-size:11px;font-weight:500;color:#aeb4c2;white-space:nowrap}
 .nbo-pack small{font-size:12px;font-weight:700;color:#aeb4c2}
@@ -152,6 +152,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     ${service.subtitle ? `<p class="nbo-sub">${esc(service.subtitle)}</p>` : ''}
     <div class="nbo-price" id="nboPrice">—</div>
     <div class="nbo-packs" id="nboPacks"><span class="nbo-loading">Chargement des packs…</span></div>
+    ${isApple ? '<button type="button" class="nbo-clear" id="nboClear" hidden>EFFACER</button><hr class="nbo-sep">' : ''}
     ${isApple ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Apple configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton identifiant Apple avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
       <label class="nbo-field" id="nboAmountField">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
@@ -179,7 +180,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const box = $('nboPacks');
     if (packMode) {
       box.className = 'nbo-packs grid';
-      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; return `<button type="button" class="nbo-pack" data-pack="${esc(p.code)}"><span>${esc(isApple ? appleLabel : p.label)}</span><small>${esc(htg(p.price_htg))}</small>${isApple ? `<span class="nbo-stock">${Number.isInteger(p.stock) ? `${p.stock} en stock` : 'Stock non synchronisé'}</span>` : ''}</button>`; }).join('');
+      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = isApple && (!Number.isInteger(p.stock) || p.stock < 1); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" ${blocked ? 'disabled' : ''}><span>${esc(isApple ? appleLabel : p.label)}</span><small>${esc(htg(p.price_htg))}</small></button>${isApple ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
       $('nboAmountField').hidden = true;
     } else {
       box.className = 'nbo-packs';
@@ -190,9 +191,10 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   function paint() {
     const n = price(), bal = getBalance();
-    if (isApple && !curPack() && packs?.length) {
-      const prices = packs.map(p => Number(p.price_htg)).filter(v => Number.isFinite(v) && v > 0);
-      $('nboPrice').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : '—';
+    if (isApple) {
+      $('nboPrice').textContent = curPack() ? htg(n) : '—';
+      $('nboPrice').classList.toggle('hidden', !curPack());
+      if ($('nboClear')) $('nboClear').hidden = !curPack();
     } else $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
     root.querySelectorAll('[data-amt]').forEach(b => b.classList.toggle('sel', !packMode && Number(b.dataset.amt) === n));
     root.querySelectorAll('[data-pack]').forEach(b => b.classList.toggle('sel', packMode && b.dataset.pack === packCode));
@@ -296,10 +298,11 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   }
 
   $('nboBack').onclick = close;
+  if ($('nboClear')) $('nboClear').onclick = () => { packCode = ''; msg(''); paint(); };
   $('nboAdd').onclick = () => { close(); onAddFunds(); };
   $('nboPacks').onclick = e => {
     const p = e.target.closest('[data-pack]');
-    if (p) { packCode = p.dataset.pack; msg(''); paint(); return; }
+    if (p && !p.disabled) { packCode = p.dataset.pack; msg(''); paint(); return; }
     const b = e.target.closest('[data-amt]');
     if (!b) return;
     amount = b.dataset.amt; $('nboAmount').value = amount; msg(''); paint();
