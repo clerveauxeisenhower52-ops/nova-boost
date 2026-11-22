@@ -156,6 +156,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const cfg = TARGET[service.category] || TARGET.finance;
   const isBS = service.code === 'blood_strike';
   const isApple = service.code === 'apple_gift_card';
+  // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
+  const stocked = isApple || service.code === 'netflix_card_usd' || service.code === 'nintendo_eshop_usa';
   const root = document.createElement('div');
   root.className = 'nbo';
   document.body.append(root);
@@ -203,7 +205,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const box = $('nboPacks');
     if (packMode) {
       box.className = 'nbo-packs grid';
-      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = isApple && (!Number.isInteger(p.stock) || p.stock < 1); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" ${blocked ? 'disabled' : ''}><span>${esc(isApple ? appleLabel : p.label)}</span><small>${esc(htg(p.price_htg))}</small></button>${isApple ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
+      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = stocked && (!Number.isInteger(p.stock) || p.stock < 1); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" ${blocked ? 'disabled' : ''}><span>${esc(isApple ? appleLabel : p.label)}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
       $('nboAmountField').hidden = true;
     } else {
       box.className = 'nbo-packs';
