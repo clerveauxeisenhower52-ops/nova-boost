@@ -58,7 +58,7 @@ async function handlePublicServices(request, env) {
   const sql = neon(env.DATABASE_URL);
   // Only active, non-sensitive catalogue columns, through a SECURITY DEFINER function.
   const rows = await sql`SELECT public.list_active_services() AS services`;
-  return Response.json({ services: rows[0]?.services ?? [] }, {
+  return Response.json({ services: rows[0]?.services ?? [], financial_ops_enabled: env.FINANCIAL_OPS_ENABLED === 'true' }, {
     headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
   });
 }
