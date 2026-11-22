@@ -1,7 +1,6 @@
 import { neon } from '@neondatabase/serverless';
+import { authUrls } from './auth-config.js';
 
-const AUTH_BASE_URL = 'https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth';
-const JWKS_URL = `${AUTH_BASE_URL}/.well-known/jwks.json`;
 const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000;
 
 function base64UrlToBytes(value) {
@@ -15,7 +14,8 @@ function bytesToBase64Url(value) {
   for (const byte of value) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
-async function verifyNeonWebhook(rawBody, request) {
+async function verifyNeonWebhook(rawBody, request, env) {
+  const JWKS_URL = authUrls(env).jwks;
   const signature = request.headers.get('x-neon-signature');
   const kid = request.headers.get('x-neon-signature-kid');
   const timestamp = request.headers.get('x-neon-timestamp');
@@ -46,10 +46,10 @@ async function verifyNeonWebhook(rawBody, request) {
   return payload;
 }
 
-const APP_ORIGIN = 'https://nova-boost-staging.cashboost0.workers.dev';
-function publicCors(request) {
+const DEFAULT_APP_ORIGIN = 'https://nova-boost-staging.cashboost0.workers.dev';
+function publicCors(request, env) {
   const origin = request.headers.get('Origin') || '';
-  const allowed = origin === APP_ORIGIN;
+  const allowed = origin === (env?.APP_ORIGIN || DEFAULT_APP_ORIGIN);
   return {
     'Access-Control-Allow-Origin': allowed ? origin : 'null',
     'Vary': 'Origin',
@@ -58,7 +58,7 @@ function publicCors(request) {
   };
 }
 async function handlePublicServices(request, env) {
-  const headers = publicCors(request);
+  const headers = publicCors(request, env);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers });
   if (!env.DATABASE_URL) return Response.json({ error: 'Database backend is not configured' }, { status: 503, headers });
@@ -110,7 +110,7 @@ async function handleWebhook(request, env) {
   const body = await readWebhookBody(request);
   if (body.error) return body.error;
   const rawBody = body.text;
-  const payload = await verifyNeonWebhook(rawBody, request);
+  const payload = await verifyNeonWebhook(rawBody, request, env);
   if (payload.event_type !== 'user.created') return Response.json({ received: true, ignored: true });
   const user = payload.user;
   if (!user?.id || !user?.email) return Response.json({ error: 'Missing user identity' }, { status: 400 });
@@ -129,7 +129,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/services') {
       try { return await handlePublicServices(request, env); }
-      catch (error) { console.error('Public services failed:', error?.message || error); return Response.json({ error: 'Unable to load services' }, { status: 500, headers: publicCors(request) }); }
+      catch (error) { console.error('Public services failed:', error?.message || error); return Response.json({ error: 'Unable to load services' }, { status: 500, headers: publicCors(request, env) }); }
     }
     if (url.pathname === '/health' && request.method === 'GET') return Response.json({ ok: true, service: 'nova-boost-auth-hook' });
     if (url.pathname !== '/api/neon-auth/webhook') return new Response('Not found', { status: 404 });

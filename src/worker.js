@@ -1,10 +1,9 @@
 import { neon } from '@neondatabase/serverless';
+import { authUrls } from './auth-config.js';
 import { handleApi } from './api.js';
 import { sweepBloodStrike } from './bloodstrike.js';
 import { handleSmsIngest } from './sms.js';
 
-const AUTH_BASE_URL = 'https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth';
-const JWKS_URL = `${AUTH_BASE_URL}/.well-known/jwks.json`;
 const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000;
 
 function base64UrlToBytes(value) {
@@ -20,7 +19,8 @@ function bytesToBase64Url(value) {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-async function verifyNeonWebhook(rawBody, request) {
+async function verifyNeonWebhook(rawBody, request, env) {
+  const JWKS_URL = authUrls(env).jwks;
   const signature = request.headers.get('x-neon-signature');
   const kid = request.headers.get('x-neon-signature-kid');
   const timestamp = request.headers.get('x-neon-timestamp');
@@ -115,7 +115,7 @@ async function handleNeonWebhook(request, env) {
   const body = await readWebhookBody(request);
   if (body.error) return body.error;
   const rawBody = body.text;
-  const payload = await verifyNeonWebhook(rawBody, request);
+  const payload = await verifyNeonWebhook(rawBody, request, env);
   if (payload.event_type !== 'user.created') return Response.json({ received: true, ignored: true });
 
   const user = payload.user;

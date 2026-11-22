@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import { authUrls } from './auth-config.js';
 import { checkPlayerWithProvider, cleanPlayerId, isPlayerId } from './bloodstrike.js';
 
 // Nova Boost staging API. Every request carries a Neon Auth JWT (Authorization: Bearer ...).
@@ -8,9 +9,6 @@ import { checkPlayerWithProvider, cleanPlayerId, isPlayerId } from './bloodstrik
 // can never move money for someone else. Money-moving and admin write routes stay off unless
 // FINANCIAL_OPS_ENABLED === 'true' (staging switch, off by default).
 
-const AUTH_BASE_URL = 'https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth';
-const AUTH_ORIGIN = new URL(AUTH_BASE_URL).origin;
-const JWKS_URL = `${AUTH_BASE_URL}/.well-known/jwks.json`;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 const PIN_RE = /^\d{4}$/;
@@ -35,7 +33,8 @@ function decodeJson(part) {
 }
 
 // Returns the verified user id (JWT `sub`) or throws ApiError(401, 'unauthenticated', reason).
-async function verifyBearer(request) {
+async function verifyBearer(request, env) {
+  const { jwks: JWKS_URL, origin: AUTH_ORIGIN } = authUrls(env);
   const deny = reason => new ApiError(401, 'unauthenticated', reason);
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -173,7 +172,7 @@ function requireText(value, max, code = 'invalid_input') {
 async function route(request, env, url) {
   const path = url.pathname;
   const method = request.method;
-  const userId = await verifyBearer(request);
+  const userId = await verifyBearer(request, env);
   let m;
 
   // ---- Reads (SQL functions, own data only) ----

@@ -1,11 +1,12 @@
 import './app.css';
 import { createAuthClient } from '@neon/neon-js/auth';
+import { AUTH_BASE_URL } from './config.js';
 import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
 import { openOrder } from './order.js';
 import * as growth from './growth.js';
 
-const auth = createAuthClient('https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
+const auth = createAuthClient(AUTH_BASE_URL);
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
 const authForm = document.getElementById('authForm');
