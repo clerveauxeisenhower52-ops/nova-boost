@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "vite build",
+    "check": "node --check src/main.js && node --check src/api.js"
   },
   "dependencies": {
     "@neon/neon-js": "^0.10.2"
