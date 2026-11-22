@@ -44,6 +44,7 @@ const CSS = `
 .nbo-loading{font-size:13px;color:var(--nb-muted,#aeb4c2)}
 .nbo-card{background:linear-gradient(145deg,#141e31,#10141e);border:1px solid #2b3a55;border-radius:22px;padding:18px;display:grid;gap:14px}
 .nbo-field{display:grid;gap:6px;font-size:13px;color:var(--nb-muted,#aeb4c2)}
+.nbo [hidden]{display:none!important}
 .nbo-field input{padding:13px;border-radius:12px;border:1px solid #304363;background:#0d1320;color:#fff;font-size:16px}
 .nbo-help{margin:0;font-size:12px;color:var(--nb-muted,#aeb4c2)}
 .nbo-vrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:-6px}
@@ -52,6 +53,7 @@ const CSS = `
 .nbo-vstat.ko{color:#ff9db3}
 .nbo-wallet{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #3986f6;border-radius:16px;background:#0f1d36}
 .nbo-wallet .info{flex:1;min-width:0}
+.nbo-wallet-icon{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:12px;background:#1b3154;color:#58a5ff;font-size:24px;font-weight:900}
 .nbo-wallet strong{display:block;font-size:14px}
 .nbo-wallet small{color:var(--nb-muted,#aeb4c2);font-size:12px}
 .nbo-add{border:1px solid #304363;background:#15233a;color:inherit;border-radius:12px;padding:9px 12px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
@@ -155,7 +157,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       <label class="nbo-field" id="nboAmountField">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       <label class="nbo-field">${esc(cfg.label)}<input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>
       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
-      <div class="nbo-wallet"><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
+      <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">▣</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
       <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>${isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.' : 'Je confirme que ces informations sont correctes'}</span></label>
       <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
