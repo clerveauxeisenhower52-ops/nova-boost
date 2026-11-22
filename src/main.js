@@ -2,7 +2,7 @@
 import { createAuthClient } from '@neon/neon-js/auth';
 import { configureAuth, getWallet, getTransactions, getServices, getPacks, getOrders, getGiftCodes, getNotifications, markNotificationRead, getPinStatus } from './api.js';
 
-const auth = createAuthClient('https://ep-broad-smoke-bb3mb9zz.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
+const auth = createAuthClient(import.meta.env.VITE_NEON_AUTH_URL || 'https://ep-broad-smoke-bb3mb9zz.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
 configureAuth(auth);
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
