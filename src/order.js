@@ -35,9 +35,9 @@ const CSS = `
 .nbo-sub{margin:0;color:var(--nb-muted,#aeb4c2);font-size:14px;line-height:1.5}
 .nbo-price{font-size:30px;font-weight:800;letter-spacing:-1px;min-height:38px}
 .nbo-packs{display:flex;flex-wrap:wrap;gap:8px}
-.nbo-packs.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.nbo-packs.grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
 .nbo-pack{padding:9px 16px;border-radius:12px;border:1px solid #304363;background:#15233a;color:inherit;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
-.nbo-packs.grid .nbo-pack{display:grid;gap:3px;text-align:left;padding:12px 14px;word-break:break-word}
+.nbo-packs.grid .nbo-pack{display:grid;gap:3px;text-align:center;align-content:center;min-width:0;flex:1 0 calc(20% - 8px);padding:9px 7px;word-break:normal;background:#090b10;border-color:#282b34;border-radius:11px}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{display:block;font-size:11px;font-weight:500;color:#aeb4c2;white-space:nowrap}
 .nbo-pack small{font-size:12px;font-weight:700;color:#aeb4c2}
 .nbo-pack.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}
 .nbo-pack.sel small{color:#8fc0ff}
@@ -157,9 +157,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       <label class="nbo-field" id="nboAmountField">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       <label class="nbo-field">${esc(cfg.label)}<input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>
       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
+      <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>${isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.' : 'Je confirme que ces informations sont correctes'}</span></label>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">▣</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
-      <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>${isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.' : 'Je confirme que ces informations sont correctes'}</span></label>
       <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
       <div class="nbo-msg" id="nboMsg" role="alert"></div>
       <p class="nbo-note">Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si la commande échoue.</p>
@@ -179,7 +179,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const box = $('nboPacks');
     if (packMode) {
       box.className = 'nbo-packs grid';
-      box.innerHTML = packs.map(p => `<button type="button" class="nbo-pack" data-pack="${esc(p.code)}"><span>${esc(p.label)}</span><small>${esc(htg(p.price_htg))}</small>${isApple ? `<span class="nbo-stock">${Number.isInteger(p.stock) ? `${p.stock} en stock` : 'Stock non synchronisé'}</span>` : ''}</button>`).join('');
+      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; return `<button type="button" class="nbo-pack" data-pack="${esc(p.code)}"><span>${esc(isApple ? appleLabel : p.label)}</span><small>${esc(htg(p.price_htg))}</small>${isApple ? `<span class="nbo-stock">${Number.isInteger(p.stock) ? `${p.stock} en stock` : 'Stock non synchronisé'}</span>` : ''}</button>`; }).join('');
       $('nboAmountField').hidden = true;
     } else {
       box.className = 'nbo-packs';
