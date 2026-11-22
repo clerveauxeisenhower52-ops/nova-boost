@@ -18,7 +18,7 @@ const MESSAGES = {
   no_jwt: 'Jeton de session introuvable. Déconnecte-toi puis reconnecte-toi.',
   forbidden: 'Action non autorisée pour ce compte.',
   operations_disabled: 'Les opérations financières sont désactivées sur cet environnement de test.',
-  backend_not_configured: 'Backend staging non configuré.',
+  backend_not_configured: 'Service temporairement indisponible.',
   auth_unavailable: 'Service d’authentification indisponible. Réessaie plus tard.',
   pin_required: 'Autorisation PIN absente ou expirée. Recommence.',
   locked: 'PIN bloqué temporairement après trop d’échecs. Réessaie plus tard.',

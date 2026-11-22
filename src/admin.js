@@ -2,9 +2,10 @@
 // Le bouton n'apparaît dans l'onglet Compte que pour un compte autorisé : le rôle est vérifié côté serveur
 // (fonctions SQL nova_admin_*). Les actions d'écriture restent bloquées tant que FINANCIAL_OPS_ENABLED n'est pas à true sur le Worker.
 import { createAuthClient } from '@neon/neon-js/auth';
+import { AUTH_BASE_URL } from './config.js';
 import { api, askForm, esc, htg, date, messageFor } from './live.js';
 
-const auth = createAuthClient('https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
+const auth = createAuthClient(AUTH_BASE_URL);
 
 const ADMIN_MSG = {
   invalid_status: 'Statut invalide.',

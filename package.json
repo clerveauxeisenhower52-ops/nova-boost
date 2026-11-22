@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "vite build",
+    "build:prod": "vite build --mode prod"
   },
   "dependencies": {
     "@neon/neon-js": "^0.10.2",
