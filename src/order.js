@@ -69,7 +69,13 @@ const CSS = `
 .nbo-recap{text-align:left;padding:12px 14px;border-radius:14px;background:#0d1320;border:1px solid #2b3a55;display:grid;gap:4px;font-size:14px}
 .nbo-recap small{color:var(--nb-muted,#aeb4c2);font-size:12px}
 .nbo-sec{border:1px solid #304363;background:#15233a;color:inherit;border-radius:15px;padding:13px;font:inherit;font-weight:800;cursor:pointer}
-`;
+.nbo-stock{font-size:12px;color:var(--nb-muted,#aeb4c2);font-weight:500}
+.nbo-disclaimer{padding:12px 14px;border:1px solid #75602d;border-radius:16px;color:#e8e8eb;font-size:13px;line-height:1.55}
+.nbo-description{border-top:3px solid #3986f6;padding:14px 4px;color:inherit}
+.nbo-description summary{font-weight:800;cursor:pointer;list-style:none}
+.nbo-description summary::-webkit-details-marker{display:none}
+.nbo-description p{color:var(--nb-muted,#aeb4c2);font-size:13px;line-height:1.55}
+` ;
 
 function injectStyle() {
   if (document.getElementById('nbo-style')) return;
@@ -124,6 +130,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   injectStyle();
   const cfg = TARGET[service.category] || TARGET.finance;
   const isBS = service.code === 'blood_strike';
+  const isApple = service.code === 'apple_gift_card';
   const root = document.createElement('div');
   root.className = 'nbo';
   document.body.append(root);
@@ -139,21 +146,23 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   root.innerHTML = `<div class="nbo-in">
     <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
-    <h1>Recharger ${esc(service.name)}${service.auto ? '<span class="nbo-badge">Auto</span>' : ''}</h1>
+    <h1>${isApple ? esc(service.name) : `Recharger ${esc(service.name)}`}${service.auto ? '<span class="nbo-badge">Auto</span>' : ''}</h1>
     ${service.subtitle ? `<p class="nbo-sub">${esc(service.subtitle)}</p>` : ''}
     <div class="nbo-price" id="nboPrice">—</div>
     <div class="nbo-packs" id="nboPacks"><span class="nbo-loading">Chargement des packs…</span></div>
+    ${isApple ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Apple configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton identifiant Apple avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
       <label class="nbo-field" id="nboAmountField">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       <label class="nbo-field">${esc(cfg.label)}<input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>
       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
       <div class="nbo-wallet"><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
-      <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>Je confirme que ces informations sont correctes</span></label>
+      <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>${isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.' : 'Je confirme que ces informations sont correctes'}</span></label>
       <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
       <div class="nbo-msg" id="nboMsg" role="alert"></div>
       <p class="nbo-note">Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si la commande échoue.</p>
     </div>
+    ${isApple ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Apple configuré sur la région États-Unis, puis utilise le code dans la section d’échange de cartes cadeaux de ton compte.</p></details>' : ''}
   </div>`;
 
   const $ = id => root.querySelector('#' + id);
@@ -168,7 +177,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const box = $('nboPacks');
     if (packMode) {
       box.className = 'nbo-packs grid';
-      box.innerHTML = packs.map(p => `<button type="button" class="nbo-pack" data-pack="${esc(p.code)}"><span>${esc(p.label)}</span><small>${esc(htg(p.price_htg))}</small></button>`).join('');
+      box.innerHTML = packs.map(p => `<button type="button" class="nbo-pack" data-pack="${esc(p.code)}"><span>${esc(p.label)}</span><small>${esc(htg(p.price_htg))}</small>${isApple ? `<span class="nbo-stock">${Number.isInteger(p.stock) ? `${p.stock} en stock` : 'Stock non synchronisé'}</span>` : ''}</button>`).join('');
       $('nboAmountField').hidden = true;
     } else {
       box.className = 'nbo-packs';
@@ -179,7 +188,10 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   function paint() {
     const n = price(), bal = getBalance();
-    $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
+    if (isApple && !curPack() && packs?.length) {
+      const prices = packs.map(p => Number(p.price_htg)).filter(v => Number.isFinite(v) && v > 0);
+      $('nboPrice').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : '—';
+    } else $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
     root.querySelectorAll('[data-amt]').forEach(b => b.classList.toggle('sel', !packMode && Number(b.dataset.amt) === n));
     root.querySelectorAll('[data-pack]').forEach(b => b.classList.toggle('sel', packMode && b.dataset.pack === packCode));
     $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
