@@ -1,12 +1,13 @@
 import './pin-gate.js';
 import { askForm, api, messageFor } from './live.js';
+import { askPad, closePinScreen, isWeakPin } from './pin-pad.js';
 
-// Parcours « PIN oublié » : code à 6 chiffres envoyé par e-mail (Neon Auth), puis nouveau PIN.
+// Parcours « PIN oublié » : code à 6 chiffres envoyé par e-mail (Neon Auth), puis nouveau PIN sur le clavier plein écran.
 // Routes : POST /api/pin/reset/request et POST /api/pin/reset/confirm (voir src/pin-reset.js).
 // L'adresse e-mail n'est jamais saisie ici : le serveur utilise celle du compte.
+// Le PIN n'est plus tapé dans un champ de formulaire : Chrome ne peut donc plus proposer de l'enregistrer comme mot de passe.
 // L'import de pin-gate.js active l'écran de création du PIN à la connexion (src/pin-pad.js).
 
-const PIN_RE = /^\d{4}$/;
 const OTP_RE = /^\d{6}$/;
 
 const MESSAGES = {
@@ -17,6 +18,27 @@ const MESSAGES = {
   too_many_attempts: 'Trop de tentatives. Réessaie plus tard.'
 };
 const messageOf = status => MESSAGES[status] || messageFor(status);
+
+// Nouveau PIN : saisie puis confirmation sur le clavier. Renvoie le PIN, ou null si annulé.
+// L'écran reste affiché : l'appelant le ferme avec closePinScreen().
+async function chooseNewPin() {
+  for (;;) {
+    const first = await askPad({
+      title: 'Nouveau code PIN',
+      sub: 'Choisis ton nouveau code à 4 chiffres.',
+      links: [['cancel', 'Annuler']],
+      check: p => (isWeakPin(p) ? 'Choisis un code moins évident (pas 1234, pas 1111).' : null)
+    });
+    if (first.link) { closePinScreen(); return null; }
+    const second = await askPad({
+      title: 'Confirme ton code PIN',
+      sub: 'Entre-le une deuxième fois.',
+      links: [['back', 'Changer le code']],
+      check: p => (p === first.pin ? null : 'Les deux codes ne sont pas identiques.')
+    });
+    if (second.pin) return first.pin;
+  }
+}
 
 export async function forgotPin(auth, info) {
   const start = await askForm({
@@ -36,23 +58,23 @@ export async function forgotPin(auth, info) {
   let problem = '';
   for (;;) {
     const v = await askForm({
-      title: 'Nouveau PIN',
+      title: 'Code reçu par e-mail',
       text: `${problem ? `${problem} ` : ''}${where} Il peut mettre quelques minutes à arriver.`,
-      submit: 'Réinitialiser',
+      submit: 'Continuer',
       fields: [
-        { name: 'otp', label: 'Code reçu par e-mail (6 chiffres)', inputMode: 'numeric', maxLength: 6, autocomplete: 'one-time-code' },
-        { name: 'next', label: 'Nouveau PIN (4 chiffres)', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'new-password' },
-        { name: 'next2', label: 'Confirme le nouveau PIN', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'new-password' }
+        { name: 'otp', label: 'Code à 6 chiffres', inputMode: 'numeric', maxLength: 6, autocomplete: 'one-time-code' }
       ],
-      validate: x => !OTP_RE.test(x.otp) ? 'Le code doit contenir 6 chiffres.'
-        : !PIN_RE.test(x.next) ? 'Le PIN doit contenir exactement 4 chiffres.'
-        : x.next !== x.next2 ? 'Les deux PIN ne correspondent pas.' : ''
+      validate: x => (OTP_RE.test(x.otp) ? '' : 'Le code doit contenir 6 chiffres.')
     });
     if (!v) return;
 
+    const pin = await chooseNewPin();
+    if (!pin) return;
+
     let r;
-    try { r = await api(auth, '/api/pin/reset/confirm', { method: 'POST', body: { otp: v.otp, new_pin: v.next } }); }
-    catch (error) { console.error('Réinitialisation du PIN :', error); info(messageFor('server_error')); return; }
+    try { r = await api(auth, '/api/pin/reset/confirm', { method: 'POST', body: { otp: v.otp, new_pin: pin } }); }
+    catch (error) { closePinScreen(); console.error('Réinitialisation du PIN :', error); info(messageFor('server_error')); return; }
+    closePinScreen();
 
     if (r.data?.ok) { info('PIN réinitialisé. Utilise ton nouveau PIN pour tes prochaines opérations.'); return; }
     if (r.data?.status === 'invalid_code') { problem = messageOf('invalid_code'); continue; }
