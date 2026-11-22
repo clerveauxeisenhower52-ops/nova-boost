@@ -37,6 +37,7 @@ const initials=name=>String(name||'N').split(/[ ._-]/).filter(Boolean).slice(0,2
 function info(message){const box=document.getElementById('appNotice');if(box){box.textContent=message;box.hidden=false;}else window.alert(message);}
 function showNotice(message,isError=false){authNotice.textContent=message;authNotice.classList.toggle('error',isError);authNotice.hidden=false;}
 function openAuth(mode='login'){
+  resetGoogleButton();
   modalMode=mode;document.getElementById('modalTitle').textContent=mode==='signup'?'Créer un compte':'Connexion';
   document.getElementById('modalText').textContent=mode==='signup'?'Créez votre espace personnel Nova Boost.':'Connectez-vous à votre espace Nova Boost.';
   document.getElementById('modalIntro').hidden=false;authForm.hidden=false;nameField.hidden=mode!=='signup';
@@ -346,10 +347,15 @@ modal.addEventListener('click',e=>{if(e.target===modal)closeAuth();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAuth();});
 document.getElementById('notificationBtn').addEventListener('click',()=>runFlow('Notifications',()=>live.showNotifications(auth)));
 document.getElementById('authSwitch').addEventListener('click',()=>openAuth(modalMode==='signup'?'login':'signup'));
+// Retour depuis Google sans choisir de compte (bouton Précédent, page restaurée du cache) : réactiver le bouton.
+function resetGoogleButton(){const b=document.getElementById('authGoogle');if(b){b.disabled=false;b.removeAttribute('aria-busy');}}
+window.addEventListener('pageshow',resetGoogleButton);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resetGoogleButton();});
 document.getElementById('authGoogle').addEventListener('click',async e=>{
-  const btn=e.currentTarget;btn.disabled=true;authNotice.hidden=true;
+  const btn=e.currentTarget;if(btn.disabled)return;btn.disabled=true;btn.setAttribute('aria-busy','true');authNotice.hidden=true;
+  window.setTimeout(resetGoogleButton,8000);
   try{const r=await auth.signIn.social({provider:'google',callbackURL:window.location.origin+'/'});if(r?.error)throw new Error(authErrorFr(r.error.message));}
-  catch(error){showNotice(error.message||'Connexion Google impossible.',true);btn.disabled=false;}
+  catch(error){showNotice(error.message||'Connexion Google impossible.',true);resetGoogleButton();}
 });
 authForm.addEventListener('submit',async e=>{
   e.preventDefault();authSubmit.disabled=true;authSubmit.textContent='Veuillez patienter…';authNotice.hidden=true;
