@@ -2,16 +2,6 @@ name: Nova Boost staging build
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - cashboost-inspired-app
-    paths:
-      - 'src/**'
-      - 'index.html'
-      - 'package.json'
-      - 'vite.config.js'
-      - '.github/workflows/build-staging.yml'
-
 permissions:
   contents: read
 
