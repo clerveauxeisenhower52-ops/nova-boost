@@ -509,7 +509,6 @@ async function route(request, env, url) {
     return call(env, userId, sql => sql`SELECT public.nova_admin_withdrawal_fail(${id}::uuid, ${reason}) AS r`);
   }
   if ((m = path.match(/^\/api\/admin\/services\/([^/]+)\/active$/)) && method === 'POST') {
-    requireFinancialOps(env);
     if (!SERVICE_RE.test(m[1])) throw new ApiError(400, 'invalid_input');
     const b = await readJson(request);
     if (typeof b.active !== 'boolean') throw new ApiError(400, 'invalid_input');
