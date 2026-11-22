@@ -1,6 +1,8 @@
 name: Deploy Nova Boost staging app
 
 on:
+  push:
+    branches: [cashboost-inspired-app]
   workflow_dispatch:
 permissions:
   contents: read
