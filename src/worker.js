@@ -105,6 +105,13 @@ async function handleAppStoreStock(request, env) {
     signal: AbortSignal.timeout(12000)
   });
   const body = await response.json();
+  console.log('FazerCards App Store stock response:', JSON.stringify({
+  status: response.status,
+  ok: body?.ok,
+  offers_count: Array.isArray(body?.offers) ? body.offers.length : null,
+  error: body?.error ?? null,
+  message: body?.message ?? null
+}));
   if (!response.ok || body?.ok === false || !Array.isArray(body?.offers)) {
     return Response.json({ ok: false, error: 'provider_unavailable' }, { status: 502 });
   }
