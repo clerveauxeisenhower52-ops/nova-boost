@@ -76,12 +76,13 @@ async function handleAppStoreStock(request, env) {
   const sql = neon(env.DATABASE_URL);
 
   if (request.method === 'GET') {
-    const rows = await sql`SELECT pack_id, provider_stock, stock_checked_at, fazer_offer_id FROM public.app_store_pack_costs ORDER BY pack_id`;
+    // app_store_pack_costs is RLS-protected (admin only): the public read goes through a SECURITY DEFINER function.
+    const rows = await sql`SELECT pack_id, provider_stock, stock_checked_at, mapped FROM public.nova_app_store_stock()`;
     const packs = rows.map(row => ({
       pack_id: row.pack_id,
       stock: row.provider_stock == null ? null : Number(row.provider_stock),
       checked_at: row.stock_checked_at,
-      mapped: Boolean(row.fazer_offer_id)
+      mapped: Boolean(row.mapped)
     }));
     return Response.json({ ok: true, cached: true, packs }, {
       headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
@@ -102,8 +103,9 @@ async function handleAppStoreStock(request, env) {
   // Set the verified Neon Auth subject and evaluate the admin check in the
   // same SQL statement/transaction. A materialized CTE guarantees the JWT
   // claims are installed before current_auth_user_id() is evaluated.
+  const claims = JSON.stringify({ sub: userId });
   const authz = await sql`WITH request_claims AS MATERIALIZED (
-    SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: userId })}, true)
+    SELECT set_config('request.jwt.claims', ${claims}, true)
   )
   SELECT public.is_active_admin() AS is_admin
   FROM request_claims`;
@@ -160,7 +162,13 @@ async function handleAppStoreStock(request, env) {
   const offerBody = await fetchJson('https://api.fzr.cards/api/v2/giftcards/cards?category_id=' + encodeURIComponent(categoryId));
   if (!Array.isArray(offerBody.offers)) return Response.json({ ok: false, error: 'provider_offers_invalid' }, { status: 502 });
 
-  const packs = await sql`SELECT pack_id FROM public.app_store_pack_costs ORDER BY pack_id`;
+  // RLS: claims must be installed in the same transaction as the read.
+  const setClaims = () => sql`SELECT set_config('request.jwt.claims', ${claims}, true)`;
+  const [, packs] = await sql.transaction([
+    setClaims(),
+    sql`SELECT pack_id FROM public.app_store_pack_costs ORDER BY pack_id`
+  ]);
+  if (!packs.length) return Response.json({ ok: false, error: 'no_packs_visible' }, { status: 409 });
   const parseUsd = value => {
     const name = String(value || '');
     const match = name.match(/(?:\$|USD\s*)(\d+(?:\.\d{1,2})?)|((?:\d+(?:\.\d{1,2})?))\s*(?:USD|US\$)/i);
@@ -193,12 +201,14 @@ async function handleAppStoreStock(request, env) {
     return Response.json({ ok: false, error: 'offer_mapping_incomplete', category_id: categoryId, unmapped }, { status: 409 });
   }
 
-  for (const item of updates) {
-    await sql`UPDATE public.app_store_pack_costs
+  // One atomic transaction: claims first, then every UPDATE (all packs or none).
+  await sql.transaction([
+    setClaims(),
+    ...updates.map(item => sql`UPDATE public.app_store_pack_costs
       SET fazer_offer_id = ${item.card_id}, provider_stock = ${item.stock},
           stock_checked_at = ${checkedAt}, updated_at = now()
-      WHERE pack_id = ${item.pack_id}`;
-  }
+      WHERE pack_id = ${item.pack_id}`)
+  ]);
 
   return Response.json({
     ok: true, category_id: categoryId, category_name: appleUs[0].name,
@@ -278,7 +288,7 @@ export default {
     }
     if (url.pathname === '/api/stock/app-store') {
       try {
-        // Least-privilege API role (nova_boost_backend -> nova_boost_api): the webhook role cannot read/update app_store_pack_costs nor run is_active_admin().
+        // Least-privilege API role: the webhook role cannot read/update app_store_pack_costs nor run is_active_admin().
         return await handleAppStoreStock(request, { ...env, DATABASE_URL: env.API_DATABASE_URL });
       }
       catch (error) {
