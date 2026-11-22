@@ -1,7 +1,6 @@
--- Migration 0020: Cash Boost parity modules (additive).
--- Adds settings, push subscriptions, crypto deposits, anti-fraud, assistant
--- requests, additional game/service packs, provider costs, player validation
--- and guest rate-limit logs. No existing table is altered or dropped.
+-- Migration 0020: Cash Boost parity modules (additive), Neon-compatible.
+-- User references use public.profiles(id). Access control remains enforced by
+-- the SECURITY DEFINER nova_* SQL functions and request JWT claims.
 
 CREATE TABLE IF NOT EXISTS public.settings (
   key text PRIMARY KEY,
@@ -10,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.settings (
 
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   endpoint text NOT NULL UNIQUE,
   p256dh text NOT NULL,
   auth text NOT NULL,
@@ -34,12 +33,14 @@ CREATE TABLE IF NOT EXISTS public.used_images (
 
 CREATE TABLE IF NOT EXISTS public.assistant_requests (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   requested_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE SEQUENCE IF NOT EXISTS crypto_addr_idx_seq;
+
 CREATE TABLE IF NOT EXISTS public.crypto_deposit_addresses (
-  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
   idx integer NOT NULL UNIQUE DEFAULT nextval('crypto_addr_idx_seq'::regclass),
   address text UNIQUE,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -47,7 +48,7 @@ CREATE TABLE IF NOT EXISTS public.crypto_deposit_addresses (
 
 CREATE TABLE IF NOT EXISTS public.crypto_deposits (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   network text NOT NULL CHECK (network IN ('plasma','bsc')),
   tx_hash text NOT NULL,
   log_index integer NOT NULL,
@@ -84,7 +85,7 @@ CREATE TABLE IF NOT EXISTS public.crypto_sweep_status (
 
 CREATE TABLE IF NOT EXISTS public.crypto_unrecognized (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   address text NOT NULL,
   network text NOT NULL,
   token_symbol text NOT NULL,
@@ -152,7 +153,7 @@ CREATE TABLE IF NOT EXISTS public.freefire_state (
 
 CREATE TABLE IF NOT EXISTS public.freefire_player_checks (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   player_id text NOT NULL,
   status text NOT NULL CHECK (status IN ('valid','invalid','not_recognized','unavailable','wrong_region')),
   region text,
@@ -162,7 +163,7 @@ CREATE TABLE IF NOT EXISTS public.freefire_player_checks (
 
 CREATE TABLE IF NOT EXISTS public.freefire_validate_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -191,13 +192,13 @@ CREATE TABLE IF NOT EXISTS public.pubg_pack_costs (
 
 CREATE TABLE IF NOT EXISTS public.pubg_validate_requests (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.pubg_player_checks (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   player_id text NOT NULL,
   status text NOT NULL CHECK (status IN ('valid','invalid','wrong_region','unavailable')),
   region text,
@@ -224,7 +225,7 @@ CREATE TABLE IF NOT EXISTS public.poppo_pack_costs (
 
 CREATE TABLE IF NOT EXISTS public.poppo_player_checks (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   player_id text NOT NULL,
   status text NOT NULL,
   region text,
@@ -234,7 +235,7 @@ CREATE TABLE IF NOT EXISTS public.poppo_player_checks (
 
 CREATE TABLE IF NOT EXISTS public.poppo_validate_requests (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -259,7 +260,7 @@ CREATE TABLE IF NOT EXISTS public.netflix_pack_costs (
 
 CREATE TABLE IF NOT EXISTS public.netflix_codes (
   order_id text PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   codes jsonb NOT NULL,
   provider_order_id text,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -286,7 +287,7 @@ CREATE TABLE IF NOT EXISTS public.app_store_pack_costs (
 
 CREATE TABLE IF NOT EXISTS public.app_store_codes (
   order_id text PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   codes jsonb NOT NULL,
   provider_order_id text,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -313,7 +314,7 @@ CREATE TABLE IF NOT EXISTS public.nintendo_pack_costs (
 
 CREATE TABLE IF NOT EXISTS public.nintendo_codes (
   order_id text PRIMARY KEY,
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   codes jsonb NOT NULL,
   provider_order_id text,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -325,26 +326,3 @@ CREATE TABLE IF NOT EXISTS public.game_id_guest_validate_log (
   ip_hash text NOT NULL CHECK (ip_hash ~ '^[a-f0-9]{64}$'),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
-CREATE SEQUENCE IF NOT EXISTS crypto_addr_idx_seq;
-
--- Enable RLS on user-facing tables; SECURITY DEFINER functions remain authoritative.
-ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.assistant_requests ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.crypto_deposit_addresses ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.crypto_deposits ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.crypto_unrecognized ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.order_reviews ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY IF NOT EXISTS push_subscriptions_self ON public.push_subscriptions
-  FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
-CREATE POLICY IF NOT EXISTS assistant_requests_self ON public.assistant_requests
-  FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
-CREATE POLICY IF NOT EXISTS crypto_addresses_self ON public.crypto_deposit_addresses
-  FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
-CREATE POLICY IF NOT EXISTS crypto_deposits_self ON public.crypto_deposits
-  FOR SELECT USING (user_id = auth.uid());
-CREATE POLICY IF NOT EXISTS crypto_unrecognized_self ON public.crypto_unrecognized
-  FOR SELECT USING (user_id = auth.uid());
-CREATE POLICY IF NOT EXISTS order_reviews_self ON public.order_reviews
-  FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
