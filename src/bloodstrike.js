@@ -13,9 +13,9 @@ const FAIL_STATUSES = new Set(['failed', 'failure', 'canceled', 'cancelled', 're
 
 const norm = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const cleanName = v => (typeof v === 'string' ? v.replace(/[\\r\\n]+/g, ' ').trim().slice(0, 40) : null);
+const cleanName = v => (typeof v === 'string' ? v.replace(/[\r\n]+/g, ' ').trim().slice(0, 40) : null);
 
-export const cleanPlayerId = v => String(v ?? '').replace(/\\s/g, '');
+export const cleanPlayerId = v => String(v ?? '').replace(/\s/g, '');
 export const isPlayerId = v => PLAYER_RE.test(v);
 
 // ---------- Vérification de l'ID joueur (Shop2Topup) ----------
@@ -24,7 +24,7 @@ export const isPlayerId = v => PLAYER_RE.test(v);
 export async function checkPlayerWithProvider(env, playerId, fetchImpl = fetch) {
   const key = env.SHOP2TOPUP_API_KEY || '';
   if (!key) return { status: 'unavailable' };
-  const base = (env.SHOP2TOPUP_API_BASE || 'https://shop2topup.com/api/endpoints/v1').replace(/\\/+$/, '');
+  const base = (env.SHOP2TOPUP_API_BASE || 'https://shop2topup.com/api/endpoints/v1').replace(/\/+$/, '');
   const subCategoryId = Number(env.SHOP2TOPUP_BS_SUB_CATEGORY_ID || '1638');
   try {
     const response = await fetchImpl(base + '/player/validate', {
@@ -92,8 +92,8 @@ async function getCategory(env, fetchImpl) {
 function offerMatchesPack(offerName, job) {
   const n = String(offerName || '');
   if (job.pack_kind === 'bc') {
-    const want = String(job.pack_label || '').match(/\\d+/)?.[0];
-    const got = n.match(/\\d+/)?.[0];
+    const want = String(job.pack_label || '').match(/\d+/)?.[0];
+    const got = n.match(/\d+/)?.[0];
     return !!want && want === got && !/pass|bag/i.test(n);
   }
   const a = norm(n), b = norm(job.fazer_product || job.pack_label);
