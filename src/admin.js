@@ -117,7 +117,7 @@ export async function openAdmin() {
       return;
     }
     const d = q.data;
-    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter</h2>${orders(d.orders || [], d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
+    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div class="nba-card"><div class="nba-line"><div><b>Stock Apple Gift Card</b><div class="nba-meta">Actualiser les offres et les stocks depuis FazerCards</div></div>${button('stock_sync', 'apple', 'Synchroniser', 'ok')}</div></div><div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter</h2>${orders(d.orders || [], d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
     root.querySelector('#nbaBack').onclick = close;
     root.querySelector('#nbaRefresh').onclick = () => { note = ''; load(); };
   }
@@ -139,6 +139,27 @@ export async function openAdmin() {
     const b = e.target.closest('[data-act]');
     if (!b || busy) return;
     const act = b.dataset.act, id = b.dataset.id;
+    if (act === 'stock_sync') {
+      busy = true;
+      b.disabled = true;
+      note = 'Synchronisation FazerCards en cours…'; noteGood = false;
+      const m = root.querySelector('#nbaMsg'); if (m) m.textContent = note;
+      try {
+        const r = await api(auth, '/api/stock/app-store', { method: 'POST', body: {} });
+        if (r.data?.ok) {
+          note = `Stock Apple synchronisé : ${r.data.mapped_packs} packs associés.`;
+          noteGood = true;
+        } else {
+          const code = r.data?.error || r.data?.status || 'stock_sync_failed';
+          const labels = { provider_configuration_missing: 'Clé FazerCards absente.', apple_us_category_not_found: 'Catégorie Apple USA introuvable chez FazerCards.', apple_category_ambiguous: 'Plusieurs catégories Apple USA trouvées : association à vérifier.', offer_mapping_incomplete: 'Certaines offres Apple ne correspondent pas exactement aux packs Nova Boost.', provider_unavailable: 'FazerCards ne répond pas correctement.', unauthenticated: 'Session administrateur expirée.', forbidden: 'Accès administrateur refusé.' };
+          note = labels[code] || `Échec de synchronisation : ${code}`;
+          noteGood = false;
+        }
+      } catch (error) { console.error('Synchronisation stock Apple :', error); note = 'Impossible de contacter le service de synchronisation.'; noteGood = false; }
+      busy = false;
+      await load();
+      return;
+    }
     if (act === 'pay_approve') {
       if (!window.confirm('Approuver ce dépôt ? Le solde du client sera crédité.')) return;
       return send(`/api/admin/payment-requests/${id}/approve`, {}, 'Dépôt approuvé.');
