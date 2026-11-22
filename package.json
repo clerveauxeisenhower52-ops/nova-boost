@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "check": "node --check src/worker.js && node --check src/api.js && node --check src/main.js && node --check src/live.js && node --check src/order.js && node --check src/bloodstrike.js && node --check src/sms.js && node --check src/auth-config.js && node --check src/config.js",
     "build": "vite build",
     "build:prod": "vite build --mode prod"
   },
