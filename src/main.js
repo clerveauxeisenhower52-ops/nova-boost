@@ -5,6 +5,7 @@ import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
 import { openOrder } from './order.js';
 import * as growth from './growth.js';
+import { openSettings } from './settings.js';
 
 const auth = createAuthClient(AUTH_BASE_URL);
 const app = document.getElementById('app');
@@ -212,7 +213,7 @@ function accountPage(){
     referral:svg('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 5"/>'),
     logout:svg('<path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>'),
     login:svg('<path d="M14 7l5 5-5 5M19 12H8"/><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7"/>'),
-    admin:svg('<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2z"/>')
+    admin:svg('<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2z"/>')
   };
   const row=(key,title,description,action,tone='blue')=>`<button class="account-row" ${action}><span class="account-row-icon ${tone}">${icon[key]}</span><span class="account-row-copy"><strong>${title}</strong><small>${description}</small></span><span class="account-row-arrow" aria-hidden="true">›</span></button>`;
   return `<div class="page-shell account-page">
@@ -236,6 +237,7 @@ function accountPage(){
     <section class="account-group">
       ${row('pin','Code PIN du portefeuille','Changer le PIN à 4 chiffres','id="changePinBtn"','purple')}
       ${row('quick','Connexion rapide','Biométrie ou code du téléphone','data-info="La connexion biométrique sera configurée dans une étape dédiée."','green')}
+      ${row('quick','Réglages','Langue, devise et notifications','id="settingsBtn"','green')}
       ${row('bell','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"','green')}
       ${row('referral','Parrainage','Inviter des amis et suivre les bonus','data-go="referral"','gold')}
       ${currentUser?row('logout','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')+row('login','Créer un compte','Ouvrir ton espace Nova Boost','data-auth="signup"')}
@@ -288,7 +290,7 @@ function render(){
   if(activeTab==='account'){
     const seenAccountRows=new Set();
     app.querySelectorAll('.account-group .account-row').forEach(row=>{
-      const title=row.querySelector('.account-row-copy strong')?.textContent?.trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+      const title=row.querySelector('.account-row-copy strong')?.textContent?.trim().replace(/\s+/g,' ').toLocaleLowerCase();
       if(title&&seenAccountRows.has(title)) row.remove();
       else if(title) seenAccountRows.add(title);
     });
@@ -339,6 +341,7 @@ function render(){
   document.getElementById('transferBtn')?.addEventListener('click',()=>runFlow('Transfert',()=>live.runTransfer({auth})));
   document.getElementById('withdrawBtn')?.addEventListener('click',()=>runFlow('Retrait',()=>live.runWithdraw({auth})));
   document.getElementById('notifBtn')?.addEventListener('click',()=>runFlow('Notifications',()=>live.showNotifications(auth)));
+  document.getElementById('settingsBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}openSettings(auth,info);});
   document.getElementById('signOutBtn')?.addEventListener('click',signOut);
   document.getElementById('changePinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}changePin();});
 }
