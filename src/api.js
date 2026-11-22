@@ -65,7 +65,12 @@ export async function getTransactions(limit = 50) {
 }
 
 export async function getServices() {
-  const data = await request('/api/services');
+  const response = await fetch(`${API_BASE}/api/services`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store'
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.message || `Erreur services ${response.status}`);
   return Array.isArray(data) ? data : (data.services || data.r?.services || []);
 }
 
