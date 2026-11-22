@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS public.app_store_pack_costs (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT app_store_pack_costs_pack_fk
     FOREIGN KEY (service_code, pack_id) REFERENCES public.service_packs(service_code, code)
-    DEFERRABLE INITIALLY DEFERRED
 );
 
 -- Remplit uniquement les références de packs déjà présentes dans le catalogue.
