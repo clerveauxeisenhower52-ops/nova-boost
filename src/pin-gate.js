@@ -2,6 +2,7 @@ import { createAuthClient } from '@neon/neon-js/auth';
 import { AUTH_BASE_URL } from './config.js';
 import { api } from './live.js';
 import { createPinFlow } from './pin-pad.js';
+import './app-notice.js';
 
 // Comme sur Cash Boost : un compte connecté sans PIN doit en créer un tout de suite (écran plein écran).
 // Ce module surveille la session de son côté, sans toucher à main.js.
