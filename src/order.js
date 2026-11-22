@@ -98,6 +98,8 @@ const CSS = `
 .nbo .nbo-msg:empty{display:none}
 .nbo .nbo-note{margin-top:-2px}
 .nbo .nbo-description{padding:10px 4px}
+/* Page fixe : pas de défilement si elle tient dans l'écran (défilement rétabli sur écran très court ou description dépliée) */
+@media (min-height:680px){.nbo{overflow:hidden;overscroll-behavior:none}.nbo:has(details[open]){overflow:auto}}
 ` ;
 
 function injectStyle() {
