@@ -1,36 +1,36 @@
 /* Carte « Préparation de ta carte » : mise en page alignée sur la maquette Cash Boost.
    Surcharge uniquement l'apparence (aucun changement de logique dans order.js). */
-.nbo .nbo-card:has(#nboPrep){background:#111827;border:1px solid #232b3a;border-radius:26px;padding:7px 16px 15px;gap:0}
+.nbo .nbo-card:has(#nboPrep){background:#111827;border:1px solid #232b3a;border-radius:26px;padding:7px 15px 14px;gap:0}
 .nbo #nboPrep{display:block;text-align:center;padding:0;gap:0}
 
 /* Icône (colis + coche) : dessin identique à Cash Boost, trait épais aux bouts arrondis.
    Affiché tant que la carte n'est pas livrée ; l'icône « carte prête » reste celle d'order.js. */
-.nbo #nboPrep .nbo-ready-mark{font-size:34px;line-height:1;color:#38b6f5;margin:0 0 9px;padding-top:4px}
+.nbo #nboPrep .nbo-ready-mark{font-size:32px;line-height:1;color:#38b6f5;margin:0 0 10px;padding-top:5px}
 .nbo #nboPrep .nbo-ready-mark svg{display:block;width:38px;height:38px;margin:0 auto;stroke-width:3.4}
 .nbo #nboPrep:not(:has(.nbo-step:last-child.done)) .nbo-ready-mark:has(svg) svg{display:none}
-.nbo #nboPrep:not(:has(.nbo-step:last-child.done)) .nbo-ready-mark:has(svg)::before{content:"";display:block;width:34px;height:34px;margin:0 auto;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%2338b6f5' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M32 5 58 19v17M32 5 6 19v26l26 14 8-4.3'/%3E%3Cpath d='M6 19l26 14 26-14M32 33v26'/%3E%3Cpath d='M19 12l26 14'/%3E%3Cpath d='M41 45l7 7 12-14'/%3E%3C/svg%3E") center/contain no-repeat}
+.nbo #nboPrep:not(:has(.nbo-step:last-child.done)) .nbo-ready-mark:has(svg)::before{content:"";display:block;width:32px;height:32px;margin:0 auto;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%2338b6f5' stroke-width='5.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M32 5 58 19v17M32 5 6 19v26l26 14 8-4.3'/%3E%3Cpath d='M6 19l26 14 26-14M32 33v26'/%3E%3Cpath d='M19 12l26 14'/%3E%3Cpath d='M41 45l7 7 12-14'/%3E%3C/svg%3E") center/contain no-repeat}
 .nbo #nboPrep:has(.nbo-step:last-child.done) .nbo-ready-mark{color:#34d399}
 
 /* Titre et sous-titre */
 .nbo #nboPrepTitle{margin:0;font-size:13.5px;font-weight:700;line-height:20px;color:#fff}
-.nbo #nboPrepText{margin:11px 0 16px;font-size:11.2px;line-height:18px;color:#9ca3af}
+.nbo #nboPrepText{margin:11px 0 17px;font-size:11.2px;line-height:18px;color:#9ca3af}
 
 /* Étapes */
 .nbo #nboSteps{display:block;margin:0;text-align:left}
 .nbo #nboSteps .nbo-step{position:relative;display:grid;grid-template-columns:17px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:11px;align-items:start;min-height:0;padding-bottom:15px;font-size:13.6px;font-weight:700;line-height:20px;color:#fff}
 .nbo #nboSteps .nbo-step:last-child{padding-bottom:0}
-.nbo #nboSteps .nbo-step:not(:last-child):after{left:7.5px;top:23px;bottom:4px;width:2px;border-radius:2px;background:#262e3d}
+.nbo #nboSteps .nbo-step:not(:last-child):after{left:7.2px;top:23px;bottom:4px;width:2.5px;border-radius:2px;background:#252d3b}
 
 .nbo #nboSteps .nbo-step-label{grid-column:2;grid-row:1;margin:0;color:#fff}
 .nbo #nboSteps .nbo-step-detail{grid-column:2;grid-row:2;margin:5px 0 0;font-size:11.2px;font-weight:400;line-height:16px;color:#9ca3af}
 .nbo #nboSteps .nbo-step-state{grid-column:2;grid-row:3;justify-self:start;margin:18px 0 0;padding:3px 7px;border-radius:999px;font-size:9.6px;font-weight:500;line-height:14px;background:rgba(34,197,94,.12);color:#22c55e}
 .nbo #nboSteps .nbo-step.active .nbo-step-state{background:rgba(56,163,245,.14);color:#3b9df0}
 
-/* Pastilles : validé / en cours (spinner) / en attente */
+/* Pastilles : validé (coche épaisse) / en cours (spinner) / en attente */
 .nbo #nboSteps .nbo-step-dot{grid-column:1;grid-row:1;box-sizing:border-box;width:17px;height:17px;margin:1.5px 0 0;border-radius:50%;border:0;font-size:10px;font-weight:900;line-height:1}
-.nbo #nboSteps .nbo-step.done .nbo-step-dot{background:#34d399;color:#0b1f19}
+.nbo #nboSteps .nbo-step.done .nbo-step-dot{background:#34d399 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1f19' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.5 4.5 8.5-9.5'/%3E%3C/svg%3E") center/64% no-repeat;color:transparent}
 .nbo #nboSteps .nbo-step.active .nbo-step-dot{background:transparent;border:2.5px solid #38b6f5;border-left-color:rgba(56,182,245,.22);color:transparent;animation:nbo-prep-spin 1s linear infinite}
-.nbo #nboSteps .nbo-step.pending .nbo-step-dot{background:#667892;border:0;color:transparent}
+.nbo #nboSteps .nbo-step.pending .nbo-step-dot{background:#6b7a93;border:0;color:transparent}
 
 @keyframes nbo-prep-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.nbo #nboSteps .nbo-step.active .nbo-step-dot{animation-duration:2.4s}}
