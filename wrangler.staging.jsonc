@@ -7,7 +7,7 @@
   "workers_dev": true,
   "vars": {
     "NEON_AUTH_URL": "https://ep-wild-cloud-bbwlwj1l.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth",
-    "DEPOSITS_ENABLED": "true"
+    "DEPOSITS_ENABLED": "false"
   },
   "assets": {
     "directory": "./dist",
