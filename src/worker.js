@@ -1,6 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { authUrls } from './auth-config.js';
 import { handleApi, verifyBearer } from './api.js';
+import { handlePinReset } from './pin-reset.js';
 import { sweepBloodStrike } from './bloodstrike.js';
 import { handleSmsIngest } from './sms.js';
 import { handleProviderStock } from './provider-stock.js';
@@ -325,6 +326,10 @@ export default {
     if (url.pathname === '/api/sms/ingest') {
       try { return await handleSmsIngest(request, env); }
       catch (error) { console.error('SMS ingest failed:', error?.message || error); return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } }); }
+    }
+    if (url.pathname === '/api/pin/reset/request' || url.pathname === '/api/pin/reset/confirm') {
+      // Réinitialisation du PIN par code e-mail (doit passer avant le routeur /api/pin/ de api.js).
+      return handlePinReset(request, { ...env, DATABASE_URL: env.API_DATABASE_URL });
     }
     if (url.pathname.startsWith('/api/')) {
       const apiResponse = await handleApi(request, { ...env, DATABASE_URL: env.API_DATABASE_URL });
