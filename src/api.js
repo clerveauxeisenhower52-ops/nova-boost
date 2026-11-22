@@ -108,6 +108,19 @@ export async function getPinStatus() {
   return data.result || data.r || data;
 }
 
+export async function setPin(pin) {
+  return request('/api/pin/set', { method: 'POST', body: { pin } });
+}
+
+export async function verifyPin(pin, action = 'purchase') {
+  const data = await request('/api/pin/verify', { method: 'POST', body: { pin, action } });
+  return data.result || data.r || data;
+}
+
+export async function validateBloodStrikePlayer(playerId) {
+  return request('/api/bloodstrike/validate', { method: 'POST', body: { player_id: playerId } });
+}
+
 export async function createPurchase(payload) {
   return request('/api/purchase', { method: 'POST', body: payload });
 }
