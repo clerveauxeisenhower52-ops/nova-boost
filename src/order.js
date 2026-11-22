@@ -3,12 +3,18 @@
 // tant que FINANCIAL_OPS_ENABLED n'est pas à true sur le Worker.
 // Si le service a des packs (table service_packs), le prix vient du serveur : le client n'envoie que le code du pack.
 // Blood Strike : l'ID joueur doit être vérifié (/api/bloodstrike/validate) avant l'achat ; le serveur l'impose aussi.
+// Cartes cadeaux (Apple, Netflix, Nintendo) : aucun e-mail ni identifiant demandé, comme sur Cash Boost.
+// Après l'achat : « Ta carte est en préparation… », puis le code s'affiche dès que la commande est livrée.
 // Monnaie : HTG. Le nom historique amount_usd n'est plus utilisé côté client.
-import { api, askForm, esc, htg, messageFor } from './live.js';
+import { api, askForm, esc, htg, messageFor, date } from './live.js';
 
 const PIN_RE = /^\d{4}$/;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 const PRESETS = [250, 500, 1000, 2500, 5000];
+const POLL_MS = 4000;
+const POLL_MAX = 75; // ~5 minutes
+const DELIVERED = new Set(['completed', 'delivered']);
+const FAILED = new Set(['refunded', 'cancelled', 'failed']);
 
 const PACK_MSG = {
   pack_unavailable: 'Ce pack n’est plus disponible. Choisis-en un autre.',
@@ -22,8 +28,7 @@ const msgOf = code => PACK_MSG[code] || messageFor(code);
 
 const TARGET = {
   games: { label: 'ID joueur', help: 'Vérifie soigneusement ton ID avant de confirmer.', placeholder: 'ID', mode: 'text' },
-  finance: { label: 'Identifiant du compte à recharger', help: 'ID de compte, e-mail ou adresse selon le service.', placeholder: 'ID ou e-mail', mode: 'text' },
-  gift: { label: 'E-mail de livraison', help: 'Le code sera disponible dans « Mes Gift Codes ».', placeholder: 'nom@exemple.com', mode: 'email' }
+  finance: { label: 'Identifiant du compte à recharger', help: 'ID de compte, e-mail ou adresse selon le service.', placeholder: 'ID ou e-mail', mode: 'text' }
 };
 
 const CSS = `
@@ -71,6 +76,8 @@ const CSS = `
 .nbo-done h2{margin:0}
 .nbo-recap{text-align:left;padding:12px 14px;border-radius:14px;background:#0d1320;border:1px solid #2b3a55;display:grid;gap:4px;font-size:14px}
 .nbo-recap small{color:var(--nb-muted,#aeb4c2);font-size:12px}
+.nbo-code{display:grid;gap:8px;text-align:left;padding:12px 14px;border-radius:14px;background:#0d1320;border:1px solid #2b3a55}
+.nbo-code code{display:block;word-break:break-all;font-size:16px;font-weight:800;letter-spacing:.06em}
 .nbo-sec{border:1px solid #304363;background:#15233a;color:inherit;border-radius:15px;padding:13px;font:inherit;font-weight:800;cursor:pointer}
 .nbo-stock{font-size:12px;color:var(--nb-muted,#aeb4c2);font-weight:500}
 .nbo-disclaimer{padding:12px 14px;border:1px solid #75602d;border-radius:16px;color:#e8e8eb;font-size:13px;line-height:1.55}
@@ -156,6 +163,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const cfg = TARGET[service.category] || TARGET.finance;
   const isBS = service.code === 'blood_strike';
   const isApple = service.code === 'apple_gift_card';
+  // Cartes cadeaux (Apple, Netflix, Nintendo) : pas d'e-mail ni d'identifiant, le code arrive dans « Mes Gift Codes ».
+  const isGift = service.category === 'gift';
   // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
   const stocked = isApple || service.code === 'netflix_card_usd' || service.code === 'nintendo_eshop_usa';
   const root = document.createElement('div');
@@ -173,7 +182,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   root.innerHTML = `<div class="nbo-in">
     <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
-    <h1>${isApple ? esc(service.name) : `Recharger ${esc(service.name)}`}${service.auto ? '<span class="nbo-badge">Auto</span>' : ''}</h1>
+    <h1>${isGift ? esc(service.name) : `Recharger ${esc(service.name)}`}${service.auto ? '<span class="nbo-badge">Auto</span>' : ''}</h1>
     ${service.subtitle ? `<p class="nbo-sub">${esc(service.subtitle)}</p>` : ''}
     ${isApple ? '<div class="nbo-range" id="nboRange">—</div>' : '<div class="nbo-price" id="nboPrice">—</div>'}
     <div class="nbo-packs" id="nboPacks"><span class="nbo-loading">Chargement des packs…</span></div>
@@ -181,7 +190,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     ${isApple ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Apple configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton identifiant Apple avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
       <label class="nbo-field" id="nboAmountField">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
-      ${!isApple ? `<label class="nbo-field"><span>${esc(cfg.label)}</span><input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>` : ''}
+      ${!isGift ? `<label class="nbo-field"><span>${esc(cfg.label)}</span><input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>` : ''}
       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
       <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>${isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.' : 'Je confirme que ces informations sont correctes'}</span></label>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">▣</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
@@ -281,20 +290,76 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     }
   }
 
+  const recapHtml = order => `<div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b>${order.pack ? `<small>Pack</small><b>${esc(order.pack)}</b>` : ''}<small>Montant</small><b>${esc(htg(order.amount))}</b>${order.target ? `<small>${esc(cfg.label)}</small><b>${esc(order.target)}</b>` : ''}<small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div>`;
+
   function showDone(order) {
-    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Le montant a été débité de ton portefeuille. La livraison peut être en cours : suis son statut dans « Mes commandes ».</p><div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b>${order.pack ? `<small>Pack</small><b>${esc(order.pack)}</b>` : ''}<small>Montant</small><b>${esc(htg(order.amount))}</b><small>${esc(cfg.label)}</small><b>${esc(order.target)}</b><small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
+    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Le montant a été débité de ton portefeuille. La livraison peut être en cours : suis son statut dans « Mes commandes ».</p>${recapHtml(order)}<button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
     $('nboClose').onclick = close;
     $('nboAgain').onclick = () => { close(); openOrder({ auth, service, getBalance, onPaid, onAddFunds }); };
     root.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // Carte cadeau : « en préparation », puis le code s'affiche dès que la commande est livrée (comme sur Cash Boost).
+  function showPrep(order, orderId) {
+    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done" id="nboPrep"><div class="nbo-check">✓</div><h2 id="nboPrepTitle">Ta carte est en préparation…</h2><p class="nbo-sub" id="nboPrepText">Ton code s’affichera ici et dans « Mes Gift Codes » dès qu’il est prêt. Tu peux quitter cette page.</p>${recapHtml(order)}<div id="nboCodes"></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button></div>`;
+    $('nboClose').onclick = close;
+    root.scrollTo({ top: 0, behavior: 'smooth' });
+    if (orderId) waitForCode(orderId);
+    else $('nboPrepText').textContent = 'Ta commande est enregistrée. Ton code apparaîtra dans « Mes Gift Codes » dès sa livraison.';
+  }
+
+  const setPrep = (title, text) => {
+    if ($('nboPrepTitle') && title) $('nboPrepTitle').textContent = title;
+    if ($('nboPrepText')) $('nboPrepText').textContent = text;
+  };
+
+  async function waitForCode(orderId) {
+    for (let i = 0; i < POLL_MAX; i++) {
+      await new Promise(r => setTimeout(r, POLL_MS));
+      if (!root.isConnected) return; // page fermée : le code restera dans « Mes Gift Codes »
+      let status = '';
+      try {
+        const r = await api(auth, '/api/orders?limit=20');
+        status = (r.data?.items || []).find(o => o.id === orderId)?.status || '';
+      } catch { continue; }
+      if (DELIVERED.has(status)) return showCode(orderId);
+      if (FAILED.has(status)) {
+        setPrep('Commande non livrée', status === 'refunded' ? 'La carte n’a pas pu être livrée. Ton solde a été recrédité automatiquement.' : 'La commande n’a pas abouti. Consulte « Mes commandes ».');
+        try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
+        return;
+      }
+    }
+    setPrep('', 'La livraison prend plus de temps que prévu. Pas d’inquiétude : ton code apparaîtra dans « Mes Gift Codes » dès sa livraison.');
+  }
+
+  async function showCode(orderId) {
+    let entries = [];
+    try {
+      const r = await api(auth, '/api/gift-codes');
+      const items = r.data?.items || [];
+      const latest = [...items].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+      const mine = items.find(g => g.order_id === orderId) || (items.every(g => !g.order_id) ? latest : null);
+      entries = (Array.isArray(mine?.codes) ? mine.codes : []).map(c => String(typeof c === 'string' ? c : (c?.code || c?.pin || JSON.stringify(c))));
+    } catch (error) { console.warn('Lecture du code échouée :', error); }
+    try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
+    if (!$('nboPrep')) return;
+    if (!entries.length) { setPrep('Ta carte est livrée', 'Retrouve ton code dans « Mes Gift Codes ».'); return; }
+    setPrep('Ta carte est prête', isApple ? 'Utilise le code dans l’App Store avec ton compte Apple américain.' : 'Voici ton code. Tu le retrouveras aussi dans « Mes Gift Codes ».');
+    $('nboCodes').innerHTML = entries.map((c, i) => `<div class="nbo-code"><small>${esc(date(new Date().toISOString()))}</small><code>${esc(c)}</code><button type="button" class="nbo-sec" data-copy="${i}">Copier</button></div>`).join('');
+    $('nboCodes').onclick = async e => {
+      const b = e.target.closest('[data-copy]');
+      if (!b) return;
+      try { await navigator.clipboard.writeText(entries[Number(b.dataset.copy)]); b.textContent = 'Copié'; }
+      catch { b.textContent = 'Copie impossible'; }
+    };
+  }
+
   async function pay() {
     if (busy || packs === null) return;
-    const target = isApple ? '' : (isBS ? cleanId() : $('nboTarget').value.trim()), n = price(), pk = curPack();
+    const target = isGift ? '' : (isBS ? cleanId() : $('nboTarget').value.trim()), n = price(), pk = curPack();
     if (packMode && !pk) return msg('Choisis un pack.');
     if (!Number.isFinite(n) || n <= 0) return msg('Montant invalide (2 décimales maximum).');
-    if (!isApple && !target) return msg(`${cfg.label} requis.`);
-    if (!isApple && cfg.mode === 'email' && !/^\S+@\S+\.\S+$/.test(target)) return msg('Adresse e-mail invalide.');
+    if (!isGift && !target) return msg(`${cfg.label} requis.`);
     if (isBS && bsChecked !== target) return msg('Vérifie ton ID joueur avant de payer.');
     const bal = getBalance();
     if (bal != null && n > bal) return msg('Solde insuffisant. Ajoute des fonds dans ton portefeuille.');
@@ -308,12 +373,13 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       // Même requête rejouée = même request_id (idempotence côté serveur) ; nouvelle saisie = nouvel identifiant.
       const key = `${service.code}|${pk ? `pack:${pk.code}` : amount}|${target}`;
       if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
-      const body = { request_id: reqId, service_code: service.code, target: isApple ? {} : (isBS ? { player_id: target } : { account: target }), pin_authorization: a.authorization };
+      const body = { request_id: reqId, service_code: service.code, target: isGift ? {} : (isBS ? { player_id: target } : { account: target }), pin_authorization: a.authorization };
       if (pk) body.pack_code = pk.code; else body.amount_htg = amount;
       const buy = await api(auth, '/api/purchase', { method: 'POST', body });
       if (!buy.data?.ok) return msg(msgOf(buy.data?.status));
       reqId = null;
-      showDone({ amount: n, target, balance: buy.data.balance_usd, pack: pk?.label || '' });
+      const done = { amount: n, target, balance: buy.data.balance_usd, pack: pk?.label || '' };
+      if (isGift) showPrep(done, buy.data.order_id); else showDone(done);
       try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
     } catch (error) {
       console.error('Commande Nova Boost :', error);
@@ -336,7 +402,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   };
   $('nboAmount').addEventListener('input', e => { amount = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
   $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; paint(); });
-  if (!isApple) $('nboTarget').addEventListener('input', () => { msg(''); if (isBS && cleanId() !== bsChecked) { bsChecked = ''; vstat(''); } });
+  if (!isGift) $('nboTarget').addEventListener('input', () => { msg(''); if (isBS && cleanId() !== bsChecked) { bsChecked = ''; vstat(''); } });
   if (isBS) {
     $('nboVerify').hidden = false;
     $('nboVerifyBtn').onclick = verifyId;
