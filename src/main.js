@@ -6,6 +6,7 @@ import { homePage as homeView, serviceRow } from './home.js';
 import { openOrder } from './order.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
+import { forgotPin } from './pin-reset-ui.js';
 
 const auth = createAuthClient(AUTH_BASE_URL);
 const app = document.getElementById('app');
@@ -236,6 +237,7 @@ function accountPage(){
     <h2 class="account-section-title">Sécurité et préférences</h2>
     <section class="account-group">
       ${row('pin','Code PIN du portefeuille','Changer le PIN à 4 chiffres','id="changePinBtn"','purple')}
+      ${row('pin','PIN oublié ?','Recevoir un code par e-mail pour le réinitialiser','id="forgotPinBtn"','purple')}
       ${row('quick','Connexion rapide','Biométrie ou code du téléphone','data-info="La connexion biométrique sera configurée dans une étape dédiée."','green')}
       ${row('quick','Réglages','Langue, devise et notifications','id="settingsBtn"','green')}
       ${row('bell','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"','green')}
@@ -344,6 +346,7 @@ function render(){
   document.getElementById('settingsBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}openSettings(auth,info);});
   document.getElementById('signOutBtn')?.addEventListener('click',signOut);
   document.getElementById('changePinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}changePin();});
+  document.getElementById('forgotPinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}forgotPin(auth,info);});
 }
 async function signOut(){const {error}=await auth.signOut();if(error){info(error.message||'Déconnexion impossible.');return;}currentUser=null;account=null;accountState='idle';accountError='';live.clearSession();activeTab='home';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='home'));render();}
 document.querySelectorAll('.navitem').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
