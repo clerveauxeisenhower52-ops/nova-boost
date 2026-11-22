@@ -1,1 +1,1 @@
-<CONTENU COMPLET DE src/assistant.js avec les modifications décrites>
+<CONTENU COMPLET RESTAURÉ DE src/assistant.js>
