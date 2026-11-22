@@ -111,10 +111,16 @@ async function handleAppStoreStock(request, env) {
 
   const headers = { 'X-API-Key': fazer, Accept: 'application/json' };
   const fetchJson = async url => {
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
+    let response;
+    try {
+      response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
+    } catch (error) {
+      const reason = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'network';
+      throw new Error(`fazercards_${reason}`);
+    }
     let body;
-    try { body = await response.json(); } catch { throw new Error('provider_invalid_json'); }
-    if (!response.ok || body?.ok === false) throw new Error('provider_unavailable');
+    try { body = await response.json(); } catch { throw new Error(`fazercards_invalid_json_http_${response.status}`); }
+    if (!response.ok || body?.ok === false) throw new Error(`fazercards_http_${response.status}`);
     return body;
   };
 
@@ -269,7 +275,19 @@ export default {
     }
     if (url.pathname === '/api/stock/app-store') {
       try { return await handleAppStoreStock(request, env); }
-      catch (error) { console.error('App Store stock endpoint failed:', error?.message || error); return Response.json({ ok: false, error: 'stock_temporarily_unavailable' }, { status: 502 }); }
+      catch (error) {
+        const message = String(error?.message || 'unknown').slice(0, 180);
+        const code = String(error?.code || '');
+        let diagnostic = 'internal_error';
+        if (/^fazercards_(timeout|network|invalid_json|http_)/.test(message)) diagnostic = message;
+        else if (/timeout|timed out|abort/i.test(message)) diagnostic = 'neon_or_database_timeout';
+        else if (/neon|database|postgres|sql|relation .* does not exist|permission denied/i.test(message) || code) diagnostic = 'neon_database_error';
+        console.error('App Store stock sync diagnostic:', JSON.stringify({
+          diagnostic, error_name: String(error?.name || 'Error').slice(0, 60),
+          error_code: code.slice(0, 40), message
+        }));
+        return Response.json({ ok: false, error: diagnostic }, { status: diagnostic.startsWith('fazercards_') ? 502 : 503, headers: { 'Cache-Control': 'no-store' } });
+      }
     }
     if (url.pathname === '/api/neon-auth/webhook') {
       try {
