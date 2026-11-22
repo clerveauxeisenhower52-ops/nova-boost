@@ -1,11 +1,33 @@
 /* Client API Nova Boost - routes du Worker existant */
 const API_BASE = '';
+let authClient = null;
+
+/** Injecte le client Neon Auth depuis le point d'entrée de l'application. */
+export function configureAuth(client) {
+  authClient = client;
+}
 
 async function getAccessToken() {
-  const session = await auth.getSession();
-  const data = session?.data || session;
-  const token = data?.session?.accessToken || data?.session?.access_token || data?.accessToken || data?.access_token;
-  if (!token) throw new Error('Session Neon absente. Reconnecte-toi.');
+  if (!authClient || typeof authClient.getSession !== 'function') {
+    throw new Error('Client Neon Auth non initialisé. Recharge la page.');
+  }
+
+  const result = await authClient.getSession();
+  if (result?.error) {
+    throw new Error(result.error.message || 'Impossible de vérifier la session Neon.');
+  }
+
+  const data = result?.data || result;
+  const session = data?.session || data;
+  const token =
+    session?.accessToken ||
+    session?.access_token ||
+    session?.token ||
+    data?.accessToken ||
+    data?.access_token ||
+    data?.token;
+
+  if (!token) throw new Error('Session Neon absente ou expirée. Reconnecte-toi.');
   return token;
 }
 
@@ -16,13 +38,17 @@ async function request(path, options = {}) {
     headers: {
       accept: 'application/json',
       authorization: `Bearer ${token}`,
-      ...(options.body ? { 'content-type': 'application/json' } : {})
+      ...(options.body !== undefined ? { 'content-type': 'application/json' } : {})
     },
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     cache: 'no-store'
   });
+
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || data.message || `Erreur API ${response.status}`);
+  if (!response.ok) {
+    const message = data.error || data.message || `Erreur API ${response.status}`;
+    throw new Error(message);
+  }
   return data;
 }
 
@@ -34,7 +60,7 @@ export async function getWallet() {
 }
 
 export async function getTransactions(limit = 50) {
-  const data = await request(`/api/transactions?limit=${limit}`);
+  const data = await request(`/api/transactions?limit=${encodeURIComponent(limit)}`);
   return Array.isArray(data) ? data : (data.transactions || data.r?.transactions || []);
 }
 
@@ -49,7 +75,7 @@ export async function getPacks(service) {
 }
 
 export async function getOrders(limit = 50) {
-  const data = await request(`/api/orders?limit=${limit}`);
+  const data = await request(`/api/orders?limit=${encodeURIComponent(limit)}`);
   return Array.isArray(data) ? data : (data.orders || data.r?.orders || []);
 }
 
