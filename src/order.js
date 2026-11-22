@@ -157,7 +157,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     ${isApple ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Apple configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton identifiant Apple avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
       <label class="nbo-field" id="nboAmountField">Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
-      <label class="nbo-field">${esc(cfg.label)}<input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>
+      ${!isApple ? `<label class="nbo-field"><span>${esc(cfg.label)}</span><input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>` : ''}
       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
       <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>${isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.' : 'Je confirme que ces informations sont correctes'}</span></label>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">▣</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
@@ -174,7 +174,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const num = () => (AMOUNT_RE.test(amount) ? Number(amount) : NaN);
   const curPack = () => (packMode ? packs.find(p => p.code === packCode) || null : null);
   const price = () => (packMode ? (curPack() ? Number(curPack().price_htg) : NaN) : num());
-  const cleanId = () => $('nboTarget').value.replace(/\s/g, '');
+  const cleanId = () => $('nboTarget')?.value.replace(/\s/g, '') || '';
   const vstat = (text, cls = '') => { const el = $('nboVStat'); el.className = 'nbo-vstat' + (cls ? ' ' + cls : ''); el.textContent = text; };
 
   function renderPacks() {
@@ -266,11 +266,11 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   async function pay() {
     if (busy || packs === null) return;
-    const target = isBS ? cleanId() : $('nboTarget').value.trim(), n = price(), pk = curPack();
+    const target = isApple ? '' : (isBS ? cleanId() : $('nboTarget').value.trim()), n = price(), pk = curPack();
     if (packMode && !pk) return msg('Choisis un pack.');
     if (!Number.isFinite(n) || n <= 0) return msg('Montant invalide (2 décimales maximum).');
-    if (!target) return msg(`${cfg.label} requis.`);
-    if (cfg.mode === 'email' && !/^\S+@\S+\.\S+$/.test(target)) return msg('Adresse e-mail invalide.');
+    if (!isApple && !target) return msg(`${cfg.label} requis.`);
+    if (!isApple && cfg.mode === 'email' && !/^\S+@\S+\.\S+$/.test(target)) return msg('Adresse e-mail invalide.');
     if (isBS && bsChecked !== target) return msg('Vérifie ton ID joueur avant de payer.');
     const bal = getBalance();
     if (bal != null && n > bal) return msg('Solde insuffisant. Ajoute des fonds dans ton portefeuille.');
@@ -284,7 +284,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       // Même requête rejouée = même request_id (idempotence côté serveur) ; nouvelle saisie = nouvel identifiant.
       const key = `${service.code}|${pk ? `pack:${pk.code}` : amount}|${target}`;
       if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
-      const body = { request_id: reqId, service_code: service.code, target: isBS ? { player_id: target } : { account: target }, pin_authorization: a.authorization };
+      const body = { request_id: reqId, service_code: service.code, target: isApple ? {} : (isBS ? { player_id: target } : { account: target }), pin_authorization: a.authorization };
       if (pk) body.pack_code = pk.code; else body.amount_htg = amount;
       const buy = await api(auth, '/api/purchase', { method: 'POST', body });
       if (!buy.data?.ok) return msg(msgOf(buy.data?.status));
@@ -312,10 +312,10 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   };
   $('nboAmount').addEventListener('input', e => { amount = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
   $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; paint(); });
+  if (!isApple) $('nboTarget').addEventListener('input', () => { msg(''); if (isBS && cleanId() !== bsChecked) { bsChecked = ''; vstat(''); } });
   if (isBS) {
     $('nboVerify').hidden = false;
     $('nboVerifyBtn').onclick = verifyId;
-    $('nboTarget').addEventListener('input', () => { if (cleanId() !== bsChecked) { bsChecked = ''; vstat(''); } });
   }
   $('nboPay').onclick = pay;
   paint();
