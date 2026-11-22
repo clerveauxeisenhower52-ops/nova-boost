@@ -136,7 +136,7 @@ async function handleAppStoreStock(request, env) {
     const name = String(item.name || '').toLowerCase();
     const id = String(item.category_id || '').toLowerCase();
     const apple = name.includes('apple') || name.includes('itunes') || id.includes('apple') || id.includes('itunes');
-    const us = /\\b(us|usa|united states)\\b/.test(name) || /_us(a)?$/.test(id);
+    const us = /\b(us|usa|united states)\b/.test(name) || /_us(a)?$/.test(id);
     return apple && us && item.category_id;
   });
   if (appleUs.length !== 1) {
@@ -154,7 +154,7 @@ async function handleAppStoreStock(request, env) {
   const packs = await sql`SELECT pack_id FROM public.app_store_pack_costs ORDER BY pack_id`;
   const parseUsd = value => {
     const name = String(value || '');
-    const match = name.match(/(?:\\$|USD\\s*)(\\d+(?:\\.\\d{1,2})?)|((?:\\d+(?:\\.\\d{1,2})?))\\s*(?:USD|US\\$)/i);
+    const match = name.match(/(?:\$|USD\s*)(\d+(?:\.\d{1,2})?)|((?:\d+(?:\.\d{1,2})?))\s*(?:USD|US\$)/i);
     return match ? Number(match[1] || match[2]) : null;
   };
   const offersByAmount = new Map();
@@ -170,7 +170,8 @@ async function handleAppStoreStock(request, env) {
   const updates = [];
   const unmapped = [];
   for (const pack of packs) {
-    const amount = Number(String(pack.pack_id).match(/^(\\d+(?:\\.\\d+)?)_usd$/)?.[1]);
+    const amountMatch = String(pack.pack_id).match(/^(\d+(?:\.\d+)?)_usd$/i);
+    const amount = amountMatch ? Number(amountMatch[1]) : NaN;
     const candidates = offersByAmount.get(amount) || [];
     if (candidates.length !== 1) { unmapped.push(pack.pack_id); continue; }
     const offer = candidates[0];
