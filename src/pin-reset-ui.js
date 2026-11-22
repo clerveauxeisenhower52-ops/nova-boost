@@ -1,8 +1,10 @@
+import './pin-gate.js';
 import { askForm, api, messageFor } from './live.js';
 
 // Parcours « PIN oublié » : code à 6 chiffres envoyé par e-mail (Neon Auth), puis nouveau PIN.
 // Routes : POST /api/pin/reset/request et POST /api/pin/reset/confirm (voir src/pin-reset.js).
 // L'adresse e-mail n'est jamais saisie ici : le serveur utilise celle du compte.
+// L'import de pin-gate.js active l'écran de création du PIN à la connexion (src/pin-pad.js).
 
 const PIN_RE = /^\d{4}$/;
 const OTP_RE = /^\d{6}$/;
