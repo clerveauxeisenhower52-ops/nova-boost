@@ -239,7 +239,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   }
 
   function showDone(order) {
-    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Ton paiement est confirmé. Retrouve le suivi dans « Mes commandes ».</p><div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b>${order.pack ? `<small>Pack</small><b>${esc(order.pack)}</b>` : ''}<small>Montant</small><b>${esc(htg(order.amount))}</b><small>${esc(cfg.label)}</small><b>${esc(order.target)}</b><small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
+    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Le montant a été débité de ton portefeuille. La livraison peut être en cours : suis son statut dans « Mes commandes ».</p><div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b>${order.pack ? `<small>Pack</small><b>${esc(order.pack)}</b>` : ''}<small>Montant</small><b>${esc(htg(order.amount))}</b><small>${esc(cfg.label)}</small><b>${esc(order.target)}</b><small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
     $('nboClose').onclick = close;
     $('nboAgain').onclick = () => { close(); openOrder({ auth, service, getBalance, onPaid, onAddFunds }); };
     root.scrollTo({ top: 0, behavior: 'smooth' });
