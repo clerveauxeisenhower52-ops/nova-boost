@@ -53,7 +53,8 @@ function serviceCard(service) {
   const code = service.code || service.service_code || '';
   const label = service.is_auto || service.auto ? '<span class="tag">Auto</span>' : '';
   const active = service.is_active === true || service.active === true;
-  return `<article class="service-card"><div class="service-art ${esc(service.style || 'games')}"><span class="art-symbol">${esc(service.symbol || 'N')}</span></div><div class="service-info"><h3 class="service-name">${esc(service.name || service.service_name || 'Service')} ${label}</h3><button class="order-btn" data-service="${esc(code)}" ${active ? '' : 'disabled'}>${active ? 'VOIR LES PACKS' : 'INDISPONIBLE'}</button></div></article>`;
+  const action = !currentUser ? 'data-auth="login"' : `data-service="${esc(code)}"`;
+  return `<article class="service-card"><div class="service-art ${esc(service.style || 'games')}"><span class="art-symbol">${esc(service.symbol || 'N')}</span></div><div class="service-info"><h3 class="service-name">${esc(service.name || service.service_name || 'Service')} ${label}</h3><button class="order-btn" ${action} ${active ? '' : 'disabled'}>${!active ? 'INDISPONIBLE' : currentUser ? 'VOIR LES PACKS' : 'SE CONNECTER'}</button></div></article>`;
 }
 
 function servicesPage() {
@@ -140,10 +141,14 @@ function render() {
 async function loadUserData() {
   if (!currentUser || loading) return;
   loading = true;
-  try {
-    const [w, tx, sv, or, gc, nt] = await Promise.all([getWallet(), getTransactions(), getServices(), getOrders(), getGiftCodes(), getNotifications()]);
-    wallet = w; transactions = tx; services = sv; orders = or; giftCodes = gc; notifications = nt;
-  } catch (e) { console.error('Chargement Nova Boost :', e); }
+  const tasks = await Promise.allSettled([getWallet(), getTransactions(), getServices(), getOrders(), getGiftCodes(), getNotifications()]);
+  const [w, tx, sv, or, gc, nt] = tasks;
+  if (w.status === 'fulfilled') wallet = w.value; else console.error('Portefeuille :', w.reason);
+  if (tx.status === 'fulfilled') transactions = tx.value; else console.error('Transactions :', tx.reason);
+  if (sv.status === 'fulfilled') services = sv.value; else console.error('Services :', sv.reason);
+  if (or.status === 'fulfilled') orders = or.value; else console.error('Commandes :', or.reason);
+  if (gc.status === 'fulfilled') giftCodes = gc.value; else console.error('Gift Codes :', gc.reason);
+  if (nt.status === 'fulfilled') notifications = nt.value; else console.error('Notifications :', nt.reason);
   loading = false;
   render();
 }
@@ -183,5 +188,13 @@ authForm.addEventListener('submit', async e => {
 
 (async () => {
   render();
-  try { const { data } = await auth.getSession(); currentUser = data?.user || null; await loadUserData(); } catch (e) { console.error('Session non restaurée :', e); }
+  try {
+    services = await getServices();
+    render();
+  } catch (e) { console.error('Catalogue public indisponible :', e); }
+  try {
+    const { data } = await auth.getSession();
+    currentUser = data?.user || null;
+    await loadUserData();
+  } catch (e) { console.error('Session non restaurée :', e); }
 })();
