@@ -72,6 +72,7 @@ const CSS = `
 .nbo-msg{min-height:18px;font-size:13px;font-weight:600;color:#ff9db3}
 .nbo-note{margin:0;font-size:12px;color:var(--nb-muted,#aeb4c2);line-height:1.5}
 .nbo-done{text-align:center;display:grid;gap:12px;padding:8px 0}
+.nbo-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px;text-align:center}.nbo-step{display:grid;justify-items:center;gap:6px;color:#8d96a8;font-size:11px;font-weight:700;line-height:1.25}.nbo-step-dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1px solid #3a4559;background:#0d1320;color:#aeb4c2;font-size:13px}.nbo-step.done{color:#63dfbd}.nbo-step.done .nbo-step-dot{background:#123a36;border-color:#39c99b;color:#63dfbd}.nbo-step.active{color:#8fc0ff}.nbo-step.active .nbo-step-dot{background:#172a4b;border:2px solid #3986f6;color:#8fc0ff}.nbo-step-line{height:2px;background:#303b4d;align-self:center;margin:0 -5px 17px}
 .nbo-check{width:56px;height:56px;border-radius:50%;background:#39c99b;color:#06111f;font-size:28px;font-weight:900;display:grid;place-items:center;margin:0 auto}
 .nbo-done h2{margin:0}
 .nbo-recap{text-align:left;padding:12px 14px;border-radius:14px;background:#0d1320;border:1px solid #2b3a55;display:grid;gap:4px;font-size:14px}
@@ -304,7 +305,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     // Comme sur Cash Boost : on cache tout le haut de la page (fourchette de prix, packs, EFFACER, prix, avertissement, description).
     // Il ne reste que « Retour aux services », le titre et la carte de suivi.
     root.querySelectorAll('.nbo-in > :not(.nbo-back):not(h1):not(.nbo-card)').forEach(el => { el.hidden = true; });
-    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done" id="nboPrep"><div class="nbo-check">✓</div><h2 id="nboPrepTitle">Ta carte est en préparation…</h2><p class="nbo-sub" id="nboPrepText">Ton code s’affichera ici et dans « Mes Gift Codes » dès qu’il est prêt. Tu peux quitter cette page.</p>${recapHtml(order)}<div id="nboCodes"></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button></div>`;
+    $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done" id="nboPrep"><div class="nbo-check">✓</div><h2 id="nboPrepTitle">Paiement confirmé</h2><p class="nbo-sub" id="nboPrepText">Ton paiement est confirmé. Nous préparons ta carte cadeau.</p><div class="nbo-steps" id="nboSteps"><div class="nbo-step done"><span class="nbo-step-dot">✓</span><span>Paiement<br>confirmé</span></div><div class="nbo-step-line"></div><div class="nbo-step active"><span class="nbo-step-dot">2</span><span>Préparation</span></div><div class="nbo-step-line"></div><div class="nbo-step"><span class="nbo-step-dot">3</span><span>Code disponible</span></div></div>${recapHtml(order)}<div id="nboCodes"></div><button type="button" class="nbo-pay" id="nboClose">Terminer</button></div>`;
     $('nboClose').onclick = close;
     root.scrollTo({ top: 0, behavior: 'smooth' });
     if (orderId) waitForCode(orderId);
@@ -314,6 +315,12 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const setPrep = (title, text) => {
     if ($('nboPrepTitle') && title) $('nboPrepTitle').textContent = title;
     if ($('nboPrepText')) $('nboPrepText').textContent = text;
+    const steps = $('nboSteps')?.querySelectorAll('.nbo-step');
+    if (steps?.length === 3 && title === 'Ta carte est prête') {
+      steps.forEach(step => { step.classList.remove('active'); step.classList.add('done'); const dot = step.querySelector('.nbo-step-dot'); if (dot) dot.textContent = '✓'; });
+    } else if (steps?.length === 3 && title === 'Commande non livrée') {
+      steps[1].classList.remove('active');
+    }
   };
 
   async function waitForCode(orderId) {
