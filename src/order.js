@@ -57,7 +57,7 @@ const CSS = `
 .nbo-price{font-size:30px;font-weight:800;letter-spacing:-1px;min-height:38px}
 .nbo-range{font-size:30px;font-weight:800;letter-spacing:-1px;min-height:38px}
 .nbo-packs{display:flex;flex-wrap:wrap;gap:8px}
-.nbo-packs.grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:12px 0 4px}.nbo-pack-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.nbo-packs.grid .nbo-pack{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;padding:6px 12px;border:1px solid #282b34;border-radius:8px;background:#090b10;color:inherit;font-size:16px;white-space:nowrap}.nbo-packs.grid .nbo-pack.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}.nbo-packs.grid .nbo-pack:disabled{opacity:.45;cursor:not-allowed}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{font-size:11px;line-height:1.2;color:#aeb4c2;padding-left:2px;white-space:nowrap}.nbo-selection-block{display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0}.nbo-sep{display:block;width:100%;border:0;border-top:1px solid #303541;margin:0}.nbo-clear-wrap,.nbo-selected-price{display:grid;grid-template-rows:1fr;max-height:48px;opacity:1;transform:translateY(0);overflow:hidden;transition:max-height .28s ease,opacity .2s ease,transform .28s ease,margin .28s ease;will-change:max-height,opacity,transform}.nbo-clear-wrap.empty,.nbo-selected-price.empty{grid-template-rows:1fr;max-height:0;opacity:0;transform:translateY(-5px);margin:0;pointer-events:none}.nbo-clear-inner,.nbo-price-inner{min-height:0;overflow:hidden}.nbo-clear{display:block;margin:2px 0 8px;padding:2px 0;border:0;background:none;color:#aeb4c2;font:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer}.nbo-price-inner .nbo-price{padding:0 0 2px}
+.nbo-packs.grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:12px 0 4px}.nbo-pack-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.nbo-packs.grid .nbo-pack{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;padding:6px 12px;border:1px solid #282b34;border-radius:8px;background:#090b10;color:inherit;font-size:16px;white-space:nowrap}.nbo-packs.grid .nbo-pack.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}.nbo-packs.grid .nbo-pack:disabled{opacity:.45;cursor:not-allowed}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{font-size:11px;line-height:1.2;color:#aeb4c2;padding-left:2px;white-space:nowrap}.nbo-selection-block{display:block;min-width:0}.nbo-sep{display:block;width:100%;border:0;border-top:1px solid #303541;margin:0}.nbo-clear-wrap,.nbo-selected-price{display:block;height:0;opacity:0;transform:translateY(-5px);overflow:hidden;margin:0;transition:height .32s cubic-bezier(.22,.75,.25,1),opacity .2s ease,transform .32s ease,margin .32s ease;will-change:height,opacity,transform}.nbo-clear-wrap:not(.empty),.nbo-selected-price:not(.empty){opacity:1;transform:translateY(0)}.nbo-clear-inner,.nbo-price-inner{overflow:hidden}.nbo-clear{display:block;margin:2px 0 8px;padding:2px 0;border:0;background:none;color:#aeb4c2;font:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer}.nbo-price-inner .nbo-price{padding:0 0 2px}
 .nbo-pack{padding:9px 16px;border-radius:12px;border:1px solid #304363;background:#15233a;color:inherit;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
 .nbo-packs.grid .nbo-pack{display:grid;gap:3px;text-align:center;align-content:center;min-width:0;flex:1 0 calc(20% - 8px);padding:9px 7px;word-break:normal;background:#090b10;border-color:#282b34;border-radius:11px}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{display:block;font-size:11px;font-weight:500;color:#aeb4c2;white-space:nowrap}
 .nbo-pack small{font-size:12px;font-weight:700;color:#aeb4c2}
@@ -294,14 +294,33 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     $('nboConfBox').hidden = !ok;
   }
 
+  function animatePackDetail(el, show) {
+    if (!el) return;
+    const current = el.getBoundingClientRect().height;
+    el.style.height = current + 'px';
+    el.classList.toggle('empty', !show);
+    if (show) {
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+      requestAnimationFrame(() => {
+        el.style.height = el.scrollHeight + 'px';
+        setTimeout(() => { if (!el.classList.contains('empty')) el.style.height = 'auto'; }, 340);
+      });
+    } else {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(-5px)';
+      requestAnimationFrame(() => { el.style.height = '0px'; });
+    }
+  }
+
   function paint() {
     const n = price(), bal = getBalance();
     if (hasRange) {
       const prices = (packs || []).map(p => Number(p.price_htg)).filter(v => Number.isFinite(v) && v > 0);
       $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : '—';
       $('nboPrice').textContent = curPack() ? htg(n) : '—';
-      $('nboClearWrap').classList.toggle('empty', !curPack());
-      $('nboSelectedPrice').classList.toggle('empty', !curPack());
+      animatePackDetail($('nboClearWrap'), !!curPack());
+      animatePackDetail($('nboSelectedPrice'), !!curPack());
     } else $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
     root.querySelectorAll('[data-amt]').forEach(b => b.classList.toggle('sel', !packMode && Number(b.dataset.amt) === n));
     root.querySelectorAll('[data-pack]').forEach(b => b.classList.toggle('sel', packMode && b.dataset.pack === packCode));
