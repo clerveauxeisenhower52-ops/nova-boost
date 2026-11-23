@@ -1,6 +1,8 @@
 // Point d'entrée du Worker : worker.js tel quel + balayages (cron chaque minute) :
 // livraisons (cartes cadeaux Apple, Netflix, Nintendo, Free Fire, PUBG Mobile, Poppo Live), alertes admin sur téléphone,
 // notifications push des clients + routes de vérification de l'ID joueur et clé publique des notifications.
+// Plasma One : envoi automatique des USDT sur un cron à part (toutes les 2 minutes), pour que la signature
+// de la transaction ait sa propre limite de temps de calcul ; routes de taux et de suivi (/api/payout/…).
 import worker from './worker.js';
 import { sweepGiftCards } from './giftcards.js';
 import { sweepFreeFire, handleFreeFireValidate } from './freefire.js';
@@ -8,6 +10,10 @@ import { sweepPubg, handlePubgValidate } from './pubg.js';
 import { sweepPoppo } from './poppo.js';
 import { sweepAdminAlerts } from './alerts.js';
 import { sweepPush, vapidKey } from './webpush.js';
+import { sweepPayouts } from './payout.js';
+import { handlePayoutApi } from './payout-api.js';
+
+export const PAYOUT_CRON = '*/2 * * * *';
 
 const validationError = () => Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
 
@@ -28,9 +34,20 @@ export default {
       const vapid = await vapidKey(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
       return Response.json({ ok: !!vapid, key: vapid ? vapid.pub : '' }, { headers: { 'Cache-Control': 'no-store' } });
     }
+    if (path === '/api/payout/config' || path === '/api/payout/status') {
+      try { return await handlePayoutApi(request, env); }
+      catch (error) { console.error('Plasma One route échouée :', error?.message || error); return validationError(); }
+    }
     return worker.fetch(request, env, ctx);
   },
   async scheduled(event, env, ctx) {
+    if (event.cron === PAYOUT_CRON) {
+      ctx.waitUntil(sweepPayouts(env).then(
+        r => { if (r && !r.skipped) console.log('Envoi USDT :', JSON.stringify(r)); },
+        e => console.error('Envoi USDT échoué :', e?.message || e)
+      ));
+      return;
+    }
     ctx.waitUntil(sweepGiftCards(env).then(
       r => { if (r && !r.skipped) console.log('Cartes cadeaux balayage :', JSON.stringify(r)); },
       e => console.error('Cartes cadeaux balayage échoué :', e?.message || e)
