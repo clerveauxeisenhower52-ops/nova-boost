@@ -37,3 +37,7 @@
 
 /* Free Fire : pendant la vérification, le bandeau du haut et le cercle du champ suffisent (pas de second cadre « en cours » dessous) */
 .nbo #nboFFV .nbo-ffcard.load{display:none}
+
+/* Bloc EFFACER + prix du pack : la règle globale .empty de index.html (padding 30px, texte gris centré)
+   ne doit pas s'appliquer ici, sinon un grand vide apparaît au-dessus du trait et le prix reste visible, gris et centré. */
+.nbo .nbo-selection-block .nbo-clear-wrap,.nbo .nbo-selection-block .nbo-selected-price{padding:0;text-align:left;color:inherit}
