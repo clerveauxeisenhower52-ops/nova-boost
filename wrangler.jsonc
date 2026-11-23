@@ -6,13 +6,20 @@
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  // IMPORTANT : à chaque déploiement, Cloudflare remplace les variables du tableau de bord
+  // par celles de ce fichier. Pour changer un interrupteur, modifier ce fichier, pas le tableau de bord.
+  // Les secrets (DATABASE_URL, API_DATABASE_URL, FAZERCARDS_API_KEY…) ne sont pas touchés.
   "vars": {
     "NEON_AUTH_URL": "https://ep-broad-smoke-bb3mb9zz.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth",
-    // Interrupteurs fermés au lancement : à ouvrir seulement après validation du propriétaire.
+    // Dépôts MonCash/NatCash fermés tant que le risque de double crédit avec Cash Boost n'est pas réglé.
     "DEPOSITS_ENABLED": "false",
-    "FINANCIAL_OPS_ENABLED": "false",
+    // Achats avec le solde et actions admin : ouverts.
+    "FINANCIAL_OPS_ENABLED": "true",
     "BLOODSTRIKE_AUTOFULFIL": "false",
-    "GIFTCARDS_AUTOFULFIL": "false"
+    "GIFTCARDS_AUTOFULFIL": "false",
+    // Livraison PUBG automatique par FazerCards.
+    "PUBG_AUTOFULFIL": "true",
+    "PUBG_AUTOFULFIL_APPROVED": "true"
   },
   "assets": {
     "directory": "./dist",
