@@ -276,13 +276,13 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
     <h1>${title}${service.auto || isFF ? '<span class="nbo-badge">Auto</span>' : ''}</h1>
     ${service.subtitle && !isFF ? `<p class="nbo-sub">${esc(service.subtitle)}</p>` : ''}
-    ${hasRange ? '<div class="nbo-range" id="nboRange">—</div>' : '<div class="nbo-price" id="nboPrice">—</div>'}
+    ${hasRange ? '<div class="nbo-range" id="nboRange">&nbsp;</div>' : '<div class="nbo-price" id="nboPrice">—</div>'}
     <div class="nbo-packs" id="nboPacks"><span class="nbo-loading">Chargement des packs…</span></div>
     ${hasRange ? '<div class="nbo-selection-block"><div class="nbo-clear-wrap empty" id="nboClearWrap"><div class="nbo-clear-inner"><button type="button" class="nbo-clear" id="nboClear" aria-label="Effacer le pack sélectionné">EFFACER</button></div></div><hr class="nbo-sep"><div class="nbo-selected-price empty" id="nboSelectedPrice"><div class="nbo-price-inner"><div class="nbo-price" id="nboPrice">—</div></div></div></div>' : ''}
     ${isApple ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Apple configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton identifiant Apple avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
       ${needsId ? '<div class="nbo-ffbadge" id="nboFFBadge">Vérification requise</div>' : ''}
-      <label class="nbo-field" id="nboAmountField"${needsId || isPoppo ? ' hidden' : ''}>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
+      <label class="nbo-field" id="nboAmountField" hidden>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       ${needsId
         ? `<label class="nbo-field"><span>${esc(targetLabel)}</span><div class="nbo-ffin"><input id="nboTarget" type="text" inputmode="numeric" maxlength="${idMax}" autocomplete="off" placeholder="ID"><span class="nbo-ffdot" id="nboFFDot"></span></div><p class="nbo-help">Vérification ID automatique requise pour ${isFF ? 'Free Fire Automatique' : esc(gameName)}.</p>${isFF ? '<p class="nbo-help">Réservé aux comptes du serveur Nord-Amérique (NA).</p>' : ''}${isPUBG ? '<p class="nbo-help">Réservé aux comptes PUBG Mobile version Global.</p>' : ''}</label><div id="nboFFV"></div>`
         : isPoppo ? poppoFields
@@ -358,7 +358,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const n = price(), bal = getBalance();
     if (hasRange) {
       const prices = (packs || []).map(p => Number(p.price_htg)).filter(v => Number.isFinite(v) && v > 0);
-      $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : '—';
+      $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
       // Le dernier prix reste écrit pendant le repli, pour qu'il disparaisse en glissant (et non en devenant « — »).
       if (curPack()) $('nboPrice').textContent = htg(n);
       $('nboClearWrap').classList.toggle('empty', !curPack());
@@ -481,7 +481,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     root.querySelectorAll('.nbo-in > :not(.nbo-back):not(h1):not(.nbo-card)').forEach(el => { el.hidden = true; });
     $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done" id="nboPrep"><div class="nbo-ready-mark" id="nboPrepIcon"><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.5 24 8l16 9.5v17L24 44 8 34.5z"/><path d="M8 17.5 24 27l16-9.5M24 27v17M17 12l16 9.5"/><path d="m31 29 4 4 7-8"/></svg></div><h2 id="nboPrepTitle">Préparation de ta carte</h2><p class="nbo-sub" id="nboPrepText">Nous préparons actuellement ton code cadeau.</p><div class="nbo-steps" id="nboSteps"><div class="nbo-step done"><span class="nbo-step-dot">✓</span><span class="nbo-step-label">Paiement confirmé</span><span class="nbo-step-detail">Transaction validée</span><span class="nbo-step-state">Terminé</span></div><div class="nbo-step active"><span class="nbo-step-dot"></span><span class="nbo-step-label">Préparation</span><span class="nbo-step-detail">En cours de traitement</span><span class="nbo-step-state">En cours</span></div><div class="nbo-step pending"><span class="nbo-step-dot"></span><span class="nbo-step-label">Code disponible</span><span class="nbo-step-detail">En attente</span><span class="nbo-step-state">En attente</span></div></div><div id="nboCodes"></div></div>`;
     root.scrollTo({ top: 0, behavior: 'smooth' });
-    if (orderId) waitForCode(orderId);
+    if (orderId) waitForCode(orderId, order);
     else $('nboPrepText').textContent = 'Ta commande est enregistrée. Ton code apparaîtra dans « Mes Gift Codes » dès sa livraison.';
   }
 
@@ -498,7 +498,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     }
   };
 
-  async function waitForCode(orderId) {
+  async function waitForCode(orderId, order) {
     for (let i = 0; i < POLL_MAX; i++) {
       await new Promise(r => setTimeout(r, POLL_MS));
       if (!root.isConnected) return; // page fermée : le code restera dans « Mes Gift Codes »
@@ -507,7 +507,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
         const r = await api(auth, '/api/orders?limit=20');
         status = (r.data?.items || []).find(o => o.id === orderId)?.status || '';
       } catch { continue; }
-      if (DELIVERED.has(status)) return showCode(orderId);
+      if (DELIVERED.has(status)) return showCode(orderId, order);
       if (FAILED.has(status)) {
         setPrep('Commande non livrée', status === 'refunded' ? 'La carte n’a pas pu être livrée. Ton solde a été recrédité automatiquement.' : 'La commande n’a pas abouti. Consulte « Mes commandes ».');
         try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
@@ -517,7 +517,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     setPrep('', 'La livraison prend plus de temps que prévu. Pas d’inquiétude : ton code apparaîtra dans « Mes Gift Codes » dès sa livraison.');
   }
 
-  async function showCode(orderId) {
+  async function showCode(orderId, order) {
     let entries = [], deliveredAt = '';
     try {
       const r = await api(auth, '/api/gift-codes');
