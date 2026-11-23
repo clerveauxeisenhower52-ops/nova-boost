@@ -1,18 +1,23 @@
 // Point d'entrée du Worker : worker.js tel quel + balayages de livraison (cron chaque minute) :
-// cartes cadeaux (Apple, Netflix, Nintendo) et Free Fire + route de vérification de l'ID joueur Free Fire.
+// cartes cadeaux (Apple, Netflix, Nintendo), Free Fire et PUBG Mobile + routes de vérification de l'ID joueur.
 import worker from './worker.js';
 import { sweepGiftCards } from './giftcards.js';
 import { sweepFreeFire, handleFreeFireValidate } from './freefire.js';
+import { sweepPubg, handlePubgValidate } from './pubg.js';
+
+const validationError = () => Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
 
 export default {
   ...worker,
   async fetch(request, env, ctx) {
-    if (new URL(request.url).pathname === '/api/freefire/validate') {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/freefire/validate') {
       try { return await handleFreeFireValidate(request, env); }
-      catch (error) {
-        console.error('Free Fire vérification échouée :', error?.message || error);
-        return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
-      }
+      catch (error) { console.error('Free Fire vérification échouée :', error?.message || error); return validationError(); }
+    }
+    if (path === '/api/pubg/validate') {
+      try { return await handlePubgValidate(request, env); }
+      catch (error) { console.error('PUBG vérification échouée :', error?.message || error); return validationError(); }
     }
     return worker.fetch(request, env, ctx);
   },
@@ -24,6 +29,10 @@ export default {
     ctx.waitUntil(sweepFreeFire(env).then(
       r => { if (r && !r.skipped) console.log('Free Fire balayage :', JSON.stringify(r)); },
       e => console.error('Free Fire balayage échoué :', e?.message || e)
+    ));
+    ctx.waitUntil(sweepPubg(env).then(
+      r => { if (r && !r.skipped) console.log('PUBG balayage :', JSON.stringify(r)); },
+      e => console.error('PUBG balayage échoué :', e?.message || e)
     ));
     return worker.scheduled(event, env, ctx);
   }
