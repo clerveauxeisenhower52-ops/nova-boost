@@ -14,6 +14,7 @@ import { api, askForm, esc, htg, messageFor, date } from './live.js';
 const PIN_RE = /^\d{4}$/;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 const FF_ID_RE = /^\d{8,15}$/;
+const BS_ID_RE = /^\d{5,20}$/;
 const PRESETS = [250, 500, 1000, 2500, 5000];
 const POLL_MS = 4000;
 const POLL_MAX = 75; // ~5 minutes
@@ -217,15 +218,15 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   let amount = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
   let packs = null, packMode = false, packCode = '';
   let bsChecked = ''; // ID joueur vérifié (Blood Strike ou Free Fire) ; le serveur l'impose aussi à l'achat
-  // Free Fire : état de la vérification automatique ('', 'load', 'ok', 'err')
+  // Free Fire et Blood Strike : état de la vérification automatique ('', 'load', 'ok', 'err')
   let ffState = '', ffMsg = '', ffName = '', ffRetry = false, ffTimer = null, ffSeq = 0;
   const close = () => { clearTimeout(ffTimer); document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; root.remove(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
 
   const title = isGift ? esc(service.name) : isFF ? 'Free Fire Automatique' : `Recharger ${esc(service.name)}`;
-  const targetLabel = isFF ? 'ID joueur Free Fire' : cfg.label;
-  const confText = isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.' : isFF ? 'Je confirme que ce compte est le mien' : 'Je confirme que ces informations sont correctes';
+  const targetLabel = isFF ? 'ID joueur Free Fire' : isBS ? 'ID joueur Blood Strike' : cfg.label;
+  const confText = isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.' : needsId ? 'Je confirme que cet ID joueur est correct et que ce compte est le mien.' : 'Je confirme que ces informations sont correctes';
 
   root.innerHTML = `<div class="nbo-in">
     <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
@@ -236,10 +237,10 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     ${hasRange ? '<button type="button" class="nbo-clear" id="nboClear" hidden>EFFACER</button><hr class="nbo-sep"><div class="nbo-price hidden" id="nboPrice">—</div>' : ''}
     ${isApple ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Apple configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton identifiant Apple avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
-      ${isFF ? '<div class="nbo-ffbadge" id="nboFFBadge">Vérification requise</div>' : ''}
-      <label class="nbo-field" id="nboAmountField"${isFF ? ' hidden' : ''}>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
-      ${isFF
-        ? `<label class="nbo-field"><span>${esc(targetLabel)}</span><div class="nbo-ffin"><input id="nboTarget" type="text" inputmode="numeric" maxlength="${idMax}" autocomplete="off" placeholder="ID"><span class="nbo-ffdot" id="nboFFDot"></span></div><p class="nbo-help">Vérification ID requise pour Free Fire Automatique.</p><p class="nbo-help">Réservé aux comptes du serveur Nord-Amérique (NA).</p></label><div id="nboFFV"></div>`
+      ${needsId ? '<div class="nbo-ffbadge" id="nboFFBadge">Vérification requise</div>' : ''}
+      <label class="nbo-field" id="nboAmountField"${needsId ? ' hidden' : ''}>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
+      ${needsId
+        ? `<label class="nbo-field"><span>${esc(targetLabel)}</span><div class="nbo-ffin"><input id="nboTarget" type="text" inputmode="numeric" maxlength="${idMax}" autocomplete="off" placeholder="ID"><span class="nbo-ffdot" id="nboFFDot"></span></div><p class="nbo-help">Vérification ID automatique requise pour ${isFF ? 'Free Fire Automatique' : 'Blood Strike'}.</p>${isFF ? '<p class="nbo-help">Réservé aux comptes du serveur Nord-Amérique (NA).</p>' : ''}</label><div id="nboFFV"></div>`
         : !isGift ? `<label class="nbo-field"><span>${esc(cfg.label)}</span><input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>` : ''}
       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
       <label class="nbo-conf" id="nboConfBox"${isFF ? ' hidden' : ''}><input type="checkbox" id="nboConf"><span>${confText}</span></label>
@@ -285,7 +286,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     bd.textContent = ffState === 'load' ? 'Vérification en cours…' : 'Vérification requise';
     const v = $('nboFFV');
     if (ffState === 'load') v.innerHTML = '<div class="nbo-ffcard load">Vérification du compte en cours…</div>';
-    else if (ok) v.innerHTML = `<div class="nbo-ffcard ok"><b>✓ Compte Free Fire confirmé</b><small>Nom du joueur</small><b>${esc(ffName || '—')}</b><small>ID joueur</small>${esc(bsChecked)}<small>Serveur</small>NA</div>`;
+    else if (ok) v.innerHTML = `<div class="nbo-ffcard ok"><b>✓ Compte ${isFF ? 'Free Fire' : 'Blood Strike'} confirmé</b><small>Nom du joueur</small><b>${esc(ffName || '—')}</b><small>ID joueur</small>${esc(bsChecked)}${isFF ? '<small>Serveur</small>NA' : ''}</div>`;
     else if (ffState === 'err') {
       v.innerHTML = `<div class="nbo-ffcard err">${esc(ffMsg)}${ffRetry ? '<br><button type="button" class="nbo-ffretry" id="nboFFRetry">Réessayer</button>' : ''}</div>`;
       if (ffRetry) $('nboFFRetry').onclick = ffCheck;
@@ -311,7 +312,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     if (isFF) paintFF();
     $('nboConfBox').classList.toggle('warn', warn && !conf);
     // Free Fire : bouton actif seulement quand un pack est choisi et que le compte est vérifié.
-    $('nboPay').disabled = busy || packs === null || (isFF && (!curPack() || !ffVerified()));
+    $('nboPay').disabled = busy || packs === null || (needsId && (!curPack() || !ffVerified()));
     $('nboPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
   }
 
@@ -341,43 +342,23 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     paint();
   }
 
-  // Blood Strike : vérifie l'ID joueur côté serveur (le résultat est enregistré et autorise l'achat).
-  async function verifyId() {
-    const id = cleanId();
-    if (!new RegExp(`^\\d{5,${idMax}}$`).test(id)) { bsChecked = ''; return vstat(`ID invalide : 5 à ${idMax} chiffres.`, 'ko'); }
-    const btn = $('nboVerifyBtn');
-    btn.disabled = true; vstat('Vérification…');
-    try {
-      const r = await api(auth, '/api/bloodstrike/validate', { method: 'POST', body: { player_id: id } });
-      const d = r.data || {};
-      if (cleanId() !== id) return; // l'ID a changé pendant la vérification
-      if (d.ok && d.status === 'valid') { bsChecked = id; vstat(`✓ Joueur trouvé : ${d.player_name}`, 'ok'); }
-      else if (d.ok && d.status === 'invalid') { bsChecked = ''; vstat('Aucun joueur avec cet ID.', 'ko'); }
-      else { bsChecked = ''; vstat(msgOf(d.ok ? 'unavailable' : (d.status === 'invalid_format' ? 'invalid_input' : d.status)), 'ko'); }
-    } catch (error) {
-      console.error('Vérification ID joueur :', error);
-      bsChecked = ''; vstat(messageFor('server_error'), 'ko');
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  // Free Fire : vérification automatique (lecture seule, aucun débit). Seul un compte trouvé sur le serveur NA permet de payer ;
-  // le serveur enregistre la vérification et l'impose aussi à l'achat.
+  // Vérification automatique Free Fire / Blood Strike : lecture seule, aucun débit.
+  // Les endpoints, fournisseurs et règles de région propres à chaque jeu restent distincts.
   async function ffCheck() {
-    const id = cleanId(), my = ++ffSeq;
+    const id = cleanId(), my = ++ffSeq, game = isFF ? 'Free Fire' : 'Blood Strike';
+    const validFormat = (isFF ? FF_ID_RE : BS_ID_RE).test(id);
     bsChecked = '';
-    if (!FF_ID_RE.test(id)) { ffState = 'err'; ffMsg = 'ID joueur invalide : 8 chiffres minimum.'; ffRetry = false; return paint(); }
+    if (!validFormat) { ffState = 'err'; ffMsg = isFF ? 'ID joueur invalide : 8 à 15 chiffres.' : 'ID joueur invalide : 5 à 20 chiffres.'; ffRetry = false; return paint(); }
     ffState = 'load'; paint();
     let d = {};
-    try { d = (await api(auth, '/api/freefire/validate', { method: 'POST', body: { player_id: id } })).data || {}; }
-    catch (error) { console.error('Vérification ID Free Fire :', error); d = { ok: false, status: 'server_error' }; }
-    if (my !== ffSeq || cleanId() !== id) return; // l'ID a changé pendant la vérification
+    try { d = (await api(auth, isFF ? '/api/freefire/validate' : '/api/bloodstrike/validate', { method: 'POST', body: { player_id: id } })).data || {}; }
+    catch (error) { console.error('Vérification ID ' + game + ' :', error); d = { ok: false, status: 'server_error' }; }
+    if (my !== ffSeq || cleanId() !== id) return;
     if (d.ok && d.status === 'valid') { bsChecked = id; ffName = d.player_name || ''; ffState = 'ok'; ffMsg = ''; ffRetry = false; }
     else {
       ffState = 'err'; ffName = '';
       const code = d.ok ? 'unavailable' : (d.status === 'invalid_format' ? 'invalid_input' : d.status);
-      ffMsg = code === 'player_not_found' ? 'Aucun compte Free Fire trouvé avec cet ID.' : msgOf(code);
+      ffMsg = code === 'player_not_found' ? `Aucun compte ${game} trouvé avec cet ID.` : msgOf(code);
       ffRetry = !['player_not_found', 'region_not_supported', 'invalid_input'].includes(code);
     }
     paint();
@@ -400,9 +381,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const fiche = (cls, packTitle) => `<div class="nbo-ffcard ${cls}" style="text-align:left"><small>Pseudo du joueur</small><b>${esc(ffName || 'Non disponible')}</b><small>${packTitle}</small><b>${esc(order.pack || '—')}</b><small>Numéro de commande</small><b>${esc(ref)}</b></div>`;
     const view = (kind, text) => {
       if (!card.isConnected) return;
-      if (kind === 'received') card.innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Recharge Free Fire reçue</h2><p class="nbo-sub">Tes diamants ont été livrés sur ton compte.</p>${fiche('ok', 'Diamants achetés')}<button type="button" class="nbo-pay" id="nboOrders">Voir mes commandes</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
+      if (kind === 'received') card.innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Recharge ${isFF ? 'Free Fire' : 'Blood Strike'} reçue</h2><p class="nbo-sub">Ton achat a été livré sur ton compte.</p>${fiche('ok', 'Diamants achetés')}<button type="button" class="nbo-pay" id="nboOrders">Voir mes commandes</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
       else if (kind === 'failed') card.innerHTML = `<div class="nbo-done"><div class="nbo-check" style="background:#ff5a5f">!</div><h2>Recharge non effectuée</h2><div class="nbo-ffcard err">${esc(text || 'La recharge a échoué. Le remboursement de ton portefeuille est traité automatiquement.')}</div><small class="nbo-help">Commande : ${esc(ref)}</small><button type="button" class="nbo-pay" id="nboOrders">Voir mes commandes</button></div>`;
-      else card.innerHTML = `<div class="nbo-done"><div class="nbo-wait" role="status" aria-label="Traitement en cours"></div><h2>Commande confirmée</h2><p class="nbo-sub">${esc(text || 'Ton portefeuille a été débité. La recharge de tes diamants est en cours de traitement. Cette page se mettra à jour automatiquement dès que la livraison sera confirmée.')}</p>${fiche('load', 'Diamants commandés')}<button type="button" class="nbo-pay" id="nboOrders">Voir mes commandes</button></div>`;
+      else card.innerHTML = `<div class="nbo-done"><div class="nbo-wait" role="status" aria-label="Traitement en cours"></div><h2>Commande confirmée</h2><p class="nbo-sub">${esc(text || 'Ton portefeuille a été débité. Ta recharge est en cours de traitement. Cette page se mettra à jour automatiquement dès que la livraison sera confirmée.')}</p>${fiche('load', 'Pack commandé')}<button type="button" class="nbo-pay" id="nboOrders">Voir mes commandes</button></div>`;
       $('nboOrders').onclick = () => { close(); document.querySelector('.navitem[data-tab="orders"]')?.click(); };
       const again = $('nboAgain');
       if (again) again.onclick = () => { close(); openOrder({ auth, service, getBalance, onPaid, onAddFunds }); };
@@ -502,7 +483,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     if (packMode && !pk) return msg('Choisis un pack.');
     if (!Number.isFinite(n) || n <= 0) return msg('Montant invalide (2 décimales maximum).');
     if (!isGift && !target) return msg(`${cfg.label} requis.`);
-    if (isFF && ffState === 'load') return msg('Vérification du compte en cours. Patiente un instant.');
+    if (needsId && ffState === 'load') return msg('Vérification du compte en cours. Patiente un instant.');
     if (needsId && bsChecked !== target) return msg('Vérifie ton ID joueur avant de payer.');
     const bal = getBalance();
     if (bal != null && n > bal) return msg('Solde insuffisant. Ajoute des fonds dans ton portefeuille.');
@@ -521,7 +502,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       const buy = await api(auth, '/api/purchase', { method: 'POST', body });
       if (!buy.data?.ok) {
         // Free Fire : vérification expirée côté serveur (30 min) → on revérifie l'ID automatiquement.
-        if (isFF && buy.data?.status === 'id_not_verified') {
+        if (needsId && buy.data?.status === 'id_not_verified') {
           reqId = null; bsChecked = ''; ffState = ''; conf = false; warn = false; $('nboConf').checked = false;
           ffCheck();
           return msg('Vérification expirée : on revérifie ton ID. Coche la confirmation puis reclique sur Acheter.');
@@ -530,7 +511,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       }
       reqId = null;
       const done = { amount: n, target, balance: buy.data.balance_usd, pack: pk?.label || '' };
-      if (isGift) showPrep(done, buy.data.order_id); else if (isFF) showFFDelivery(done, buy.data.order_id); else showDone(done);
+      if (isGift) showPrep(done, buy.data.order_id); else if (needsId) showFFDelivery(done, buy.data.order_id); else showDone(done);
       try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
     } catch (error) {
       console.error('Commande Nova Boost :', error);
@@ -552,21 +533,18 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     amount = b.dataset.amt; $('nboAmount').value = amount; msg(''); paint();
   };
   $('nboAmount').addEventListener('input', e => { amount = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
-  $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; if (isFF) msg(''); paint(); });
+  $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; if (needsId) msg(''); paint(); });
   if (!isGift) $('nboTarget').addEventListener('input', () => {
     msg('');
-    if (isFF) {
-      // Nouvelle saisie : on annule la vérification en cours, puis on revérifie automatiquement dès 8 chiffres.
+    if (needsId) {
+      // Nouvelle saisie : annule la vérification précédente et relance automatiquement dès que l'ID est complet.
       clearTimeout(ffTimer); ffSeq++;
       bsChecked = ''; ffState = ''; ffMsg = ''; ffName = ''; ffRetry = false; conf = false; warn = false; $('nboConf').checked = false;
-      if (cleanId().length >= 8) ffTimer = setTimeout(ffCheck, 600);
+      if ((isFF ? FF_ID_RE : BS_ID_RE).test(cleanId())) ffTimer = setTimeout(ffCheck, 600);
       paint();
-    } else if (isBS && cleanId() !== bsChecked) { bsChecked = ''; vstat(''); }
+    }
   });
-  if (isBS) {
-    $('nboVerify').hidden = false;
-    $('nboVerifyBtn').onclick = verifyId;
-  }
+  if (needsId) $('nboConfBox').hidden = true;
   $('nboPay').onclick = pay;
   paint();
   loadPacks();
