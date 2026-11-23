@@ -1,10 +1,12 @@
-// Point d'entrée du Worker : worker.js tel quel + balayages de livraison (cron chaque minute) :
-// cartes cadeaux (Apple, Netflix, Nintendo), Free Fire, PUBG Mobile et Poppo Live + routes de vérification de l'ID joueur.
+// Point d'entrée du Worker : worker.js tel quel + balayages (cron chaque minute) :
+// livraisons (cartes cadeaux Apple, Netflix, Nintendo, Free Fire, PUBG Mobile, Poppo Live), alertes admin sur téléphone
+// + routes de vérification de l'ID joueur.
 import worker from './worker.js';
 import { sweepGiftCards } from './giftcards.js';
 import { sweepFreeFire, handleFreeFireValidate } from './freefire.js';
 import { sweepPubg, handlePubgValidate } from './pubg.js';
 import { sweepPoppo } from './poppo.js';
+import { sweepAdminAlerts } from './alerts.js';
 
 const validationError = () => Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
 
@@ -38,6 +40,10 @@ export default {
     ctx.waitUntil(sweepPoppo(env).then(
       r => { if (r && !r.skipped) console.log('Poppo balayage :', JSON.stringify(r)); },
       e => console.error('Poppo balayage échoué :', e?.message || e)
+    ));
+    ctx.waitUntil(sweepAdminAlerts(env).then(
+      r => { if (r && !r.skipped) console.log('Alertes admin :', JSON.stringify(r)); },
+      e => console.error('Alertes admin échouées :', e?.message || e)
     ));
     return worker.scheduled(event, env, ctx);
   }
