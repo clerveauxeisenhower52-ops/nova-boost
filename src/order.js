@@ -309,7 +309,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const hint = $('nboHint');
     if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${htg(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
     else hint.hidden = true;
-    if (isFF) paintFF();
+    if (needsId) paintFF();
     $('nboConfBox').classList.toggle('warn', warn && !conf);
     // Free Fire : bouton actif seulement quand un pack est choisi et que le compte est vérifié.
     $('nboPay').disabled = busy || packs === null || (needsId && (!curPack() || !ffVerified()));
