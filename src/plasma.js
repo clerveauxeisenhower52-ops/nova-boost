@@ -27,9 +27,10 @@ const CSS = `
 .nbp-recap div{display:flex;justify-content:space-between;gap:10px}
 .nbp-recap span{color:#c9d3df}
 .nbp-recap b{font-weight:700;text-align:right}
-.nbp-recap .tot{border-top:1px solid #1f5b66;padding-top:10px;margin-top:2px}
+.nbp-recap .tot{border-top:1px solid #1f5b66;padding-top:10px;margin-top:2px;font-size:14px;gap:8px}
 .nbp-recap .tot span{color:#f8f8fb;font-weight:800;white-space:nowrap}
-.nbp-recap .tot b{white-space:pre-line;color:#5fe0c8}
+.nbp-recap .tot b{color:#f8f8fb;min-width:0}
+.nbp-recap .tot b i{font-style:normal;white-space:nowrap}
 .nbp-qty{position:relative}
 .nbp-qty input{width:100%;box-sizing:border-box;padding-right:86px}
 .nbp-badge{position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:6px 12px;border-radius:999px;background:#2b2410;border:1px solid #6b5a2a;color:#f3c84b;font-size:13px;font-weight:800;letter-spacing:.03em;pointer-events:none}
@@ -76,7 +77,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       <label class="nbo-field"><span>Entrer le nombre d’USDT</span><div class="nbp-qty"><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="Nombre d’USDT"><span class="nbp-badge">USDT</span></div><p class="nbo-help" id="nbpLimits"></p></label>
       <label class="nbo-field"><span>Adresse USDT (BNB Smart Chain · BEP20)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."></label>
       <label class="nbo-field"><span>Confirme ton adresse</span><input id="nbpAddr2" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Colle-la une deuxième fois"><p class="nbo-help" id="nbpHelp">Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).</p></label>
-      <div class="nbp-recap" id="nbpRecap" hidden><div><span>Montant demandé</span><b id="nbpAsk"></b></div><div><span id="nbpFeeLabel">Frais</span><b id="nbpFee"></b></div><div class="tot"><span>Total à payer</span><b id="nbpTotal"></b></div></div>
+      <div class="nbp-recap" id="nbpRecap" hidden><div><span>Montant demandé</span><b id="nbpAsk"></b></div><div><span id="nbpFeeLabel">Frais</span><b id="nbpFee"></b></div><div class="tot"><span>Total à payer</span><b><i id="nbpTotU"></i> · <i id="nbpTotal"></i></b></div></div>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">◈</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
       <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>Je confirme que cette adresse BNB Smart Chain (BEP20) est correcte et qu’elle m’appartient.</span></label>
@@ -121,7 +122,8 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       $('nbpAsk').textContent = usd(q);
       $('nbpFeeLabel').textContent = `Frais (${feePct().toLocaleString('fr-FR')} %)`;
       $('nbpFee').textContent = usd(fee);
-      $('nbpTotal').textContent = `${usd(Math.round((q + fee) * 100) / 100)}\n${htg(n)}`;
+      $('nbpTotU').textContent = usd(Math.round((q + fee) * 100) / 100);
+      $('nbpTotal').textContent = htg(n);
     }
     $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
     const hint = $('nboHint');
