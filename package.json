@@ -4,10 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "check": "node --check src/worker.js && node --check src/api.js && node --check src/main.js && node --check src/live.js && node --check src/order.js && node --check src/bloodstrike.js && node --check src/sms.js && node --check src/auth-config.js && node --check src/config.js",
+    "build": "vite build",
+    "build:prod": "vite build --mode prod"
   },
   "dependencies": {
-    "@neon/neon-js": "^0.10.2"
+    "@neon/neon-js": "^0.10.2",
+    "@neondatabase/serverless": "^1.0.2"
   },
   "devDependencies": {
     "vite": "^6.4.1",

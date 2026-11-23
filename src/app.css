@@ -1,0 +1,394 @@
+/* Nova Boost — interface inspirée de l'architecture Cash Boost */
+:root{--nb-bg:#08090d;--nb-surface:#11131b;--nb-surface2:#151a27;--nb-line:#292d3b;--nb-blue:#3986f6;--nb-cyan:#19c6e6;--nb-text:#f8f8fb;--nb-muted:#aeb4c2;--nb-green:#39c99b;--nb-red:#ed718e}
+body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
+.topbar{height:70px;background:#08090df2;border-bottom:1px solid #ffffff12}
+.topinner{max-width:1040px}
+.brandmark{border-radius:11px;background:linear-gradient(135deg,#3986f6,#19c6e6)}
+.balance-pill{padding:5px 12px 5px 6px}
+.container{max-width:1040px;padding:24px 22px 40px}
+.page-shell{animation:none!important;opacity:1;transform:none}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#65a2ff}
+.page-title{font-family:Inter,system-ui,sans-serif;font-weight:850;font-size:clamp(29px,5vw,38px);letter-spacing:-1.2px;line-height:1.08}
+.sub{font-size:15px;line-height:1.55;max-width:690px;margin-bottom:22px}
+.section-title{font-size:19px;letter-spacing:-.3px;margin:28px 0 14px}
+.nb-carousel{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;margin:16px 0 26px}
+.nb-banner{min-height:180px;position:relative;overflow:hidden;border:1px solid #ffffff17;border-radius:24px;padding:23px;background:linear-gradient(125deg,#063c31,#0b1722 75%);display:flex;flex-direction:column;justify-content:flex-end}
+.nb-banner.alt{background:linear-gradient(125deg,#102a50,#15121e 78%)}
+.nb-banner:before{content:"";position:absolute;width:210px;height:210px;border-radius:50%;right:-38px;top:-85px;border:1px solid #ffffff20;box-shadow:0 0 0 22px #ffffff08,0 0 0 46px #ffffff05}
+.nb-banner>*{position:relative}
+.nb-banner small{color:#b8d4ff;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+.nb-banner h2{font-size:clamp(22px,3vw,30px);margin:7px 0;max-width:420px}
+.nb-banner p{color:#c4cad6;margin:0;font-size:13px}
+.nb-banner button{align-self:flex-start;margin-top:14px;border:0;border-radius:30px;padding:10px 17px;background:#f8f8fb;color:#10131a;font-weight:850}
+.nb-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.nb-quick button{border:1px solid var(--nb-line);background:var(--nb-surface);border-radius:18px;padding:16px 10px;text-align:center;font-weight:750}
+.nb-quick span{display:block;font-size:22px;margin-bottom:6px;color:#6aa5ff}
+.service-grid{gap:14px}
+.service-card{border-radius:20px;background:#111722;border-color:#28364f;box-shadow:0 10px 30px #0003}
+.service-art{height:138px;border-top:0;background:linear-gradient(145deg,#1a1d2a,#10131b)}
+.service-art:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 0%,#ffffff12,transparent 65%);pointer-events:none}
+.service-art .art-symbol{font-size:55px;letter-spacing:-3px}
+.service-art.plasma{background:linear-gradient(145deg,#07513c,#062c25)}
+.service-art.binance{background:linear-gradient(145deg,#16150d,#080808)}
+.service-art.karta{background:linear-gradient(145deg,#c7f35a,#769b19)}
+.service-art.pocket{background:linear-gradient(145deg,#172b4a,#0a101d)}
+.service-art.games{background:linear-gradient(145deg,#1b3b67,#111626)}
+.service-art.gift{background:linear-gradient(145deg,#42265d,#171325)}
+.service-info{padding:13px 12px 15px;gap:10px}
+.service-name{font-family:Inter,system-ui,sans-serif;font-size:15px;font-weight:800}
+.order-btn{min-width:0;width:100%;padding:11px 15px;background:#e9edf5;color:#111827;font-size:11px;letter-spacing:.08em}
+.tag{margin-left:4px;background:#123a36;color:#63dfbd}
+.chips{margin:12px 0}
+.chip{font-size:12px;padding:9px 14px}
+.search{border-radius:14px;padding:14px 16px;font-size:15px}
+.nb-card{background:linear-gradient(145deg,#141e31,#10141e);border:1px solid #2b3a55;border-radius:22px;padding:20px;margin:14px 0}
+.nb-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nb-muted{color:var(--nb-muted)}
+.nb-balance{font-size:clamp(30px,6vw,42px);font-weight:900;letter-spacing:-1.5px;margin:9px 0 18px}
+.nb-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.nb-action{border:1px solid #304363;background:#15233a;border-radius:15px;padding:13px 8px;font-size:13px;font-weight:800}
+.nb-action.primary{background:linear-gradient(100deg,#3986f6,#19c6e6);color:#07101d;border:0}
+.nb-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:15px 0}
+.nb-stat{background:#111722;border:1px solid #283143;border-radius:17px;padding:17px 12px;text-align:center}
+.nb-stat strong{display:block;font-size:22px;color:#68a4ff}
+.nb-stat span{font-size:12px;color:var(--nb-muted)}
+.nb-list{border:1px solid #292d3b;background:#11131b;border-radius:19px;overflow:hidden}
+.nb-list-item{display:flex;align-items:center;gap:12px;padding:15px;border-bottom:1px solid #ffffff0e}
+.nb-list-item:last-child{border:0}
+.nb-list-icon{width:40px;height:40px;border-radius:13px;background:#192743;color:#75aaff;display:grid;place-items:center;flex:0 0 40px;font-size:18px}
+.nb-list-item .detail{min-width:0;flex:1}
+.nb-list-item strong{display:block;font-size:14px}
+.nb-list-item small{display:block;color:var(--nb-muted);font-size:12px;margin-top:3px}
+.nb-list-item .arrow{color:#aeb4c2}
+.nb-filter{display:flex;gap:8px;overflow:auto;padding:4px 0 12px}
+.nb-filter button{white-space:nowrap;border:1px solid #2b2d3b;background:#11131b;border-radius:24px;padding:9px 14px;color:#c5c9d2;font-size:12px;font-weight:750}
+.nb-filter button.active{background:#172a4b;border-color:#3b78cb;color:white}
+.nb-empty{padding:27px 16px;text-align:center;color:var(--nb-muted);font-size:13px}
+.nb-profile{display:flex;align-items:center;gap:16px;padding:20px;background:linear-gradient(130deg,#16233a,#11131b);border:1px solid #2b3b58;border-radius:22px}
+.nb-avatar{width:66px;height:66px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,var(--nb-blue),var(--nb-cyan));color:#06111f;font-size:23px;font-weight:900;flex:0 0 66px}
+.nb-profile h2{font-size:19px;margin:0 0 3px}
+.nb-setting{display:flex;align-items:center;gap:13px;padding:15px 16px;width:100%;border:0;border-bottom:1px solid #ffffff10;background:transparent;text-align:left}
+.nb-setting:last-child{border-bottom:0}
+.nb-setting .detail{flex:1}
+.nb-setting strong{display:block;font-size:14px}
+.nb-setting small{display:block;color:var(--nb-muted);font-size:12px;margin-top:3px}
+.nb-setting .nb-list-icon{width:38px;height:38px;flex-basis:38px}
+.nb-setting.danger{color:#f18ba1}
+.bottomnav{width:min(calc(100% - 24px),900px);bottom:calc(8px + env(safe-area-inset-bottom));grid-template-columns:repeat(6,minmax(0,1fr));border-radius:22px;padding:6px 3px max(6px,env(safe-area-inset-bottom))}
+.navitem{font-size:10px;min-width:0;gap:4px}
+.navitem .navicon{font-size:20px}
+.navitem.active .navicon{padding:3px 10px}
+.dialog{max-height:min(88vh,720px);overflow:auto}
+.notice{line-height:1.45}
+@media(max-width:560px){.container{padding:20px 15px 34px}.nb-carousel{grid-template-columns:1fr}.nb-banner{min-height:150px}.nb-banner.alt{min-height:130px}.nb-quick{grid-template-columns:repeat(2,1fr)}.nb-stats{grid-template-columns:repeat(2,1fr)}.nb-actions{grid-template-columns:1fr}.service-art{height:125px}.service-name{font-size:14px}.service-info{padding:12px 9px}.order-btn{padding:10px 8px;font-size:10px}.bottomnav{width:calc(100% - 16px)}.navitem{font-size:9px}.navitem .navicon{font-size:19px}.nb-profile{align-items:flex-start}.nb-balance{font-size:32px}}
+
+.service-inactive{opacity:.72}.order-btn:disabled{cursor:not-allowed;opacity:.75;filter:saturate(.55)}
+
+
+/* Écran de dépôt MonCash / NatCash — Nova Boost */
+.deposit-back{border:0;background:transparent;color:#8ebaff;font-weight:750;padding:4px 0 18px;font-size:14px}
+.deposit-balance{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.deposit-balance strong{font-size:20px}
+.deposit-providers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:18px 0}
+.deposit-provider{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;padding:13px 11px;border:1px solid #2a3448;border-radius:17px;background:#111722;color:#f7f8fc}
+.deposit-provider.active{border-color:#4c91ed;background:#14243d;box-shadow:inset 0 0 0 1px #4c91ed35}
+.deposit-provider-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;font-size:18px;font-weight:950;flex:0 0 38px}
+.moncash-mark{background:#e9b9ce;color:#641b45}.natcash-mark{background:#b8dcff;color:#123c69}
+.deposit-provider strong,.deposit-provider small{display:block}.deposit-provider strong{font-size:13px}.deposit-provider small{font-size:10px;color:var(--nb-muted);margin-top:3px}
+.deposit-instructions{display:grid;gap:18px}
+.deposit-step{display:flex;align-items:flex-start;gap:13px}
+.deposit-step>span{width:28px;height:28px;flex:0 0 28px;border-radius:50%;display:grid;place-items:center;background:#1a3458;color:#8dbbff;font-weight:850}
+.deposit-step strong{display:block;font-size:14px}.deposit-step p{margin:3px 0 0;color:var(--nb-muted);font-size:12px;line-height:1.5}
+.deposit-label{display:block;font-size:13px;font-weight:800;margin-bottom:9px}
+.deposit-code-input{width:100%;border:1px solid #34445e;border-radius:14px;background:#090e18;color:#fff;padding:16px;font-size:18px;letter-spacing:2px;outline:none}
+.deposit-code-input:focus{border-color:#5798ff;box-shadow:0 0 0 3px #5798ff20}
+.deposit-code-meta{display:flex;justify-content:space-between;color:var(--nb-muted);font-size:11px;margin:8px 2px 14px}
+.deposit-code-meta strong{color:#8dbbff}
+.deposit-submit{width:100%;padding:15px;font-size:14px}
+.deposit-submit:disabled{opacity:.45;cursor:not-allowed}
+.deposit-message{border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin:0 0 12px;background:#172a4b;color:#b8d6ff}
+.deposit-message.error{background:#48212a;color:#ffc2ce}.deposit-message.success{background:#153a30;color:#9aefd0}
+.deposit-safety{font-size:11px;color:var(--nb-muted);line-height:1.5;margin:12px 2px 0}
+.deposit-warning{border:1px solid #66502b;background:#302617;color:#f0d49b;border-radius:14px;padding:13px;font-size:12px;line-height:1.5}
+@media(max-width:560px){.deposit-providers{gap:8px}.deposit-provider{padding:11px 8px;gap:8px}.deposit-provider-mark{width:34px;height:34px;flex-basis:34px}.deposit-provider strong{font-size:12px}.deposit-provider small{font-size:9px}}
+
+/* Historique des dépôts — présentation premium minimaliste */
+.nb-tx-card{display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid #ffffff10;background:#111722}
+.nb-tx-card:last-child{border-bottom:0}
+.nb-tx-icon{width:42px;height:42px;flex:0 0 42px;border-radius:13px;display:grid;place-items:center;background:#18365b;color:#69a7ff;font-size:23px;font-weight:800}
+.nb-tx-main{min-width:0;flex:1}
+.nb-tx-main strong{display:block;color:#f7f8fc;font-size:14px;font-weight:800}
+.nb-tx-main small{display:block;margin-top:4px;color:var(--nb-muted);font-size:11px;line-height:1.35}
+.nb-tx-main .nb-tx-reference{color:#8995a9}
+.nb-tx-amount{display:flex;flex-direction:column;align-items:flex-end;gap:5px;white-space:nowrap}
+.nb-tx-amount strong{color:#52d6a1;font-size:14px;font-weight:850}
+.nb-tx-amount em{font-style:normal;color:#69d9ad;background:#153a30;border-radius:20px;padding:3px 7px;font-size:10px;font-weight:750}
+
+.nb-tx-purchase .nb-tx-icon{background:#30264f;color:#b99aff}
+.nb-tx-purchase .nb-tx-amount strong{color:#f18ba1}
+
+/* Wallet dashboard — modern quick actions */
+.wallet-modern .wallet-balance-panel{padding:24px;border:1px solid #293a56;border-radius:24px;background:linear-gradient(145deg,#172945 0%,#101827 100%);margin:24px 0 18px}
+.wallet-balance-top{display:flex;align-items:center;justify-content:space-between;color:#b9c6d8;font-size:14px}
+.wallet-eye{border:0;border-radius:999px;background:#090d16;color:#dce6f5;width:42px;height:42px;font-size:19px}
+.wallet-balance-value{margin:18px 0 12px;color:#f7f9ff;font-size:clamp(29px,7vw,38px);font-weight:850;letter-spacing:-1.2px;line-height:1.15}
+.wallet-code{color:#aebbd0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.wallet-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 24px}
+.wallet-shortcut{min-height:108px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;border:1px solid #263752;border-radius:17px;background:#15243a;color:#f3f6fc;font:inherit}
+.wallet-shortcut strong{font-size:14px;font-weight:750}
+.wallet-shortcut-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#1d3556;color:#69baff;font-size:25px;font-weight:700}
+.wallet-shortcut-deposit{background:linear-gradient(145deg,#18375c,#142b48);border-color:#31527a}
+.wallet-modern .nb-stats{margin-top:6px}
+
+.wallet-shortcut-buy .wallet-buy-icon{background:#30264f;color:#c09aff}
+.wallet-buy-icon svg{width:27px;height:27px;display:block}
+
+/* Palette distincte des raccourcis du portefeuille */
+.wallet-shortcut-deposit{background:linear-gradient(145deg,#142f48,#12263b);border-color:#287cb5}
+.wallet-shortcut-deposit .wallet-shortcut-icon{background:#193f60;color:#55b8ff}
+.wallet-shortcut-transfer{background:linear-gradient(145deg,#252344,#1b1c35);border-color:#6655b5}
+.wallet-shortcut-transfer .wallet-shortcut-icon{background:#34305f;color:#a99aff}
+.wallet-shortcut-withdraw{background:linear-gradient(145deg,#382b1e,#2a2119);border-color:#a87535}
+.wallet-shortcut-withdraw .wallet-shortcut-icon{background:#50391f;color:#ffb45c}
+.wallet-shortcut-buy{background:linear-gradient(145deg,#342440,#261b32);border-color:#8652b5}
+.wallet-shortcut-buy .wallet-shortcut-icon{background:#49305e;color:#d3a0ff}
+
+/* Statistiques portefeuille — quatre cartes à couleurs attribuées */
+.wallet-modern .nb-stats .nb-stat:nth-child(1){background:#111c2d;border-color:#28568c}
+.wallet-modern .nb-stats .nb-stat:nth-child(1) strong{color:#58a6ff}
+.wallet-modern .nb-stats .nb-stat:nth-child(2){background:#102a26;border-color:#247c60}
+.wallet-modern .nb-stats .nb-stat:nth-child(2) strong{color:#4dd6a0}
+.wallet-modern .nb-stats .nb-stat:nth-child(3){background:#28213a;border-color:#6650a5}
+.wallet-modern .nb-stats .nb-stat:nth-child(3) strong{color:#b99aff}
+.wallet-modern .nb-stats .nb-stat:nth-child(4){background:#332719;border-color:#93652c}
+.wallet-modern .nb-stats .nb-stat:nth-child(4) strong{color:#ffb45c}
+
+/* Portefeuille mobile — statistiques plus compactes */
+.wallet-modern .nb-stats{gap:10px;margin:13px 0}
+.wallet-modern .nb-stats .nb-stat{padding:13px 10px;border-radius:16px}
+.wallet-modern .nb-stats .nb-stat strong{font-size:20px;line-height:1.15}
+.wallet-modern .nb-stats .nb-stat span{font-size:11px;line-height:1.3}
+
+/* Dépôt Nova Boost — présentation premium, sans changement fonctionnel */
+.deposit-page .deposit-balance{
+  padding:22px 20px;border:1px solid #293d5c;border-radius:22px;
+  background:linear-gradient(145deg,#172945 0%,#101827 100%);
+  box-shadow:inset 0 1px 0 #ffffff08
+}
+.deposit-page .deposit-balance .nb-muted{color:#aebed3;font-size:14px}
+.deposit-page .deposit-balance strong{color:#f7f9ff;font-size:clamp(20px,5vw,25px);font-weight:850;letter-spacing:-.4px}
+.deposit-page .deposit-providers{gap:12px;margin:18px 0}
+.deposit-page .deposit-provider{
+  min-height:78px;padding:13px 12px;border:1px solid #2a3a52;border-radius:18px;
+  background:linear-gradient(145deg,#121d2d,#101722);transition:border-color .18s,background .18s,box-shadow .18s
+}
+.deposit-page .deposit-provider[data-deposit-provider="MonCash"].active{
+  border-color:#428beA;background:linear-gradient(145deg,#172f50,#14243d);
+  box-shadow:inset 0 0 0 1px #428bea35,0 5px 18px #1263a51c
+}
+.deposit-page .deposit-provider[data-deposit-provider="NatCash"].active{
+  border-color:#3999ce;background:linear-gradient(145deg,#15334a,#14283b);
+  box-shadow:inset 0 0 0 1px #3999ce35,0 5px 18px #1686b51c
+}
+.deposit-page .deposit-provider-mark{width:42px;height:42px;flex-basis:42px;border-radius:13px;font-size:19px}
+.deposit-page .deposit-provider strong{font-size:14px}
+.deposit-page .deposit-provider small{font-size:11px}
+.deposit-page .deposit-instructions,
+.deposit-page .deposit-form{
+  padding:20px;border:1px solid #293a56;border-radius:22px;
+  background:linear-gradient(145deg,#141f32 0%,#101722 100%)
+}
+.deposit-page .deposit-instructions{gap:20px}
+.deposit-page .deposit-step>span{width:34px;height:34px;flex-basis:34px;background:#1a3b65;color:#8fc2ff;font-size:16px}
+.deposit-page .deposit-step strong{font-size:15px}
+.deposit-page .deposit-step p{font-size:13px;line-height:1.55}
+.deposit-page .deposit-form{margin-top:18px}
+.deposit-page .deposit-label{font-size:14px;margin-bottom:11px}
+.deposit-page .deposit-code-input{
+  min-height:58px;border:1px solid #344967;border-radius:16px;background:#090f1b;
+  padding:16px 18px;font-size:18px;letter-spacing:1.5px
+}
+.deposit-page .deposit-code-input:focus{border-color:#438eea;box-shadow:0 0 0 3px #438eea24;outline:none}
+.deposit-page .deposit-code-meta{margin:9px 2px 16px;color:#aab8cc}
+.deposit-page .deposit-code-meta strong{color:#8dbbff}
+.deposit-page .deposit-form button[type="submit"],
+.deposit-page .deposit-submit{
+  min-height:56px;border:0;border-radius:16px;
+  background:linear-gradient(100deg,#3986f0,#16b8d5);color:#071426;font-weight:850
+}
+
+
+/* Empêche le décalage horizontal lors du changement d'onglet */
+html,body{width:100%;max-width:100%;overflow-x:clip}
+#app,.container,.page-shell{min-width:0;max-width:100%}
+.bottomnav{left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 24px),900px)}
+.bottomnav .navitem{min-width:0;width:100%}
+
+
+/* Stabilise l'alignement des icônes : même largeur pour l'onglet actif et inactif */
+.bottomnav .navitem{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.bottomnav .navitem .navicon{box-sizing:border-box;flex:0 0 40px;width:40px;height:36px;min-width:40px;padding:0!important;margin-inline:auto;display:grid;place-items:center}
+.bottomnav .navitem.active .navicon{padding:0!important;transform:translateY(-2px)}
+.bottomnav .navitem .navicon svg{width:21px;height:21px;max-width:100%;max-height:100%}
+@media(max-width:560px){
+ .bottomnav .navitem .navicon{flex-basis:36px;width:36px;height:34px;min-width:36px}
+ .bottomnav .navitem .navicon svg{width:20px;height:20px}
+}
+
+
+/* Supprime le flash bleu natif au toucher sur tout Nova Boost */
+a,button,[role="button"],input,select,textarea,label,summary,
+.navitem,.chip,.nb-filter button,.nb-setting{
+  -webkit-tap-highlight-color:transparent;
+}
+/* Conserve un repère de focus clavier accessible, sans flash au simple toucher */
+a:focus-visible,button:focus-visible,[role="button"]:focus-visible,
+input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid #72aaff;
+  outline-offset:2px;
+}
+
+/* Désactive les animations de réapparition qui provoquent un clignotement lors des rendus */
+.page-shell{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}
+
+
+.deposit-recipient{margin:14px 0;padding:20px}
+.deposit-recipient-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:800}
+.deposit-recipient-badge{font-size:11px;color:#55d6aa;background:rgba(38,190,139,.13);border:1px solid rgba(38,190,139,.28);padding:5px 9px;border-radius:999px}
+.deposit-recipient-person{display:flex;align-items:center;gap:12px;margin-top:18px}
+.deposit-recipient-person>div{display:grid;gap:4px}
+.deposit-recipient-person small{color:var(--muted,#aab3c2);font-size:13px}
+.deposit-recipient-number{margin-top:16px;padding:15px 16px;border-radius:14px;background:rgba(5,10,20,.55);border:1px solid rgba(117,157,220,.25);font-size:28px;font-weight:850;letter-spacing:2px;font-variant-numeric:tabular-nums}
+.deposit-recipient-note{margin:10px 0 0;color:var(--muted,#aab3c2);font-size:13px;line-height:1.5}
+
+
+
+/* Recipient card: explicit layout overrides to prevent inherited button styles */
+.deposit-recipient{display:block!important;box-sizing:border-box!important;padding:22px!important;overflow:hidden}
+.deposit-recipient-heading{display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:space-between!important;gap:14px!important;flex-wrap:wrap!important}
+.deposit-recipient-heading>div{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:8px!important;min-width:0!important}
+.deposit-recipient-heading small,.deposit-recipient-account small{display:block!important;color:#aab3c2!important;font-size:12px!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase!important;line-height:1.4!important}
+.deposit-recipient-heading>div>strong{display:block!important;font-size:19px!important;line-height:1.35!important;overflow-wrap:anywhere!important}
+.deposit-recipient-badge{display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;white-space:nowrap!important;font-size:11px!important;color:#55d6aa!important;background:rgba(38,190,139,.13)!important;border:1px solid rgba(38,190,139,.28)!important;padding:6px 10px!important;border-radius:999px!important}
+.deposit-recipient-account{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;flex-wrap:wrap!important;margin-top:20px!important;padding-top:18px!important;border-top:1px solid rgba(140,165,205,.16)!important}
+.deposit-recipient-account>div{display:flex!important;flex-direction:column!important;gap:8px!important;min-width:0!important}
+.deposit-recipient-number{display:block!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;font-size:clamp(23px,6vw,29px)!important;font-weight:850!important;letter-spacing:1px!important;line-height:1.2!important;color:#70d5ff!important;overflow-wrap:anywhere!important}
+.deposit-recipient .deposit-copy-button{box-sizing:border-box!important;flex:0 0 auto!important;width:auto!important;min-width:112px!important;max-width:100%!important;min-height:48px!important;height:48px!important;padding:0 15px!important;display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:8px!important;border:1px solid rgba(72,169,238,.38)!important;border-radius:13px!important;background:rgba(38,132,220,.14)!important;color:#8edbff!important;font-size:14px!important;font-weight:750!important;line-height:1!important;box-shadow:none!important;text-transform:none!important}
+.deposit-recipient .deposit-copy-button svg{display:block!important;flex:0 0 19px!important;width:19px!important;height:19px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.deposit-recipient .deposit-copy-button span{display:inline!important;white-space:nowrap!important}
+.deposit-recipient-note{margin:14px 0 0!important;color:#aab3c2!important;font-size:13px!important;line-height:1.5!important}
+@media(max-width:380px){.deposit-recipient{padding:17px!important}.deposit-recipient-badge{font-size:10px!important}.deposit-recipient .deposit-copy-button{min-width:100px!important;padding:0 10px!important}}
+
+
+/* Indicateur discret pendant le chargement du solde dans l'en-tête */
+.header-balance-loading{display:inline-block;width:48px;height:8px;border-radius:8px;background:linear-gradient(90deg,#26364e 25%,#4b6688 50%,#26364e 75%);background-size:200% 100%;animation:headerBalanceShimmer 1.1s ease-in-out infinite;vertical-align:middle}
+@keyframes headerBalanceShimmer{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.header-balance-loading{animation:none;background:#40516a}}
+
+
+/* Page Mon compte — présentation premium */
+.account-page{padding-bottom:28px}
+.account-profile{display:flex;align-items:center;gap:16px;padding:20px;background:linear-gradient(135deg,#172945,#111722);border:1px solid #2b3d5b;border-radius:22px}
+.account-avatar{width:68px;height:68px;flex:0 0 68px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#3986f6,#19c6e6);color:#07101d;font-size:23px;font-weight:900}
+.account-profile-copy{min-width:0}
+.account-profile-copy h2{margin:0 0 3px;font-size:19px;font-weight:850;overflow-wrap:anywhere}
+.account-profile-copy p{margin:0 0 7px;color:#aebbd0;font-size:13px;overflow-wrap:anywhere}
+.account-status{display:inline-flex;align-items:center;gap:6px;color:#8edfc4;font-size:11px;font-weight:700}
+.account-status i{width:7px;height:7px;border-radius:50%;background:#39c99b;box-shadow:0 0 8px #39c99b70}
+.account-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 25px}
+.account-metric{min-width:0;display:grid;grid-template-columns:32px 1fr;align-items:center;column-gap:9px;padding:15px;background:#111c2d;border:1px solid #293e5f;border-radius:17px}
+.account-metric-icon{grid-row:span 2;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#1a3458;color:#77b4ff;font-size:18px}
+.account-metric strong{font-size:19px;line-height:1.25;color:#72aaff;overflow-wrap:anywhere}
+.account-metric small{font-size:11px;color:#aeb4c2}
+.account-section-title{font-size:16px;font-weight:850;margin:23px 0 11px}
+.account-group{overflow:hidden;background:#11131b;border:1px solid #292d3b;border-radius:19px}
+.account-row{width:100%;min-width:0;display:flex;align-items:center;gap:12px;padding:13px 14px;text-align:left;background:transparent;border:0;border-bottom:1px solid #ffffff10;color:#f8f8fb}
+.account-row:last-child{border-bottom:0}
+.account-row-icon{width:42px;height:42px;flex:0 0 42px;border-radius:13px;display:grid;place-items:center;background:#192743;color:#75aaff;font-size:19px}
+.account-row-icon.purple{background:#30264d;color:#b99aff}
+.account-row-icon.green{background:#15372f;color:#4dd6a0}
+.account-row-icon.gold{background:#49331d;color:#ffb45c}
+.account-row-icon.red{background:#351e2a;color:#f18eb9}
+.account-row-copy{min-width:0;flex:1}
+.account-row-copy strong{display:block;font-size:13px;font-weight:800}
+.account-row-copy small{display:block;margin-top:3px;color:#aeb4c2;font-size:11px;line-height:1.4}
+.account-row-arrow{margin-left:auto;color:#aeb4c2;font-size:22px;line-height:1}
+.account-security-note{margin-top:17px;padding:17px 18px;background:linear-gradient(145deg,#172945,#111722);border:1px solid #2b3d5b;border-radius:19px}
+.account-security-heading{display:flex;align-items:center;gap:9px;font-size:14px}
+.account-security-heading span{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#153a30;color:#62ddb0;font-weight:900}
+.account-security-note p{margin:10px 0 0;color:#aebbd0;font-size:12px;line-height:1.55}
+@media(max-width:560px){.account-profile{padding:17px;gap:13px}.account-avatar{width:60px;height:60px;flex-basis:60px}.account-profile-copy h2{font-size:17px}.account-overview{gap:9px}.account-metric{padding:12px 10px;grid-template-columns:28px 1fr;column-gap:7px}.account-metric-icon{width:28px;height:28px}.account-metric strong{font-size:17px}.account-row{padding:12px 11px;gap:10px}.account-row-icon{width:38px;height:38px;flex-basis:38px}.account-row-copy strong{font-size:12px}.account-row-copy small{font-size:10px}}
+
+
+/* Icônes SVG cohérentes dans la page compte */
+.account-row-icon svg,.account-metric-icon svg,.account-security-heading svg{display:block;width:21px;height:21px;flex:none}.account-metric-icon svg{width:17px;height:17px}.account-row-icon{display:grid;place-items:center}.account-row-arrow{display:grid;place-items:center;width:20px;height:24px;flex:0 0 20px;font-size:22px;line-height:1}.account-security-heading span svg{width:18px;height:18px}
+
+
+/* Alignement strict des lignes et icônes du compte */
+.account-group .account-row{
+  box-sizing:border-box;
+  min-height:78px;
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) 20px;
+  align-items:center;
+  column-gap:14px;
+  width:100%;
+  padding:12px 15px;
+  margin:0;
+  text-decoration:none;
+  vertical-align:middle;
+}
+.account-group .account-row-icon{
+  box-sizing:border-box;
+  width:42px;
+  height:42px;
+  min-width:42px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  justify-self:center;
+  align-self:center;
+  margin:0;
+  padding:0;
+  line-height:0;
+}
+.account-group .account-row-icon svg{
+  width:21px;
+  height:21px;
+  display:block;
+  flex:0 0 21px;
+}
+.account-group .account-row-copy{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-self:center;
+  gap:4px;
+  margin:0;
+  padding:0;
+  text-align:left;
+}
+.account-group .account-row-copy strong,
+.account-group .account-row-copy small{
+  margin:0;
+  padding:0;
+  line-height:1.35;
+  text-align:left;
+}
+.account-group .account-row-arrow{
+  width:20px;
+  height:24px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  justify-self:end;
+  align-self:center;
+  margin:0;
+  padding:0;
+  line-height:1;
+}
+
+/* Le bouton admin injecté utilise exactement la grille des autres lignes du compte */
+.account-group .account-row.nb-setting{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.account-group .account-row.nb-setting:focus-visible{outline:2px solid #75aaff;outline-offset:-3px}

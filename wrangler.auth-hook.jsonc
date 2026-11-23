@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nova-boost-auth-hook",
+  "main": "src/auth-hook.js",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true
+}

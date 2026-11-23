@@ -1,0 +1,138 @@
+/* Nova Boost — accueil et liste des services, repris de la structure du site Cash Boost */
+.nbh-promo{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:6px -2px 22px;padding:2px}
+.nbh-promo::-webkit-scrollbar{display:none}
+.nbh-slide{flex:0 0 min(86%,420px);scroll-snap-align:start;position:relative;overflow:hidden;min-height:168px;border-radius:24px;border:1px solid #ffffff17;padding:20px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(145deg,#1a1d2a,#10131b)}
+.nbh-slide.plasma{background:linear-gradient(145deg,#07513c,#062c25)}
+.nbh-slide.binance{background:linear-gradient(145deg,#16150d,#080808)}
+.nbh-slide.karta{background:linear-gradient(145deg,#c7f35a,#769b19)}
+.nbh-slide.pocket{background:linear-gradient(145deg,#172b4a,#0a101d)}
+.nbh-slide.games{background:linear-gradient(145deg,#1b3b67,#111626)}
+.nbh-slide.gift{background:linear-gradient(145deg,#42265d,#171325)}
+.nbh-sym{position:absolute;right:16px;top:6px;font-size:86px;font-weight:900;letter-spacing:-4px;opacity:.2;pointer-events:none}
+.nbh-slide h3{position:relative;margin:0 0 12px;font-size:24px;letter-spacing:-.6px}
+.nbh-cta{position:relative;align-self:flex-start;border:0;border-radius:30px;padding:10px 17px;background:#f8f8fb;color:#10131a;font-weight:850;font-size:13px}
+
+.nbh-hero{position:relative;overflow:hidden;border:1px solid #2b3a55;border-radius:26px;padding:26px 22px 22px;background:linear-gradient(150deg,#12203a,#0d1119 70%);margin-bottom:28px}
+.nbh-hero:before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;right:-90px;top:-110px;background:radial-gradient(circle,#19c6e633,transparent 68%);pointer-events:none}
+.nbh-hero>*{position:relative}
+.nbh-title{font-size:clamp(27px,6vw,38px);line-height:1.1;letter-spacing:-1.2px;font-weight:850;margin:0 0 12px}
+.nbh-title span{display:block}
+.nbh-title .g{background:linear-gradient(100deg,#3986f6,#19c6e6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nbh-sub{color:var(--nb-muted);font-size:14.5px;line-height:1.55;max-width:560px;margin:0 0 18px}
+.nbh-main{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:30px;padding:13px 20px;background:linear-gradient(100deg,#3986f6,#19c6e6);color:#07101d;font-weight:850;font-size:14px}
+.nbh-trust{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}
+.nbh-trust div{background:#ffffff08;border:1px solid #ffffff12;border-radius:16px;padding:13px 8px;text-align:center}
+.nbh-trust i{display:block;font-style:normal;font-size:20px;margin-bottom:4px}
+.nbh-trust strong{display:block;font-size:13px}
+.nbh-trust small{display:block;color:var(--nb-muted);font-size:11px;margin-top:2px}
+
+.nbh-list{display:grid;gap:10px}
+.nbh-row{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid #28364f;background:#111722;border-radius:18px}
+.nbh-row.is-off{opacity:.8}
+.service-art.nbh-art{position:relative;display:grid;place-items:center;overflow:hidden;width:60px;height:60px;flex:0 0 60px;border-radius:16px}
+.nbh-art .art-symbol{font-size:22px;letter-spacing:-1px}
+.nbh-info{min-width:0;flex:1}
+.nbh-info h3{margin:0;font-size:15px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.nbh-info p{margin:3px 0 0;font-size:12px;color:var(--nb-muted)}
+.nbh-row .order-btn{width:auto;flex:0 0 auto;padding:10px 14px}
+
+.nbh-why{border:1px solid #28364f;background:#111722;border-radius:22px;padding:20px;margin:28px 0}
+.nbh-why h2,.nbh-journey h2{margin:6px 0 0;font-size:22px;letter-spacing:-.5px}
+.nbh-why ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px}
+.nbh-why li{display:flex;gap:12px;align-items:flex-start}
+.nbh-why li i{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:900;background:#123a36;color:#63dfbd}
+.nbh-why li span{font-size:13px;color:var(--nb-muted);line-height:1.45}
+.nbh-why li b{display:block;font-size:14px;color:var(--nb-text);margin-bottom:2px}
+
+.nbh-journey .nbh-lead{color:var(--nb-muted);font-size:14px;margin:6px 0 0}
+.nbh-steps{display:grid;gap:12px;margin-top:14px}
+.nbh-step{border:1px solid #28364f;background:linear-gradient(145deg,#141e31,#10141e);border-radius:22px;padding:18px}
+.nbh-step-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.nbh-num{font-size:30px;font-weight:900;color:#2f4c7c;letter-spacing:-1px}
+.nbh-ic{width:44px;height:44px;border-radius:14px;background:#192743;color:#75aaff;display:grid;place-items:center}
+.nbh-step small{color:#65a2ff;font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:11px}
+.nbh-step h3{margin:4px 0 6px;font-size:17px}
+.nbh-step p{margin:0 0 10px;color:var(--nb-muted);font-size:13px;line-height:1.5}
+.nbh-tag{display:inline-block;font-size:11px;font-weight:750;color:#63dfbd;background:#123a36;border-radius:20px;padding:5px 10px}
+@media(min-width:760px){.nbh-steps{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.nbh-hero{padding:22px 16px 18px}.nbh-row .order-btn{padding:9px 10px;font-size:10px}}
+
+
+/* Homepage expansion — Nova Boost original visual identity */
+.nbh-hero-kicker{display:flex;align-items:center;gap:8px;color:#83b9ff;font-size:10px;font-weight:900;letter-spacing:.16em;margin-bottom:12px}
+.nbh-live-dot{width:7px;height:7px;border-radius:50%;background:#35d5b0;box-shadow:0 0 12px #35d5b088}
+.nbh-hero-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nbh-secondary{display:inline-flex;align-items:center;justify-content:center;border:1px solid #43516a;border-radius:30px;padding:12px 18px;background:#ffffff08;color:#e6efff;font-weight:800;font-size:13px}
+.nbh-section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px}
+.nbh-section-head h2,.nbh-univers h2,.nbh-featured h2,.nbh-journey h2,.nbh-brands h2,.nbh-faq h2{font-size:clamp(21px,4vw,27px);line-height:1.13;letter-spacing:-.7px;margin:5px 0 7px;font-weight:900}
+.nbh-section-head p,.nbh-brands>p{margin:0;color:var(--nb-muted);font-size:13px;line-height:1.5}
+.nbh-section-mark{color:#5275a9;font-size:10px;font-weight:900;letter-spacing:.12em;white-space:nowrap}
+.nbh-univers,.nbh-featured,.nbh-brands,.nbh-faq{margin:34px 0}
+.nbh-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.nbh-category{min-width:0;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:17px 15px;border:1px solid #29364d;border-radius:19px;background:linear-gradient(145deg,#141e30,#10131b);color:var(--nb-text)}
+.nbh-category>span{width:43px;height:43px;border-radius:14px;display:grid;place-items:center;background:#1b3152;color:#75b8ff;font-size:22px}
+.nbh-category b{font-size:15px}
+.nbh-category small{font-size:11px;line-height:1.4;color:var(--nb-muted)}
+.nbh-category i{font-style:normal;color:#70b9ff;font-size:11px;font-weight:850;margin-top:3px}
+.nbh-text-link{border:0;background:transparent;color:#7ebaff;font-weight:850;font-size:12px;padding:7px 0;white-space:nowrap}
+.nbh-wallet{position:relative;overflow:hidden;margin:34px 0;border:1px solid #28516b;border-radius:25px;padding:23px 20px;background:radial-gradient(circle at 100% 0,#14607b66,transparent 42%),linear-gradient(135deg,#102a43,#101522 70%)}
+.nbh-wallet-orbit{position:absolute;width:180px;height:180px;border:1px solid #6bd8ff20;border-radius:50%;right:-72px;top:-65px;box-shadow:0 0 0 22px #6bd8ff08,0 0 0 45px #6bd8ff05}
+.nbh-wallet-icon{position:relative;width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#3986f6,#19c6e6);color:#07101d;display:grid;place-items:center;margin-bottom:18px}
+.nbh-wallet h2{position:relative;font-size:clamp(22px,4vw,29px);line-height:1.13;letter-spacing:-.7px;margin:5px 0 9px;max-width:450px}
+.nbh-wallet p{position:relative;color:#b7c5d8;font-size:13px;line-height:1.55;max-width:520px;margin:0 0 17px}
+.nbh-wallet .nbh-main{position:relative}
+.nbh-wallet-points{position:relative;display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.nbh-wallet-points span{border:1px solid #ffffff18;background:#ffffff08;border-radius:30px;padding:6px 10px;color:#c4d4e8;font-size:10px;font-weight:750}
+.nbh-why{margin:34px 0;padding:22px 18px;background:linear-gradient(145deg,#121d30,#10131b);border-color:#2b3b56}
+.nbh-why h2{font-size:clamp(22px,4vw,27px);line-height:1.15}
+.nbh-why-lead{color:var(--nb-muted);font-size:13px;line-height:1.5;margin:8px 0 18px}
+.nbh-benefits{display:grid;gap:0}
+.nbh-benefits article{display:flex;align-items:flex-start;gap:13px;padding:14px 0;border-top:1px solid #ffffff12}
+.nbh-benefits article>span{flex:0 0 34px;height:34px;border-radius:11px;background:#1a2b47;color:#70b4ff;display:grid;place-items:center;font-size:11px;font-weight:900}
+.nbh-benefits b{font-size:14px}
+.nbh-benefits p{margin:4px 0 0;color:var(--nb-muted);font-size:12px;line-height:1.5}
+.nbh-brands{padding:22px 18px;border:1px solid #29364d;border-radius:22px;background:#101722}
+.nbh-brand-cloud{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 12px}
+.nbh-brand-cloud span{border:1px solid #34445d;background:#151f30;color:#c7d6ea;border-radius:12px;padding:9px 11px;font-size:11px;font-weight:750}
+.nbh-faq details{border:1px solid #29364d;border-radius:15px;background:#111722;margin-top:9px;padding:14px 15px}
+.nbh-faq summary{cursor:pointer;list-style:none;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nbh-faq summary::-webkit-details-marker{display:none}
+.nbh-faq summary:after{content:"+";color:#78baff;font-size:20px;font-weight:500}
+.nbh-faq details[open] summary:after{content:"−"}
+.nbh-faq details p{color:var(--nb-muted);font-size:12px;line-height:1.55;margin:11px 0 1px}
+.nbh-footer{margin:38px -22px -40px;padding:27px 22px 34px;background:#0d1421;border-top:1px solid #27344b}
+.nbh-footer-brand{display:flex;align-items:center;gap:10px;font-size:16px;letter-spacing:-.4px}
+.nbh-footer-mark{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#3986f6,#19c6e6);display:grid;place-items:center;color:#06101d;font-weight:950}
+.nbh-footer>p{color:var(--nb-muted);font-size:12px;line-height:1.55;max-width:360px;margin:12px 0 18px}
+.nbh-footer-links{display:flex;flex-wrap:wrap;gap:9px 17px;padding:14px 0;border-top:1px solid #ffffff12;border-bottom:1px solid #ffffff12}
+.nbh-footer-links button{border:0;background:transparent;padding:0;color:#c4d2e5;font-size:12px}
+.nbh-footer>small{display:block;color:#77869d;font-size:10px;margin-top:16px}
+@media(min-width:680px){.nbh-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.nbh-benefits{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.nbh-footer-links{gap:22px}}
+@media(max-width:560px){.nbh-section-head{align-items:flex-start}.nbh-section-mark{padding-top:4px}.nbh-category{padding:15px 12px}.nbh-wallet{padding:21px 16px}.nbh-footer{margin-left:-22px;margin-right:-22px}.nbh-hero-actions>*{flex:1 1 auto}.nbh-secondary{padding:12px 14px}}
+
+/* Original Nova Boost hero — distinct composition, same brand palette */
+.nbh-hero-showcase{min-height:500px;padding:34px 24px 22px;background:radial-gradient(ellipse at 82% 30%,#124b6755,transparent 42%),linear-gradient(145deg,#111d34 0%,#0b111d 62%,#0a1118 100%);display:flex;flex-direction:column;justify-content:space-between;isolation:isolate}
+.nbh-hero-showcase:before{width:330px;height:330px;right:-105px;top:-105px;background:radial-gradient(circle,#1bbbd333,transparent 68%);z-index:-1}
+.nbh-hero-content{position:relative;z-index:2;max-width:590px}
+.nbh-hero-showcase .nbh-hero-kicker{font-size:10px;margin-bottom:22px}
+.nbh-hero-showcase .nbh-title{font-size:clamp(32px,7.2vw,48px);line-height:1.04;letter-spacing:-1.7px;max-width:560px;margin-bottom:16px}
+.nbh-hero-showcase .nbh-title .g{background:linear-gradient(100deg,#65a5ff 5%,#1bc8e8 88%);-webkit-background-clip:text;background-clip:text}
+.nbh-hero-showcase .nbh-sub{font-size:15px;line-height:1.65;max-width:510px;margin-bottom:23px}
+.nbh-hero-showcase .nbh-hero-actions{gap:11px}
+.nbh-hero-showcase .nbh-main{min-height:48px;padding:14px 21px}
+.nbh-hero-showcase .nbh-secondary{min-height:48px;padding:13px 18px}
+.nbh-hero-art{position:absolute;right:-10px;top:36px;width:210px;height:210px;z-index:0;pointer-events:none;opacity:.9}
+.nbh-orbit{position:absolute;display:block;border:1px solid #56c9ed30;border-radius:50%;transform:rotate(-28deg)}
+.nbh-orbit-one{inset:10px 0 25px 28px}
+.nbh-orbit-two{inset:31px 22px 2px 2px;transform:rotate(35deg);border-color:#478bf533}
+.nbh-orbit-three{inset:53px 47px 46px 48px;border-color:#8edcff44;box-shadow:0 0 45px #18bde522}
+.nbh-hero-monogram{position:absolute;inset:0;display:grid;place-items:center;font-size:112px;font-weight:950;letter-spacing:-12px;color:#b6eaff12;text-shadow:0 0 38px #22bde51c}
+.nbh-hero-spark{position:absolute;right:22px;top:18px;color:#5ce0d0;font-size:19px;text-shadow:0 0 18px #5ce0d0}
+.nbh-hero-index{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:35px;border-top:1px solid #ffffff1c;padding-top:17px}
+.nbh-hero-index>div{display:flex;flex-direction:column;gap:4px;padding:0 10px;border-right:1px solid #ffffff16;min-width:0}
+.nbh-hero-index>div:first-child{padding-left:0}
+.nbh-hero-index>div:last-child{border:0;padding-right:0}
+.nbh-hero-index span{font-size:10px;font-weight:900;letter-spacing:.13em;color:#52cbe6}
+.nbh-hero-index b{font-size:13px;color:#edf5ff}
+.nbh-hero-index small{font-size:10px;line-height:1.35;color:#9eacc0}
+@media(max-width:560px){.nbh-hero-showcase{min-height:490px;padding:27px 16px 19px}.nbh-hero-art{right:-28px;top:42px;width:180px;height:180px;opacity:.65}.nbh-hero-showcase .nbh-hero-kicker{max-width:70%;margin-bottom:24px}.nbh-hero-showcase .nbh-title{font-size:clamp(31px,8vw,40px);max-width:100%;letter-spacing:-1.3px}.nbh-hero-showcase .nbh-sub{font-size:14px;max-width:100%}.nbh-hero-showcase .nbh-hero-actions{flex-direction:column;align-items:stretch}.nbh-hero-showcase .nbh-hero-actions>*{width:100%;flex:1 1 auto}.nbh-hero-index{margin-top:29px;padding-top:14px}.nbh-hero-index>div{padding:0 7px}.nbh-hero-index b{font-size:12px}.nbh-hero-index small{font-size:9px}}

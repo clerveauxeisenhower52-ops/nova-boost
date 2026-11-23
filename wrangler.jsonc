@@ -1,9 +1,24 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Production Nova Boost. Build : npm run build:prod (vise Neon Auth de la branche principale).
   "name": "nova-boost",
+  "main": "src/entry.js",
   "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "vars": {
+    "NEON_AUTH_URL": "https://ep-broad-smoke-bb3mb9zz.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth",
+    // Interrupteurs fermés au lancement : à ouvrir seulement après validation du propriétaire.
+    "DEPOSITS_ENABLED": "false",
+    "FINANCIAL_OPS_ENABLED": "false",
+    "BLOODSTRIKE_AUTOFULFIL": "false",
+    "GIFTCARDS_AUTOFULFIL": "false"
+  },
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "triggers": {
+    "crons": ["* * * * *"]
   }
 }
