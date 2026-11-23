@@ -34,3 +34,6 @@
 
 @keyframes nbo-prep-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.nbo #nboSteps .nbo-step.active .nbo-step-dot{animation-duration:2.4s}}
+
+/* Free Fire : pendant la vérification, le bandeau du haut et le cercle du champ suffisent (pas de second cadre « en cours » dessous) */
+.nbo #nboFFV .nbo-ffcard.load{display:none}
