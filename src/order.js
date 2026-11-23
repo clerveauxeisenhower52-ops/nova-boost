@@ -203,8 +203,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const needsId = isBS || isFF;
   const idMax = isFF ? 15 : 20;
   const isApple = service.code === 'apple_gift_card';
-  // Apple et Free Fire : fourchette de prix en haut, prix du pack choisi sous les packs avec « EFFACER » (comme sur Cash Boost).
-  const hasRange = isApple || isFF;
+  // Apple, Free Fire et Blood Strike : fourchette de prix en haut, prix du pack choisi sous les packs.
+  const hasRange = isApple || isFF || isBS;
   // Cartes cadeaux (Apple, Netflix, Nintendo) : pas d'e-mail ni d'identifiant, le code arrive dans « Mes Gift Codes ».
   const isGift = service.category === 'gift';
   // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
@@ -248,7 +248,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
       <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
       <div class="nbo-msg" id="nboMsg" role="alert"></div>
-      <p class="nbo-note${isFF ? ' c' : ''}">${isFF ? 'Vérifie soigneusement ton ID joueur avant de confirmer. Remboursement automatique si la recharge échoue.' : 'Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si la commande échoue.'}</p>
+      <p class="nbo-note${isFF ? ' c' : ''}">${needsId ? 'Vérifie soigneusement ton ID joueur avant de confirmer. Remboursement automatique si la recharge échoue.' : 'Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si la commande échoue.'}</p>
     </div>
     ${isApple ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Apple configuré sur la région États-Unis, puis utilise le code dans la section d’échange de cartes cadeaux de ton compte.</p></details>' : ''}
   </div>`;
