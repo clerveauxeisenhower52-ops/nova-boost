@@ -3,6 +3,7 @@
 // tant que FINANCIAL_OPS_ENABLED n'est pas à true sur le Worker.
 // Si le service a des packs (table service_packs), le prix vient du serveur : le client n'envoie que le code du pack.
 // Blood Strike : l'ID joueur doit être vérifié (/api/bloodstrike/validate) avant l'achat ; le serveur l'impose aussi.
+// Free Fire (serveur NA) : même principe avec /api/freefire/validate (ID de 5 à 15 chiffres).
 // Cartes cadeaux (Apple, Netflix, Nintendo) : aucun e-mail ni identifiant demandé, comme sur Cash Boost.
 // Après l'achat : « Ta carte est en préparation… », puis le code s'affiche dès que la commande est livrée.
 // Monnaie : HTG. Le nom historique amount_usd n'est plus utilisé côté client.
@@ -21,6 +22,7 @@ const PACK_MSG = {
   pack_required: 'Ce service se commande par pack. Choisis un pack.',
   id_not_verified: 'Vérifie ton ID joueur avant de payer.',
   player_not_found: 'Aucun joueur trouvé avec cet ID.',
+  region_not_supported: 'Ce service est réservé aux comptes du serveur NA.',
   rate_limited: 'Trop de vérifications. Réessaie dans quelques minutes.',
   unavailable: 'La vérification est indisponible pour le moment. Réessaie plus tard.'
 };
@@ -163,6 +165,10 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   injectStyle();
   const cfg = TARGET[service.category] || TARGET.finance;
   const isBS = service.code === 'blood_strike';
+  const isFF = service.code === 'free_fire';
+  // Jeux dont l'ID joueur est vérifié côté serveur avant l'achat (Blood Strike, Free Fire serveur NA).
+  const needsId = isBS || isFF;
+  const idMax = isFF ? 15 : 20;
   const isApple = service.code === 'apple_gift_card';
   // Cartes cadeaux (Apple, Netflix, Nintendo) : pas d'e-mail ni d'identifiant, le code arrive dans « Mes Gift Codes ».
   const isGift = service.category === 'gift';
@@ -176,7 +182,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   let amount = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
   let packs = null, packMode = false, packCode = '';
-  let bsChecked = ''; // ID joueur Blood Strike vérifié (le serveur l'impose aussi à l'achat)
+  let bsChecked = ''; // ID joueur vérifié (Blood Strike ou Free Fire) ; le serveur l'impose aussi à l'achat
   const close = () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; root.remove(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
@@ -270,21 +276,21 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     paint();
   }
 
-  // Blood Strike : vérifie l'ID joueur auprès du fournisseur (le résultat est enregistré côté serveur).
+  // Blood Strike / Free Fire : vérifie l'ID joueur côté serveur (le résultat est enregistré et autorise l'achat).
   async function verifyId() {
     const id = cleanId();
-    if (!/^\d{5,20}$/.test(id)) { bsChecked = ''; return vstat('ID invalide : 5 à 20 chiffres.', 'ko'); }
+    if (!new RegExp(`^\\d{5,${idMax}}$`).test(id)) { bsChecked = ''; return vstat(`ID invalide : 5 à ${idMax} chiffres.`, 'ko'); }
     const btn = $('nboVerifyBtn');
     btn.disabled = true; vstat('Vérification…');
     try {
-      const r = await api(auth, '/api/bloodstrike/validate', { method: 'POST', body: { player_id: id } });
+      const r = await api(auth, isFF ? '/api/freefire/validate' : '/api/bloodstrike/validate', { method: 'POST', body: { player_id: id } });
       const d = r.data || {};
       if (cleanId() !== id) return; // l'ID a changé pendant la vérification
       if (d.ok && d.status === 'valid') { bsChecked = id; vstat(`✓ Joueur trouvé : ${d.player_name}`, 'ok'); }
       else if (d.ok && d.status === 'invalid') { bsChecked = ''; vstat('Aucun joueur avec cet ID.', 'ko'); }
       else { bsChecked = ''; vstat(msgOf(d.ok ? 'unavailable' : (d.status === 'invalid_format' ? 'invalid_input' : d.status)), 'ko'); }
     } catch (error) {
-      console.error('Vérification ID Blood Strike :', error);
+      console.error('Vérification ID joueur :', error);
       bsChecked = ''; vstat(messageFor('server_error'), 'ko');
     } finally {
       btn.disabled = false;
@@ -370,11 +376,11 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   async function pay() {
     if (busy || packs === null) return;
-    const target = isGift ? '' : (isBS ? cleanId() : $('nboTarget').value.trim()), n = price(), pk = curPack();
+    const target = isGift ? '' : (needsId ? cleanId() : $('nboTarget').value.trim()), n = price(), pk = curPack();
     if (packMode && !pk) return msg('Choisis un pack.');
     if (!Number.isFinite(n) || n <= 0) return msg('Montant invalide (2 décimales maximum).');
     if (!isGift && !target) return msg(`${cfg.label} requis.`);
-    if (isBS && bsChecked !== target) return msg('Vérifie ton ID joueur avant de payer.');
+    if (needsId && bsChecked !== target) return msg('Vérifie ton ID joueur avant de payer.');
     const bal = getBalance();
     if (bal != null && n > bal) return msg('Solde insuffisant. Ajoute des fonds dans ton portefeuille.');
     if (!conf) { warn = true; msg(''); paint(); try { navigator.vibrate?.(60); } catch { /* sans effet */ } $('nboConfBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
@@ -387,7 +393,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       // Même requête rejouée = même request_id (idempotence côté serveur) ; nouvelle saisie = nouvel identifiant.
       const key = `${service.code}|${pk ? `pack:${pk.code}` : amount}|${target}`;
       if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
-      const body = { request_id: reqId, service_code: service.code, target: isGift ? {} : (isBS ? { player_id: target } : { account: target }), pin_authorization: a.authorization };
+      const body = { request_id: reqId, service_code: service.code, target: isGift ? {} : (needsId ? { player_id: target } : { account: target }), pin_authorization: a.authorization };
       if (pk) body.pack_code = pk.code; else body.amount_htg = amount;
       const buy = await api(auth, '/api/purchase', { method: 'POST', body });
       if (!buy.data?.ok) return msg(msgOf(buy.data?.status));
@@ -416,8 +422,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   };
   $('nboAmount').addEventListener('input', e => { amount = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
   $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; paint(); });
-  if (!isGift) $('nboTarget').addEventListener('input', () => { msg(''); if (isBS && cleanId() !== bsChecked) { bsChecked = ''; vstat(''); } });
-  if (isBS) {
+  if (!isGift) $('nboTarget').addEventListener('input', () => { msg(''); if (needsId && cleanId() !== bsChecked) { bsChecked = ''; vstat(''); } });
+  if (needsId) {
     $('nboVerify').hidden = false;
     $('nboVerifyBtn').onclick = verifyId;
   }
