@@ -9,7 +9,6 @@ import { injectStyle, ensurePin, authorizePurchase } from './order.js';
 
 const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
 const USDT_RE = /^\d{1,4}(\.\d{1,2})?$/;
-const PRESETS = [5, 10, 20, 50, 100];
 const POLL_MS = 5000;
 const POLL_MAX_MS = 30 * 60 * 1000;
 
@@ -22,10 +21,11 @@ const MSG = {
 const msgOf = code => MSG[code] || messageFor(code);
 
 const CSS = `
-.nbp-rate{color:#aeb4c2;font-size:14px;margin:4px 0 10px}
-.nbp-presets{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
-.nbp-presets button{padding:6px 12px;border:1px solid #282b34;border-radius:8px;background:#090b10;color:inherit;font:inherit;font-size:15px;cursor:pointer}
-.nbp-presets button.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}
+.nbp-unit{color:#aeb4c2;font-size:13px;margin:-6px 0 2px}
+.nbp-qty{position:relative}
+.nbp-qty input{width:100%;box-sizing:border-box;padding-right:86px}
+.nbp-badge{position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:6px 12px;border-radius:999px;background:#2b2410;border:1px solid #6b5a2a;color:#f3c84b;font-size:13px;font-weight:800;letter-spacing:.03em;pointer-events:none}
+.nbp-total{padding:14px 16px;border-radius:14px;background:#221d10;border:1px solid #6b5a2a;color:#f3c84b;font-size:18px;font-weight:800}
 .nbp-addr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px!important;letter-spacing:0}
 .nbp-net{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#2b2410;color:#f3c84b;font-size:12px;font-weight:700;margin:2px 0 10px}
 .nbp-warn{padding:10px 12px;border-radius:12px;background:#2a1a12;border:1px solid #5a3a22;color:#ffcf9d;font-size:13px;line-height:1.45;margin:8px 0}
@@ -66,17 +66,16 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     <h1>${esc(service.name)}<span class="nbo-badge">Auto</span></h1>
     <p class="nbo-sub">Reçois des USDT sur ton adresse BNB Smart Chain. Livraison automatique en quelques minutes.</p>
     <div class="nbo-price" id="nboPrice">—</div>
-    <div class="nbp-rate" id="nbpRate">Chargement du taux…</div>
+    <div class="nbp-unit" id="nbpRate">Prix pour 1 USDT</div>
     <div class="nbo-card">
-      <label class="nbo-field"><span>Nombre d’USDT</span><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="10"></label>
-      <div class="nbp-presets" id="nbpPresets">${PRESETS.map(p => `<button type="button" data-usdt="${p}">${p} USDT</button>`).join('')}</div>
-      <span class="nbp-net">◆ Réseau : BNB Smart Chain (BEP20)</span>
-      <label class="nbo-field"><span>Adresse wallet BNB Smart Chain (0x…)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."></label>
+      <label class="nbo-field"><span>Quantité</span><div class="nbp-qty"><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="10"><span class="nbp-badge">USDT</span></div><p class="nbo-help" id="nbpLimits"></p></label>
+      <div class="nbp-total" id="nbpTotal">Total : —</div>
+      <label class="nbo-field"><span>Adresse USDT (BNB Smart Chain · BEP20)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."></label>
       <label class="nbo-field"><span>Confirme ton adresse</span><input id="nbpAddr2" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Colle-la une deuxième fois"><p class="nbo-help" id="nbpHelp">Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).</p></label>
-      <div class="nbp-warn">Vérifie bien l’adresse et le réseau : un envoi sur une mauvaise adresse ou sur un autre réseau (TRON, Ethereum…) est perdu et ne peut pas être annulé.</div>
-      <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>Je confirme que cette adresse BNB Smart Chain (BEP20) est correcte et qu’elle m’appartient.</span></label>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">◈</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
+      <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>Je confirme que cette adresse BNB Smart Chain (BEP20) est correcte et qu’elle m’appartient.</span></label>
+      <div class="nbp-warn">Un envoi sur une mauvaise adresse ou sur un autre réseau (TRON, Ethereum…) est perdu et ne peut pas être annulé.</div>
       <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
       <div class="nbo-msg" id="nboMsg" role="alert"></div>
       <p class="nbo-note">Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si l’envoi échoue.</p>
@@ -95,9 +94,14 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   function paint() {
     const n = price(), bal = getBalance(), q = qty();
-    $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
-    if (cfg) $('nbpRate').textContent = `Taux : 1 USDT = ${htg(cfg.rate_htg)} · de ${Number(cfg.min_usdt)} à ${Number(cfg.max_usdt)} USDT par commande`;
-    root.querySelectorAll('[data-usdt]').forEach(b => b.classList.toggle('sel', Number(b.dataset.usdt) === q));
+    // En haut : prix d'un USDT ; sous la quantité : total à payer (comme Cash Boost).
+    if (cfg) {
+      $('nboPrice').textContent = htg(cfg.rate_htg);
+      const lim = $('nbpLimits'), off = usdt !== '' && !inRange(q);
+      lim.className = 'nbo-help' + (off ? ' ko' : '');
+      lim.textContent = `${off ? 'Quantité hors limites : ' : ''}de ${Number(cfg.min_usdt)} à ${Number(cfg.max_usdt)} USDT par commande (2 décimales au plus).`;
+    }
+    $('nbpTotal').textContent = `Total : ${Number.isFinite(n) && n > 0 ? htg(n) : '—'}`;
     $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
     const hint = $('nboHint');
     if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${htg(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
@@ -202,7 +206,6 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   $('nboBack').onclick = close;
   $('nboAdd').onclick = () => { close(); onAddFunds(); };
-  $('nbpPresets').onclick = e => { const b = e.target.closest('[data-usdt]'); if (!b) return; usdt = b.dataset.usdt; $('nbpUsdt').value = usdt; msg(''); paint(); };
   $('nbpUsdt').addEventListener('input', e => { usdt = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
   $('nbpAddr').addEventListener('input', () => { msg(''); paint(); });
   $('nbpAddr2').addEventListener('input', () => { msg(''); paint(); });
