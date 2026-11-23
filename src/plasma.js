@@ -1,7 +1,7 @@
 // Page de commande Plasma One (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
 // le client choisit un nombre d'USDT, colle deux fois son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
 // et confirme avec son PIN. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
-// Le prix est recalculé par le serveur (USDT × taux) : le montant affiché ici n'est qu'une indication.
+// Le prix est recalculé par le serveur (USDT × taux × (1 + frais)) : le montant affiché ici n'est qu'une indication.
 // Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
 import { keccak_256 } from '@noble/hashes/sha3';
 import { api, esc, htg, messageFor } from './live.js';
@@ -21,11 +21,18 @@ const MSG = {
 const msgOf = code => MSG[code] || messageFor(code);
 
 const CSS = `
-.nbp-unit{color:#aeb4c2;font-size:13px;margin:-6px 0 2px}
+.nbp-rate{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-radius:14px;background:#0d2a30;border:1px solid #1f5b66;color:#5fe0c8;font-weight:800;font-size:15px}
+.nbp-rate span:first-child{letter-spacing:.02em}
+.nbp-recap{display:grid;gap:8px;padding:14px 16px;border-radius:14px;background:#0d2a30;border:1px solid #1f5b66;font-size:15px}
+.nbp-recap div{display:flex;justify-content:space-between;gap:10px}
+.nbp-recap span{color:#c9d3df}
+.nbp-recap b{font-weight:700;text-align:right}
+.nbp-recap .tot{border-top:1px solid #1f5b66;padding-top:10px;margin-top:2px}
+.nbp-recap .tot span{color:#f8f8fb;font-weight:800;white-space:nowrap}
+.nbp-recap .tot b{white-space:pre-line;color:#5fe0c8}
 .nbp-qty{position:relative}
 .nbp-qty input{width:100%;box-sizing:border-box;padding-right:86px}
 .nbp-badge{position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:6px 12px;border-radius:999px;background:#2b2410;border:1px solid #6b5a2a;color:#f3c84b;font-size:13px;font-weight:800;letter-spacing:.03em;pointer-events:none}
-.nbp-total{padding:14px 16px;border-radius:14px;background:#221d10;border:1px solid #6b5a2a;color:#f3c84b;font-size:18px;font-weight:800}
 .nbp-addr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px!important;letter-spacing:0}
 .nbp-net{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#2b2410;color:#f3c84b;font-size:12px;font-weight:700;margin:2px 0 10px}
 .nbp-warn{padding:10px 12px;border-radius:12px;background:#2a1a12;border:1px solid #5a3a22;color:#ffcf9d;font-size:13px;line-height:1.45;margin:8px 0}
@@ -64,14 +71,12 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   root.innerHTML = `<div class="nbo-in">
     <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
     <h1>${esc(service.name)}<span class="nbo-badge">Auto</span></h1>
-    <p class="nbo-sub">Reçois des USDT sur ton adresse BNB Smart Chain. Livraison automatique en quelques minutes.</p>
-    <div class="nbo-price" id="nboPrice">—</div>
-    <div class="nbp-unit" id="nbpRate">Prix pour 1 USDT</div>
     <div class="nbo-card">
-      <label class="nbo-field"><span>Quantité</span><div class="nbp-qty"><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="10"><span class="nbp-badge">USDT</span></div><p class="nbo-help" id="nbpLimits"></p></label>
-      <div class="nbp-total" id="nbpTotal">Total : —</div>
+      <div class="nbp-rate"><span>TAUX EN DIRECT</span><span id="nbpRate">Chargement…</span></div>
+      <label class="nbo-field"><span>Entrer le nombre d’USDT</span><div class="nbp-qty"><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="Nombre d’USDT"><span class="nbp-badge">USDT</span></div><p class="nbo-help" id="nbpLimits"></p></label>
       <label class="nbo-field"><span>Adresse USDT (BNB Smart Chain · BEP20)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."></label>
       <label class="nbo-field"><span>Confirme ton adresse</span><input id="nbpAddr2" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Colle-la une deuxième fois"><p class="nbo-help" id="nbpHelp">Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).</p></label>
+      <div class="nbp-recap" id="nbpRecap" hidden><div><span>Montant demandé</span><b id="nbpAsk"></b></div><div><span id="nbpFeeLabel">Frais</span><b id="nbpFee"></b></div><div class="tot"><span>Total à payer</span><b id="nbpTotal"></b></div></div>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">◈</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
       <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>Je confirme que cette adresse BNB Smart Chain (BEP20) est correcte et qu’elle m’appartient.</span></label>
@@ -88,20 +93,36 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   const addr2 = () => $('nbpAddr2').value.trim();
   const qty = () => (USDT_RE.test(usdt) ? Number(usdt) : NaN);
   const inRange = q => cfg && Number.isFinite(q) && q >= Number(cfg.min_usdt) && q <= Number(cfg.max_usdt);
-  const price = () => (cfg && Number.isFinite(qty()) ? Math.round(qty() * Number(cfg.rate_htg) * 100) / 100 : NaN);
+  const feePct = () => Number(cfg?.fee_pct || 0);
+  // Même calcul que le serveur (USDT × taux × (1 + frais), arrondi au centime), en centimes entiers pour éviter les arrondis.
+  const price = () => {
+    if (!cfg || !Number.isFinite(qty())) return NaN;
+    const q = Math.round(qty() * 100), r = Math.round(Number(cfg.rate_htg) * 100), f = Math.round(feePct() * 100);
+    const num = q * r * (10000 + f), den = 1000000;
+    return Math.floor((2 * num + den) / (2 * den)) / 100;
+  };
+  const usd = v => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`;
   const addrOk = () => ADDR_RE.test(addr()) && addressChecksumOk(addr()) && !/^0x0{40}$/i.test(addr());
   const sameAddr = () => addr().toLowerCase() === addr2().toLowerCase();
 
   function paint() {
     const n = price(), bal = getBalance(), q = qty();
-    // En haut : prix d'un USDT ; sous la quantité : total à payer (comme Cash Boost).
+    // Taux en direct en haut ; récapitulatif (montant, frais, total) dès qu'une quantité est saisie, comme Cash Boost.
     if (cfg) {
-      $('nboPrice').textContent = htg(cfg.rate_htg);
+      $('nbpRate').textContent = `1 USDT = ${Number(cfg.rate_htg).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} HTG`;
       const lim = $('nbpLimits'), off = usdt !== '' && !inRange(q);
       lim.className = 'nbo-help' + (off ? ' ko' : '');
       lim.textContent = `${off ? 'Quantité hors limites : ' : ''}de ${Number(cfg.min_usdt)} à ${Number(cfg.max_usdt)} USDT par commande (2 décimales au plus).`;
     }
-    $('nbpTotal').textContent = `Total : ${Number.isFinite(n) && n > 0 ? htg(n) : '—'}`;
+    const showRecap = Number.isFinite(n) && n > 0;
+    $('nbpRecap').hidden = !showRecap;
+    if (showRecap) {
+      const fee = Math.round(q * feePct()) / 100;
+      $('nbpAsk').textContent = usd(q);
+      $('nbpFeeLabel').textContent = `Frais (${feePct().toLocaleString('fr-FR')} %)`;
+      $('nbpFee').textContent = usd(fee);
+      $('nbpTotal').textContent = `${usd(Math.round((q + fee) * 100) / 100)}\n${htg(n)}`;
+    }
     $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
     const hint = $('nboHint');
     if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${htg(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
