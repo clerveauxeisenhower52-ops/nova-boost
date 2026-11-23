@@ -11,8 +11,9 @@
   // Les secrets (DATABASE_URL, API_DATABASE_URL, FAZERCARDS_API_KEY…) ne sont pas touchés.
   "vars": {
     "NEON_AUTH_URL": "https://ep-broad-smoke-bb3mb9zz.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth",
-    // Dépôts MonCash/NatCash fermés tant que le risque de double crédit avec Cash Boost n'est pas réglé.
-    "DEPOSITS_ENABLED": "false",
+    // Dépôts MonCash/NatCash ouverts (attention : même numéro que Cash Boost, un code SMS
+    // pourrait être utilisé sur les deux sites tant qu'un registre commun n'existe pas).
+    "DEPOSITS_ENABLED": "true",
     // Achats avec le solde et actions admin : ouverts.
     "FINANCIAL_OPS_ENABLED": "true",
     "BLOODSTRIKE_AUTOFULFIL": "false",
