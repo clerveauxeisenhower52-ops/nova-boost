@@ -1,26 +1,10 @@
 /* Client API Nova Boost - routes du Worker existant */
 const API_BASE = '';
 
-let authClient = null;
-
-export function configureAuth(client) {
-  if (!client || typeof client.getSession !== 'function') {
-    throw new TypeError('Client Neon Auth invalide.');
-  }
-  authClient = client;
-}
-
 async function getAccessToken() {
-  if (!authClient) throw new Error('Authentification Neon non initialisée. Recharge la page.');
-  const result = await authClient.getSession();
-  if (result?.error) throw new Error(result.error.message || 'Session Neon indisponible.');
-  const data = result?.data ?? result;
-  const session = data?.session ?? data?.data?.session ?? null;
-  const token = session?.accessToken
-    || session?.access_token
-    || data?.accessToken
-    || data?.access_token
-    || data?.token;
+  const session = await auth.getSession();
+  const data = session?.data || session;
+  const token = data?.session?.accessToken || data?.session?.access_token || data?.accessToken || data?.access_token;
   if (!token) throw new Error('Session Neon absente. Reconnecte-toi.');
   return token;
 }
@@ -66,25 +50,12 @@ export async function getPacks(service) {
 
 export async function getOrders(limit = 50) {
   const data = await request(`/api/orders?limit=${limit}`);
-  const items = data?.items ?? data?.r?.items ?? data?.orders ?? data?.r?.orders ?? data;
-  return Array.isArray(items) ? items : [];
+  return Array.isArray(data) ? data : (data.orders || data.r?.orders || []);
 }
 
 export async function getGiftCodes() {
   const data = await request('/api/gift-codes');
-  const items = data?.items ?? data?.r?.items ?? data?.codes ?? data?.giftCodes ?? data?.r?.codes ?? data;
-  if (!Array.isArray(items)) return [];
-  return items.flatMap(item => {
-    if (Array.isArray(item?.codes)) {
-      return item.codes.map(code => ({
-        order_id: item.order_id,
-        service_name: item.service_name,
-        created_at: item.created_at,
-        code: String(code)
-      }));
-    }
-    return item?.code == null ? [] : [item];
-  });
+  return Array.isArray(data) ? data : (data.codes || data.giftCodes || data.r?.codes || []);
 }
 
 export async function getNotifications() {
