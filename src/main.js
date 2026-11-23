@@ -7,6 +7,7 @@ import { openOrder } from './order.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
 import { forgotPin } from './pin-reset-ui.js';
+import { registerServiceWorker, togglePush, disablePush, pushState, PUSH_LABEL } from './push.js';
 
 const auth = createAuthClient(AUTH_BASE_URL);
 const app = document.getElementById('app');
@@ -149,7 +150,7 @@ function servicesPage(){return `<div class="page-shell"><div class="eyebrow">Cat
 function walletPage(){
   const ready=accountState==='ready'&&account?.wallet;
   const balance=ready?live.htg(account.wallet.balance_usd):'— — — HTG';
-  const note=ready?(account.wallet.is_frozen?'Ton portefeuille est bloqué. Contacte l\u2019assistance.':`Solde disponible · Ton code portefeuille : ${account.wallet.wallet_id||'—'}`):(stateNote()||'Le solde sera affiché après connexion sécurisée à ton portefeuille.');
+  const note=ready?(account.wallet.is_frozen?'Ton portefeuille est bloqué. Contacte l’assistance.':`Solde disponible · Ton code portefeuille : ${account.wallet.wallet_id||'—'}`):(stateNote()||'Le solde sera affiché après connexion sécurisée à ton portefeuille.');
   const orders=account?.orders||[],txs=account?.transactions||[];
   return `<div class="page-shell wallet-modern"><div class="eyebrow">Portefeuille</div><h1 class="page-title">Mon portefeuille</h1><p class="sub">Retrouve ton solde, tes dépôts et tes mouvements.</p><section class="wallet-balance-panel"><div class="wallet-balance-top"><span>Solde total</span><button class="wallet-eye" id="balanceToggle" aria-label="${balanceVisible?'Masquer':'Afficher'} le solde">${balanceVisible?'◉':'◎'}</button></div><div class="wallet-balance-value">${balanceVisible?escapeHtml(balance):'•••••• HTG'}</div><div class="wallet-code">${escapeHtml(note)}</div></section>${!financialOpsEnabled&&!depositsEnabled?'<p class="nb-empty wallet-ops-notice" role="status">Dépôts, achats, transferts et retraits sont suspendus pendant la validation du backend. Aucun mouvement d’argent ne peut être effectué.</p>':!depositsEnabled?'<p class="nb-empty wallet-ops-notice" role="status">Les dépôts sont suspendus sur cet environnement. N’envoie aucun paiement.</p>':!financialOpsEnabled?'<p class="nb-empty wallet-ops-notice" role="status">Les achats, transferts et retraits sont suspendus pendant la validation du backend.</p>':''}<div class="wallet-shortcuts"><button class="wallet-shortcut wallet-shortcut-deposit" id="depositBtn" ${depositsEnabled?'':'disabled'}><span class="wallet-shortcut-icon">＋</span><strong>Dépôt</strong></button><button class="wallet-shortcut wallet-shortcut-transfer" id="transferBtn" ${financialOpsEnabled?'':'disabled'}><span class="wallet-shortcut-icon">⇄</span><strong>Transfert</strong></button><button class="wallet-shortcut wallet-shortcut-withdraw" id="withdrawBtn" ${financialOpsEnabled?'':'disabled'}><span class="wallet-shortcut-icon">↗</span><strong>Retrait</strong></button><button class="wallet-shortcut wallet-shortcut-buy" data-go="services"><span class="wallet-shortcut-icon wallet-buy-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1.2 13H4.8L6 8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><strong>Achat</strong></button></div><div class="nb-stats"><div class="nb-stat"><strong>${count(orders,()=>true)}</strong><span>Mes commandes</span></div><div class="nb-stat"><strong>${count(txs,t=>t.type==='credit')}</strong><span>Dépôts</span></div><div class="nb-stat"><strong>${count(txs,()=>true)}</strong><span>Mouvements</span></div><div class="nb-stat"><strong>${pendingCount()}</strong><span>En attente</span></div></div><h2 class="section-title">Historique des transactions</h2><div class="nb-filter"><button class="${txFilter==='all'?'active':''}" data-tx="all">Tout</button><button class="${txFilter==='deposit'?'active':''}" data-tx="deposit">Dépôts</button><button class="${txFilter==='purchase'?'active':''}" data-tx="purchase">Achats</button><button class="${txFilter==='transfer'?'active':''}" data-tx="transfer">Transferts</button><button class="${txFilter==='withdrawal'?'active':''}" data-tx="withdrawal">Retraits</button></div><div class="nb-list">${txList()}</div></div>`;
 }
@@ -211,6 +212,7 @@ function accountPage(){
     pin:svg('<circle cx="12" cy="12" r="8.5"/><path d="M9 9h.01M15 9h.01M9 15h.01M15 15h.01"/>'),
     quick:svg('<path d="M13 2 4 13h7l-1 9 10-12h-7z"/>'),
     bell:svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>'),
+    phone:svg('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
     referral:svg('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 5"/>'),
     logout:svg('<path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>'),
     login:svg('<path d="M14 7l5 5-5 5M19 12H8"/><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7"/>'),
@@ -241,12 +243,15 @@ function accountPage(){
       ${row('quick','Connexion rapide','Biométrie ou code du téléphone','data-info="La connexion biométrique sera configurée dans une étape dédiée."','green')}
       ${row('quick','Réglages','Langue, devise et notifications','id="settingsBtn"','green')}
       ${row('bell','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"','green')}
+      ${row('phone','Notifications sur ce téléphone',PUSH_LABEL.off,'id="pushBtn"','green')}
       ${row('referral','Parrainage','Inviter des amis et suivre les bonus','data-go="referral"','gold')}
       ${currentUser?row('logout','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')+row('login','Créer un compte','Ouvrir ton espace Nova Boost','data-auth="signup"')}
     </section>
     <section class="account-security-note"><div class="account-security-heading"><span>${svg('<path d="m5 12 4 4L19 6"/>')}</span><strong>Sécurité du compte</strong></div><p>Les fonctions sensibles et les opérations financières sont vérifiées côté serveur et restent désactivées tant que le backend n’est pas validé.</p></section>
   </div>`;
 }
+// Texte de la ligne « Notifications sur ce téléphone » selon l'état réel de ce navigateur.
+function refreshPushRow(){pushState().then(state=>{const el=document.querySelector('#pushBtn .account-row-copy small');if(el)el.textContent=PUSH_LABEL[state]||PUSH_LABEL.off;});}
 function ordersPage(){return `<div class="page-shell"><div class="eyebrow">Historique</div><h1 class="page-title">Mes commandes</h1><p class="sub">Consulte le statut et le suivi de tes commandes.</p><div class="nb-filter"><button class="${orderFilter==='all'?'active':''}" data-order="all">Toutes</button><button class="${orderFilter==='pending'?'active':''}" data-order="pending">En attente</button><button class="${orderFilter==='done'?'active':''}" data-order="done">Terminées</button><button class="${orderFilter==='cancelled'?'active':''}" data-order="cancelled">Annulées</button></div><div class="nb-list">${orderList()}</div></div>`;}
 function giftsPage(){return `<div class="page-shell"><div class="eyebrow">Cartes cadeaux</div><h1 class="page-title">Mes Gift Codes</h1><p class="sub">Retrouve tes codes cadeaux et les informations associées à tes commandes.</p><div class="nb-list">${giftList()}</div></div>`;}
 async function changePin(){
@@ -343,12 +348,15 @@ function render(){
   document.getElementById('transferBtn')?.addEventListener('click',()=>runFlow('Transfert',()=>live.runTransfer({auth})));
   document.getElementById('withdrawBtn')?.addEventListener('click',()=>runFlow('Retrait',()=>live.runWithdraw({auth})));
   document.getElementById('notifBtn')?.addEventListener('click',()=>runFlow('Notifications',()=>live.showNotifications(auth)));
+  const pushBtn=document.getElementById('pushBtn');
+  if(pushBtn){refreshPushRow();pushBtn.addEventListener('click',async()=>{if(!currentUser){openAuth('login');return;}await togglePush(auth,info);refreshPushRow();});}
   document.getElementById('settingsBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}openSettings(auth,info);});
   document.getElementById('signOutBtn')?.addEventListener('click',signOut);
   document.getElementById('changePinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}changePin();});
   document.getElementById('forgotPinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}forgotPin(auth,info);});
 }
-async function signOut(){const {error}=await auth.signOut();if(error){info(error.message||'Déconnexion impossible.');return;}currentUser=null;account=null;accountState='idle';accountError='';live.clearSession();activeTab='home';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='home'));render();}
+// Déconnexion : ce téléphone cesse d'abord de recevoir les notifications de ce compte.
+async function signOut(){await disablePush(auth).catch(()=>{});const {error}=await auth.signOut();if(error){info(error.message||'Déconnexion impossible.');return;}currentUser=null;account=null;accountState='idle';accountError='';live.clearSession();activeTab='home';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='home'));render();}
 document.querySelectorAll('.navitem').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 document.getElementById('closeModal').addEventListener('click',closeAuth);
 modal.addEventListener('click',e=>{if(e.target===modal)closeAuth();});
@@ -381,4 +389,5 @@ authForm.addEventListener('submit',async e=>{
 });
 growth.captureReferralFromUrl();
 growth.loadPublicStats().then(()=>{if(activeTab==='home')render();});
+registerServiceWorker();
 (async()=>{accountState='loading';render();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;if(currentUser)refreshAccount();else{accountState='idle';render();}}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
