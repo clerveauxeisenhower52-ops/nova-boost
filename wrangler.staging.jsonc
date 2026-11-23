@@ -19,5 +19,14 @@
   },
   "triggers": {
     "crons": ["* * * * *"]
+  },
+  // Logs visibles dans le tableau de bord Cloudflare (onglet Observability).
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true
+    }
   }
 }
