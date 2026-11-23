@@ -11,10 +11,12 @@
 //   (les deux doivent être identiques, le serveur le contrôle aussi) et une case de confirmation est obligatoire.
 // Cartes cadeaux (Apple, Netflix, Nintendo) : aucun e-mail ni identifiant demandé, comme sur Cash Boost.
 // Après l'achat : « Ta carte est en préparation… », puis le code s'affiche dès que la commande est livrée.
+// Plasma One : page à part (src/plasma.js), qui réutilise le style, la création du PIN et la confirmation par PIN d'ici.
 // Monnaie : HTG. Le nom historique amount_usd n'est plus utilisé côté client.
 // Pack choisi : « EFFACER » apparaît en fondu à une place déjà réservée, le prix du pack se déroule sous le trait
 // en 0,2 s ; « EFFACER » le replie vers le haut en 0,2 s (même comportement que la vidéo de référence).
 import { api, askForm, esc, htg, messageFor, date } from './live.js';
+import { openPlasma } from './plasma.js';
 
 const PIN_RE = /^\d{4}$/;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
@@ -160,7 +162,7 @@ const CSS = `
 .nbo.nbo-scroll{overflow:auto!important}
 ` ;
 
-function injectStyle() {
+export function injectStyle() {
   if (document.getElementById('nbo-style')) return;
   const s = document.createElement('style');
   s.id = 'nbo-style';
@@ -169,7 +171,7 @@ function injectStyle() {
 }
 
 // Crée le PIN si l'utilisateur n'en a pas encore. Retourne null si prêt, sinon un message d'erreur ('' = annulé).
-async function ensurePin(auth) {
+export async function ensurePin(auth) {
   const st = await api(auth, '/api/pin/status');
   if (!st.data?.ok) return msgOf(st.data?.status);
   if (st.data.configured) return null;
@@ -188,7 +190,7 @@ async function ensurePin(auth) {
 }
 
 // Demande le PIN et retourne { authorization } ou { error } ('' = annulé).
-async function authorizePurchase(auth, text) {
+export async function authorizePurchase(auth, text) {
   const pin = await askForm({
     title: 'Confirme avec ton PIN', text, submit: 'Confirmer',
     fields: [{ name: 'pin', label: 'PIN', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'current-password' }],
@@ -227,6 +229,8 @@ function slidePrice(el, show) {
  * @param {() => void} o.onAddFunds ouvre le portefeuille
  */
 export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
+  // Plasma One : page dédiée (nombre d'USDT et adresse BNB Smart Chain), envoi automatique des USDT (src/plasma.js).
+  if (service.code === 'plasma_one') return openPlasma({ auth, service, getBalance, onPaid, onAddFunds });
   injectStyle();
   const cfg = TARGET[service.category] || TARGET.finance;
   const isBS = service.code === 'blood_strike';

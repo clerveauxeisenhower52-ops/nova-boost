@@ -1,0 +1,213 @@
+// Page de commande Plasma One (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
+// le client choisit un nombre d'USDT, colle deux fois son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
+// et confirme avec son PIN. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
+// Le prix est recalculé par le serveur (USDT × taux) : le montant affiché ici n'est qu'une indication.
+// Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
+import { keccak_256 } from '@noble/hashes/sha3';
+import { api, esc, htg, messageFor } from './live.js';
+import { injectStyle, ensurePin, authorizePurchase } from './order.js';
+
+const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
+const USDT_RE = /^\d{1,4}(\.\d{1,2})?$/;
+const PRESETS = [5, 10, 20, 50, 100];
+const POLL_MS = 5000;
+const POLL_MAX_MS = 30 * 60 * 1000;
+
+const MSG = {
+  invalid_address: 'Adresse invalide : elle doit commencer par 0x et contenir 42 caractères.',
+  address_mismatch: 'Les deux adresses ne sont pas identiques.',
+  amount_out_of_range: 'Nombre d’USDT hors limites.',
+  service_unavailable: 'Plasma One est indisponible pour le moment.'
+};
+const msgOf = code => MSG[code] || messageFor(code);
+
+const CSS = `
+.nbp-rate{color:#aeb4c2;font-size:14px;margin:4px 0 10px}
+.nbp-presets{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.nbp-presets button{padding:6px 12px;border:1px solid #282b34;border-radius:8px;background:#090b10;color:inherit;font:inherit;font-size:15px;cursor:pointer}
+.nbp-presets button.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}
+.nbp-addr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px!important;letter-spacing:0}
+.nbp-net{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#2b2410;color:#f3c84b;font-size:12px;font-weight:700;margin:2px 0 10px}
+.nbp-warn{padding:10px 12px;border-radius:12px;background:#2a1a12;border:1px solid #5a3a22;color:#ffcf9d;font-size:13px;line-height:1.45;margin:8px 0}
+.nbp-tx{word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+`;
+
+// Somme de contrôle EIP-55 : vraie si l'adresse est toute en minuscules / majuscules, ou si sa casse est correcte.
+export function addressChecksumOk(addr) {
+  if (!ADDR_RE.test(addr)) return false;
+  const a = addr.slice(2);
+  if (a === a.toLowerCase() || a === a.toUpperCase()) return true;
+  const h = Array.from(keccak_256(new TextEncoder().encode(a.toLowerCase())), b => b.toString(16).padStart(2, '0')).join('');
+  for (let i = 0; i < 40; i++) {
+    const c = a[i];
+    if (/[a-f]/.test(c) && parseInt(h[i], 16) >= 8) return false;
+    if (/[A-F]/.test(c) && parseInt(h[i], 16) < 8) return false;
+  }
+  return true;
+}
+
+export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
+  injectStyle();
+  if (!document.getElementById('nbp-style')) {
+    const s = document.createElement('style'); s.id = 'nbp-style'; s.textContent = CSS; document.head.append(s);
+  }
+  const root = document.createElement('div');
+  root.className = 'nbo nbo-scroll';
+  document.body.append(root);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  let cfg = null, usdt = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
+  const close = () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; root.remove(); };
+  const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
+  document.addEventListener('keydown', onKey);
+
+  root.innerHTML = `<div class="nbo-in">
+    <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
+    <h1>${esc(service.name)}<span class="nbo-badge">Auto</span></h1>
+    <p class="nbo-sub">Reçois des USDT sur ton adresse BNB Smart Chain. Livraison automatique en quelques minutes.</p>
+    <div class="nbo-price" id="nboPrice">—</div>
+    <div class="nbp-rate" id="nbpRate">Chargement du taux…</div>
+    <div class="nbo-card">
+      <label class="nbo-field"><span>Nombre d’USDT</span><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="10"></label>
+      <div class="nbp-presets" id="nbpPresets">${PRESETS.map(p => `<button type="button" data-usdt="${p}">${p} USDT</button>`).join('')}</div>
+      <span class="nbp-net">◆ Réseau : BNB Smart Chain (BEP20)</span>
+      <label class="nbo-field"><span>Adresse wallet BNB Smart Chain (0x…)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."></label>
+      <label class="nbo-field"><span>Confirme ton adresse</span><input id="nbpAddr2" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Colle-la une deuxième fois"><p class="nbo-help" id="nbpHelp">Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).</p></label>
+      <div class="nbp-warn">Vérifie bien l’adresse et le réseau : un envoi sur une mauvaise adresse ou sur un autre réseau (TRON, Ethereum…) est perdu et ne peut pas être annulé.</div>
+      <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>Je confirme que cette adresse BNB Smart Chain (BEP20) est correcte et qu’elle m’appartient.</span></label>
+      <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">◈</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
+      <div class="nbo-hint" id="nboHint" hidden role="status"></div>
+      <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
+      <div class="nbo-msg" id="nboMsg" role="alert"></div>
+      <p class="nbo-note">Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si l’envoi échoue.</p>
+    </div>
+  </div>`;
+
+  const $ = id => root.querySelector('#' + id);
+  const msg = t => { $('nboMsg').textContent = t || ''; };
+  const addr = () => $('nbpAddr').value.trim();
+  const addr2 = () => $('nbpAddr2').value.trim();
+  const qty = () => (USDT_RE.test(usdt) ? Number(usdt) : NaN);
+  const inRange = q => cfg && Number.isFinite(q) && q >= Number(cfg.min_usdt) && q <= Number(cfg.max_usdt);
+  const price = () => (cfg && Number.isFinite(qty()) ? Math.round(qty() * Number(cfg.rate_htg) * 100) / 100 : NaN);
+  const addrOk = () => ADDR_RE.test(addr()) && addressChecksumOk(addr()) && !/^0x0{40}$/i.test(addr());
+  const sameAddr = () => addr().toLowerCase() === addr2().toLowerCase();
+
+  function paint() {
+    const n = price(), bal = getBalance(), q = qty();
+    $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
+    if (cfg) $('nbpRate').textContent = `Taux : 1 USDT = ${htg(cfg.rate_htg)} · de ${Number(cfg.min_usdt)} à ${Number(cfg.max_usdt)} USDT par commande`;
+    root.querySelectorAll('[data-usdt]').forEach(b => b.classList.toggle('sel', Number(b.dataset.usdt) === q));
+    $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
+    const hint = $('nboHint');
+    if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${htg(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
+    else hint.hidden = true;
+    const a = addr(), b = addr2(), help = $('nbpHelp'), in1 = $('nbpAddr'), in2 = $('nbpAddr2');
+    in1.classList.toggle('bad', a.length > 0 && !addrOk());
+    in2.classList.toggle('bad', b.length > 0 && !sameAddr());
+    in2.classList.toggle('good', b.length > 0 && sameAddr() && addrOk());
+    if (a.length > 0 && !ADDR_RE.test(a)) { help.className = 'nbo-help ko'; help.textContent = 'Adresse invalide : 0x suivi de 40 caractères (chiffres et lettres a à f).'; }
+    else if (a.length > 0 && !addrOk()) { help.className = 'nbo-help ko'; help.textContent = 'Cette adresse contient une faute de frappe (somme de contrôle incorrecte). Copie-la à nouveau depuis ton wallet.'; }
+    else if (b.length > 0 && !sameAddr()) { help.className = 'nbo-help ko'; help.textContent = 'Les deux adresses ne sont pas identiques.'; }
+    else if (b.length > 0 && addrOk()) { help.className = 'nbo-help ok'; help.textContent = '✓ Les deux adresses sont identiques.'; }
+    else { help.className = 'nbo-help'; help.textContent = 'Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).'; }
+    $('nboConfBox').classList.toggle('warn', warn && !conf);
+    $('nboPay').disabled = busy || !cfg || !inRange(q) || !addrOk() || !sameAddr();
+    $('nboPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
+  }
+
+  async function loadConfig() {
+    try {
+      const r = await api(auth, `/api/payout/config?service=${encodeURIComponent(service.code)}`);
+      if (!r.data?.ok) { $('nbpRate').textContent = msgOf(r.data?.status || 'server_error'); return; }
+      cfg = r.data;
+    } catch (error) {
+      console.error('Taux Plasma One non chargé :', error);
+      $('nbpRate').textContent = messageFor('server_error');
+      return;
+    }
+    if (root.isConnected) paint();
+  }
+
+  const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+  function showDelivery(order, orderId) {
+    root.querySelectorAll('.nbo-in > :not(.nbo-back):not(h1):not(.nbo-card)').forEach(el => { el.hidden = true; });
+    const card = $('nboPay').closest('.nbo-card');
+    const ref = String(orderId || '').replace(/-/g, '').slice(0, 8).toUpperCase() || '—';
+    const fiche = (cls, extra = '') => `<div class="nbo-ffcard ${cls}" style="text-align:left"><small>Montant</small><b>${esc(Number(order.usdt).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} USDT</b><small>Adresse (BNB Smart Chain)</small><b>${esc(short(order.address))}</b><small>Numéro de commande</small><b>${esc(ref)}</b>${extra}</div>`;
+    const view = (kind, text, tx) => {
+      if (!card.isConnected) return;
+      if (kind === 'received') card.innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>USDT envoyés</h2><p class="nbo-sub">Les USDT sont arrivés sur ton adresse.</p>${fiche('ok', tx ? `<small>Transaction</small><a class="nbp-tx" href="https://bscscan.com/tx/${esc(tx)}" target="_blank" rel="noopener">${esc(tx)}</a>` : '')}<button type="button" class="nbo-pay" id="nboOrders">Voir mes commandes</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
+      else if (kind === 'failed') card.innerHTML = `<div class="nbo-done"><div class="nbo-check" style="background:#ff5a5f">!</div><h2>Envoi non effectué</h2><div class="nbo-ffcard err">${esc(text)}</div><small class="nbo-help">Commande : ${esc(ref)}</small><button type="button" class="nbo-pay" id="nboOrders">Voir mes commandes</button></div>`;
+      else card.innerHTML = `<div class="nbo-done"><div class="nbo-wait" role="status" aria-label="Envoi en cours"></div><h2>Commande confirmée</h2><p class="nbo-sub">${esc(text || 'Ton portefeuille a été débité. L’envoi des USDT est en cours. Cette page se met à jour toute seule.')}</p>${fiche('load')}<button type="button" class="nbo-pay" id="nboOrders">Voir mes commandes</button></div>`;
+      $('nboOrders').onclick = () => { close(); document.querySelector('.navitem[data-tab="orders"]')?.click(); };
+      const again = $('nboAgain');
+      if (again) again.onclick = () => { close(); openPlasma({ auth, service, getBalance, onPaid, onAddFunds }); };
+    };
+    view('pending');
+    root.scrollTo({ top: 0, behavior: 'smooth' });
+    (async () => {
+      const started = Date.now();
+      while (Date.now() - started < POLL_MAX_MS) {
+        await new Promise(r => setTimeout(r, POLL_MS));
+        if (!root.isConnected) return;
+        let d = {};
+        try { d = (await api(auth, `/api/payout/status?order=${encodeURIComponent(orderId)}`)).data || {}; } catch { continue; }
+        if (!d.ok) continue;
+        if (d.payout_status === 'confirmed') { view('received', '', d.tx_hash); try { await onPaid(); } catch { /* sans effet */ } return; }
+        if (d.order_status === 'refunded' || d.payout_status === 'failed') {
+          view('failed', 'Les USDT n’ont pas pu être envoyés. Ton solde a été recrédité automatiquement.');
+          try { await onPaid(); } catch { /* sans effet */ }
+          return;
+        }
+      }
+      view('pending', 'L’envoi prend plus de temps que prévu. Tu peux suivre ta commande dans « Voir mes commandes ».');
+    })();
+  }
+
+  async function pay() {
+    if (busy || !cfg) return;
+    const q = qty(), n = price(), a = addr();
+    if (!inRange(q)) return msg(`Choisis entre ${Number(cfg.min_usdt)} et ${Number(cfg.max_usdt)} USDT (2 décimales au plus).`);
+    if (!addrOk()) return msg(msgOf('invalid_address'));
+    if (!sameAddr()) return msg(msgOf('address_mismatch'));
+    const bal = getBalance();
+    if (bal != null && n > bal) return msg('Solde insuffisant. Ajoute des fonds dans ton portefeuille.');
+    if (!conf) { warn = true; msg('⚠ Coche la case de confirmation avant d’acheter.'); paint(); try { navigator.vibrate?.(60); } catch { /* sans effet */ } $('nboConfBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    busy = true; msg(''); paint();
+    try {
+      const pre = await ensurePin(auth);
+      if (pre !== null) return msg(pre);
+      const au = await authorizePurchase(auth, `${service.name} · ${q} USDT vers ${short(a)} · ${htg(n)}`);
+      if (au.error !== undefined) return msg(au.error);
+      const key = `${service.code}|${q}|${a.toLowerCase()}`;
+      if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
+      const buy = await api(auth, '/api/purchase', { method: 'POST', body: {
+        request_id: reqId, service_code: service.code, amount_htg: n.toFixed(2),
+        target: { address: a, address_confirm: addr2(), usdt: String(q) }, pin_authorization: au.authorization
+      } });
+      if (!buy.data?.ok) return msg(msgOf(buy.data?.status));
+      reqId = null;
+      showDelivery({ usdt: q, address: a }, buy.data.order_id);
+      try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
+    } catch (error) {
+      console.error('Commande Plasma One :', error);
+      msg(messageFor('server_error'));
+    } finally {
+      busy = false;
+      if ($('nboPay')) paint();
+    }
+  }
+
+  $('nboBack').onclick = close;
+  $('nboAdd').onclick = () => { close(); onAddFunds(); };
+  $('nbpPresets').onclick = e => { const b = e.target.closest('[data-usdt]'); if (!b) return; usdt = b.dataset.usdt; $('nbpUsdt').value = usdt; msg(''); paint(); };
+  $('nbpUsdt').addEventListener('input', e => { usdt = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
+  $('nbpAddr').addEventListener('input', () => { msg(''); paint(); });
+  $('nbpAddr2').addEventListener('input', () => { msg(''); paint(); });
+  $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; msg(''); paint(); });
+  $('nboPay').onclick = pay;
+  paint();
+  loadConfig();
+}
