@@ -34,16 +34,35 @@ ALTER TABLE public.freefire_player_checks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.freefire_pack_costs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.freefire_validate_log, public.freefire_player_checks, public.freefire_pack_costs FROM PUBLIC;
 
--- Limite de vérifications par compte : 10 / 10 min, 60 / 24 h.
+-- Limite par compte : 5 vérifications autorisées sur 10 minutes, puis pause de 2 minutes.
+CREATE TABLE IF NOT EXISTS public.freefire_validate_limits (
+  user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  blocked_until timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.freefire_validate_limits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.freefire_validate_limits FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION public.nova_freefire_allow_request(p_user uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public' AS $function$
-DECLARE n10 integer; n24 integer;
+DECLARE
+  v_blocked_until timestamptz;
+  v_count integer;
 BEGIN
-  IF p_user IS NULL OR public.current_auth_user_id() IS DISTINCT FROM p_user THEN RETURN false; END IF;
+  IF p_user IS NULL OR public.current_auth_user_id() IS DISTINCT FROM p_user THEN
+    RETURN false;
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('ff:' || p_user::text, 0));
-  DELETE FROM public.freefire_validate_log WHERE user_id = p_user AND created_at < now() - interval '2 days';
-  SELECT count(*) INTO n10 FROM public.freefire_validate_log WHERE user_id = p_user AND created_at > now() - interval '10 minutes';
-  SELECT count(*) INTO n24 FROM public.freefire_validate_log WHERE user_id = p_user AND created_at > now() - interval '24 hours';
-  IF n10 >= 10 OR n24 >= 60 THEN RETURN false; END IF;
+  SELECT blocked_until INTO v_blocked_until FROM public.freefire_validate_limits WHERE user_id = p_user FOR UPDATE;
+  IF v_blocked_until IS NOT NULL AND v_blocked_until > now() THEN RETURN false; END IF;
+  DELETE FROM public.freefire_validate_limits WHERE user_id = p_user AND blocked_until IS NOT NULL AND blocked_until <= now();
+  SELECT count(*) INTO v_count FROM public.freefire_validate_log WHERE user_id = p_user AND created_at > now() - interval '10 minutes';
+  IF v_count >= 5 THEN
+    INSERT INTO public.freefire_validate_limits(user_id, blocked_until, updated_at)
+    VALUES (p_user, now() + interval '2 minutes', now())
+    ON CONFLICT (user_id) DO UPDATE SET blocked_until = EXCLUDED.blocked_until, updated_at = now();
+    DELETE FROM public.freefire_validate_log WHERE user_id = p_user;
+    RETURN false;
+  END IF;
   INSERT INTO public.freefire_validate_log(user_id) VALUES (p_user);
   RETURN true;
 END $function$;
