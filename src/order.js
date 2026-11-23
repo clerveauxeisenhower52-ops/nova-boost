@@ -10,6 +10,8 @@
 // Cartes cadeaux (Apple, Netflix, Nintendo) : aucun e-mail ni identifiant demandé, comme sur Cash Boost.
 // Après l'achat : « Ta carte est en préparation… », puis le code s'affiche dès que la commande est livrée.
 // Monnaie : HTG. Le nom historique amount_usd n'est plus utilisé côté client.
+// Pack choisi : « EFFACER » apparaît en fondu à une place déjà réservée, le prix du pack se déroule sous le trait
+// en 0,2 s ; « EFFACER » le replie vers le haut en 0,2 s (même comportement que la vidéo de référence).
 import { api, askForm, esc, htg, messageFor, date } from './live.js';
 
 const PIN_RE = /^\d{4}$/;
@@ -23,6 +25,8 @@ const FF_POLL_MS = 5000;
 const FF_POLL_MAX_MS = 2 * 60 * 60 * 1000; // 2 h, comme Cash Boost
 const DELIVERED = new Set(['completed', 'delivered']);
 const FAILED = new Set(['refunded', 'cancelled', 'failed']);
+const SLIDE_MS = 200; // durée du déroulé / repli du prix du pack
+const SLIDE_EASE = 'cubic-bezier(.02,.01,.47,1)'; // courbe douce (début lent, fin amortie)
 
 const PACK_MSG = {
   pack_unavailable: 'Ce pack n’est plus disponible. Choisis-en un autre.',
@@ -59,7 +63,7 @@ const CSS = `
 .nbo-price{font-size:30px;font-weight:800;letter-spacing:-1px;min-height:38px}
 .nbo-range{font-size:30px;font-weight:800;letter-spacing:-1px;min-height:38px}
 .nbo-packs{display:flex;flex-wrap:wrap;gap:8px}
-.nbo-packs.grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:12px 0 4px}.nbo-pack-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.nbo-packs.grid .nbo-pack{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;padding:6px 12px;border:1px solid #282b34;border-radius:8px;background:#090b10;color:inherit;font-size:16px;white-space:nowrap}.nbo-packs.grid .nbo-pack.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}.nbo-packs.grid .nbo-pack:disabled{opacity:.45;cursor:not-allowed}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{font-size:11px;line-height:1.2;color:#aeb4c2;padding-left:2px;white-space:nowrap}.nbo-selection-block{display:block;min-width:0}.nbo-sep{display:block;width:100%;border:0;border-top:1px solid #303541;margin:0}.nbo-clear-wrap,.nbo-selected-price{display:block;height:0;opacity:0;transform:translateY(-5px);overflow:hidden;margin:0;transition:height .32s cubic-bezier(.22,.75,.25,1),opacity .2s ease,transform .32s ease,margin .32s ease;will-change:height,opacity,transform}.nbo-clear-wrap:not(.empty),.nbo-selected-price:not(.empty){opacity:1;transform:translateY(0)}.nbo-clear-inner,.nbo-price-inner{overflow:hidden}.nbo-clear{display:block;margin:2px 0 8px;padding:2px 0;border:0;background:none;color:#aeb4c2;font:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer}.nbo-price-inner .nbo-price{padding:0 0 2px}
+.nbo-packs.grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:12px 0 4px}.nbo-pack-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.nbo-packs.grid .nbo-pack{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;padding:6px 12px;border:1px solid #282b34;border-radius:8px;background:#090b10;color:inherit;font-size:16px;white-space:nowrap}.nbo-packs.grid .nbo-pack.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}.nbo-packs.grid .nbo-pack:disabled{opacity:.45;cursor:not-allowed}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{font-size:11px;line-height:1.2;color:#aeb4c2;padding-left:2px;white-space:nowrap}.nbo-selection-block{display:block;min-width:0}.nbo-sep{display:block;width:100%;border:0;border-top:1px solid #303541;margin:0}.nbo-clear-wrap{display:block;margin:0;visibility:visible;opacity:1;transition:opacity .15s linear}.nbo-clear-wrap.empty{visibility:hidden;opacity:0;transition:none}.nbo-selected-price{display:block;height:0;overflow:hidden;margin:0}.nbo-clear-inner,.nbo-price-inner{overflow:hidden}.nbo-clear{display:block;margin:2px 0 8px;padding:2px 0;border:0;background:none;color:#aeb4c2;font:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer}.nbo-price-inner .nbo-price{padding:0 0 2px}
 .nbo-pack{padding:9px 16px;border-radius:12px;border:1px solid #304363;background:#15233a;color:inherit;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
 .nbo-packs.grid .nbo-pack{display:grid;gap:3px;text-align:center;align-content:center;min-width:0;flex:1 0 calc(20% - 8px);padding:9px 7px;word-break:normal;background:#090b10;border-color:#282b34;border-radius:11px}.nbo-packs.grid .nbo-pack small{display:none}.nbo-packs.grid .nbo-stock{display:block;font-size:11px;font-weight:500;color:#aeb4c2;white-space:nowrap}
 .nbo-pack small{font-size:12px;font-weight:700;color:#aeb4c2}
@@ -187,6 +191,23 @@ async function authorizePurchase(auth, text) {
   return { authorization: ver.data.authorization };
 }
 
+// Déroule (show) ou replie le bloc du prix du pack, en partant de sa hauteur actuelle.
+// Ne fait rien si l'état n'a pas changé : l'animation ne se rejoue pas à chaque rafraîchissement de la page.
+function slidePrice(el, show) {
+  if (!el) return;
+  const want = show ? 'open' : 'closed';
+  if (el.dataset.slide === want) return;
+  const first = !el.dataset.slide;
+  el.dataset.slide = want;
+  const from = el.getBoundingClientRect().height;
+  el.getAnimations?.().forEach(a => a.cancel());
+  el.classList.toggle('empty', !show);
+  el.style.height = show ? 'auto' : '0px';
+  const to = show ? el.getBoundingClientRect().height : 0;
+  if (first || from === to || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: SLIDE_MS, easing: SLIDE_EASE });
+}
+
 /**
  * Ouvre la page de commande.
  * @param {object} o
@@ -299,33 +320,15 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     $('nboConfBox').hidden = !ok;
   }
 
-  function animatePackDetail(el, show) {
-    if (!el) return;
-    const current = el.getBoundingClientRect().height;
-    el.style.height = current + 'px';
-    el.classList.toggle('empty', !show);
-    if (show) {
-      el.style.opacity = '1';
-      el.style.transform = 'translateY(0)';
-      requestAnimationFrame(() => {
-        el.style.height = el.scrollHeight + 'px';
-        setTimeout(() => { if (!el.classList.contains('empty')) el.style.height = 'auto'; }, 340);
-      });
-    } else {
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(-5px)';
-      requestAnimationFrame(() => { el.style.height = '0px'; });
-    }
-  }
-
   function paint() {
     const n = price(), bal = getBalance();
     if (hasRange) {
       const prices = (packs || []).map(p => Number(p.price_htg)).filter(v => Number.isFinite(v) && v > 0);
       $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : '—';
-      $('nboPrice').textContent = curPack() ? htg(n) : '—';
-      animatePackDetail($('nboClearWrap'), !!curPack());
-      animatePackDetail($('nboSelectedPrice'), !!curPack());
+      // Le dernier prix reste écrit pendant le repli, pour qu'il disparaisse en glissant (et non en devenant « — »).
+      if (curPack()) $('nboPrice').textContent = htg(n);
+      $('nboClearWrap').classList.toggle('empty', !curPack());
+      slidePrice($('nboSelectedPrice'), !!curPack());
     } else $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
     root.querySelectorAll('[data-amt]').forEach(b => b.classList.toggle('sel', !packMode && Number(b.dataset.amt) === n));
     root.querySelectorAll('[data-pack]').forEach(b => b.classList.toggle('sel', packMode && b.dataset.pack === packCode));
