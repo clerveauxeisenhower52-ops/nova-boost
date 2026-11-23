@@ -3,6 +3,7 @@ import { neon } from '@neondatabase/serverless';
 // Alertes admin sur téléphone (application ntfy), comme sur Cash Boost : nouvelle commande, dépôt crédité,
 // demande de retrait, livraison automatique suspendue, recharge toujours en cours après 5 min.
 // Le sujet ntfy est le secret NTFY_TOPIC du Worker (à garder secret : quiconque le connaît peut lire les alertes).
+// Valeurs acceptées : « nom », « ntfy.sh/nom » ou « https://ntfy.sh/nom ».
 // Sans NTFY_TOPIC, rien n'est envoyé. Chaque événement n'est alerté qu'une fois (voir nova_admin_alerts_claim).
 
 const htg = v => `${Number(v || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} HTG`;
@@ -11,7 +12,7 @@ const clip = (v, n) => String(v ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 
 export function ntfyTopic(raw) {
   let topic = String(raw || '').trim();
   if (/^https?:\/\//i.test(topic)) { try { topic = new URL(topic).pathname; } catch { return ''; } }
-  topic = topic.replace(/^\/+|\/+$/g, '');
+  topic = topic.replace(/^(?:www\.)?ntfy\.sh\//i, '').replace(/^\/+|\/+$/g, '');
   return /^[A-Za-z0-9_-]{1,64}$/.test(topic) ? topic : '';
 }
 
@@ -45,7 +46,10 @@ async function send(topic, alert, fetchImpl) {
 // Balayage appelé par le cron chaque minute.
 export async function sweepAdminAlerts(env, fetchImpl = fetch, sqlImpl = null) {
   const topic = ntfyTopic(env.NTFY_TOPIC);
-  if (!topic) return { skipped: 'no_topic' };
+  if (!topic) {
+    if (env.NTFY_TOPIC) console.warn('Alertes admin : NTFY_TOPIC invalide (lettres, chiffres, - et _ seulement)');
+    return { skipped: 'no_topic' };
+  }
   const databaseUrl = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
   if (!sqlImpl && !databaseUrl) return { skipped: 'not_configured' };
   const sql = sqlImpl || neon(databaseUrl);
