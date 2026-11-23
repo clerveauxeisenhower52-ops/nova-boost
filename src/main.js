@@ -1,9 +1,8 @@
 /* Nova Boost - front-end connecté aux API Worker */
 import { createAuthClient } from '@neon/neon-js/auth';
-import { configureAuth, getWallet, getTransactions, getServices, getPacks, getOrders, getGiftCodes, getNotifications, markNotificationRead, createRequestId } from './api.js';
+import { getWallet, getTransactions, getServices, getPacks, getOrders, getGiftCodes, getNotifications, markNotificationRead, createRequestId } from './api.js';
 
 const auth = createAuthClient('https://ep-broad-smoke-bb3mb9zz.neonauth.c-15.us-east-1.aws.neon.tech/nova_boost/auth');
-configureAuth(auth);
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
 const authForm = document.getElementById('authForm');
@@ -69,30 +68,14 @@ function walletPage() {
   return `<div class="eyebrow">Portefeuille</div><h1 class="page-title">Mon portefeuille</h1><p class="sub">Consulte ton solde et retrouve les mouvements de ton compte.</p><div class="balance-card"><div class="muted">Solde disponible</div><div class="balance-value">${wallet ? esc(money(wallet.balance)) : '— — — HTG'}</div><div class="muted">${wallet?.isFrozen ? 'Portefeuille temporairement gelé.' : 'Portefeuille connecté.'}</div></div><div class="panel"><h2>Transactions</h2><div class="filters"><button class="filter active">Tout</button><button class="filter">Dépôts</button><button class="filter">Achats</button><button class="filter">Transferts</button></div>${txs || '<div class="empty">Aucune transaction à afficher.</div>'}</div>`;
 }
 
-function orderProgress(order) {
-  const status = String(order.status || 'pending').toLowerCase();
-  const failed = ['failed', 'cancelled', 'refunded'].includes(status);
-  const complete = status === 'completed';
-  const steps = [
-    { label: 'Commande enregistrée', done: true },
-    { label: 'Préparation', done: ['processing', 'completed'].includes(status) },
-    { label: 'Code disponible', done: complete }
-  ];
-  const stepMarkup = steps.map((step, index) => `<div class="order-step ${step.done ? 'done' : ''}"><span class="step-dot">${step.done ? '✓' : index + 1}</span><span>${step.label}</span></div>`).join('');
-  const stateLabel = failed
-    ? (status === 'refunded' ? 'Remboursée' : status === 'cancelled' ? 'Annulée' : 'Échec')
-    : complete ? 'Livrée' : status === 'processing' ? 'En préparation' : 'En attente';
-  return `<article class="order-card"><div class="order-head"><div><strong>${esc(order.service_name || order.service_code || 'Commande')}</strong><small>${esc(new Date(order.created_at || Date.now()).toLocaleString('fr-HT'))}</small></div><span class="order-status ${failed ? 'failed' : complete ? 'complete' : ''}">${stateLabel}</span></div><div class="order-steps ${failed ? 'stopped' : ''}">${stepMarkup}</div><div class="order-foot"><span>Commande #${esc(String(order.id || '').slice(0, 8) || '—')}</span><strong>${esc(money(order.amount_usd ?? order.amount))}</strong></div></article>`;
-}
-
 function ordersPage() {
-  const rows = orders.map(orderProgress).join('');
-  return `<div class="eyebrow">Commandes</div><h1 class="page-title">Mes commandes</h1><p class="sub">Suis chaque étape jusqu'à la livraison de ta commande.</p><div class="orders-list">${rows || '<div class="empty">Aucune commande pour le moment.</div>'}</div>`;
+  const rows = orders.map(o => `<div class="transaction"><div><strong>${esc(o.service_name || o.service_code || 'Commande')}</strong><small>${esc(new Date(o.created_at || Date.now()).toLocaleString('fr-HT'))} · ${esc(o.status || 'pending')}</small></div><div class="amount">${esc(money(o.amount_usd ?? o.amount))}</div></div>`).join('');
+  return `<div class="eyebrow">Commandes</div><h1 class="page-title">Mes commandes</h1><p class="sub">Retrouve ici le suivi de tes commandes.</p><div class="panel">${rows || '<div class="empty">Aucune commande pour le moment.</div>'}</div>`;
 }
 
 function giftsPage() {
-  const rows = giftCodes.map(g => `<div class="gift-code-card"><div><strong>${esc(g.service_name || 'Gift Code')}</strong><small>${esc(new Date(g.created_at || Date.now()).toLocaleString('fr-HT'))}</small><code>${esc(g.code || '')}</code></div><button class="copy-code" type="button" data-copy-code="${esc(g.code || '')}">Copier</button></div>`).join('');
-  return `<div class="eyebrow">Gift Codes</div><h1 class="page-title">Mes Gift Codes</h1><p class="sub">Tes cartes cadeaux livrées sont disponibles ici.</p><div class="panel">${rows || '<div class="empty">Aucun Gift Code pour le moment.</div>'}</div>`;
+  const rows = giftCodes.map(g => `<div class="transaction"><div><strong>${esc(g.service_name || g.name || 'Gift code')}</strong><small>${esc(g.code || '')}</small></div><div class="amount">${esc(money(g.amount_usd ?? g.amount ?? 0))}</div></div>`).join('');
+  return `<div class="eyebrow">Gift Codes</div><h1 class="page-title">Mes Gift Codes</h1><p class="sub">Retrouve et consulte tes cartes cadeaux.</p><div class="panel">${rows || '<div class="empty">Aucun Gift Code pour le moment.</div>'}</div>`;
 }
 
 function accountPage() {
@@ -110,16 +93,6 @@ function render() {
   document.querySelectorAll('[data-auth]').forEach(b => b.addEventListener('click', () => openAuth(b.dataset.auth)));
   document.querySelectorAll('[data-category]').forEach(b => b.addEventListener('click', () => { activeCategory = b.dataset.category; render(); }));
   document.querySelectorAll('[data-service]').forEach(b => b.addEventListener('click', () => window.alert(`Commande ${b.dataset.service} : choisis un pack puis confirme.`)));
-  document.querySelectorAll('[data-copy-code]').forEach(b => b.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(b.dataset.copyCode || '');
-      const previous = b.textContent;
-      b.textContent = 'Copié';
-      setTimeout(() => { b.textContent = previous; }, 1400);
-    } catch {
-      window.alert('Copie impossible sur cet appareil.');
-    }
-  }));
   const search = document.getElementById('serviceSearch');
   if (search) search.addEventListener('input', e => { const c = e.target.selectionStart; searchText = e.target.value; render(); const n = document.getElementById('serviceSearch'); n.focus(); n.setSelectionRange(c, c); });
   document.getElementById('signOutBtn')?.addEventListener('click', signOut);
