@@ -5,6 +5,8 @@ import { neon } from '@neondatabase/serverless';
 // Le sujet ntfy est le secret NTFY_TOPIC du Worker (à garder secret : quiconque le connaît peut lire les alertes).
 // Valeurs acceptées : « nom », « ntfy.sh/nom » ou « https://ntfy.sh/nom ».
 // Sans NTFY_TOPIC, rien n'est envoyé. Chaque événement n'est alerté qu'une fois (voir nova_admin_alerts_claim).
+// Diagnostic : à chaque passage, l'état (sujet présent ou non, résultat, erreur) est noté dans cron_heartbeat
+// via nova_cron_beat, si la fonction existe. Le sujet lui-même n'y est jamais écrit.
 
 const htg = v => `${Number(v || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} HTG`;
 const clip = (v, n) => String(v ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, n);
@@ -40,32 +42,45 @@ async function send(topic, alert, fetchImpl) {
   // Les en-têtes HTTP n'acceptent pas les accents : le titre passe en paramètre d'URL encodé.
   const url = `https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent(alert.title)}&priority=${alert.priority}&tags=${encodeURIComponent(alert.tags)}`;
   const res = await fetchImpl(url, { method: 'POST', body: alert.body, signal: AbortSignal.timeout(10000) });
-  return res.ok;
+  return res.ok ? { ok: true } : { ok: false, status: res.status };
+}
+
+async function beat(sql, info) {
+  try { await sql`SELECT public.nova_cron_beat(${JSON.stringify(info)}::jsonb) AS r`; } catch { /* diagnostic facultatif */ }
 }
 
 // Balayage appelé par le cron chaque minute.
 export async function sweepAdminAlerts(env, fetchImpl = fetch, sqlImpl = null) {
+  const databaseUrl = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
+  const sql = sqlImpl || (databaseUrl ? neon(databaseUrl) : null);
   const topic = ntfyTopic(env.NTFY_TOPIC);
+  const info = { topic: topic ? 'ok' : (env.NTFY_TOPIC ? 'invalid' : 'missing'), db: env.BACKEND_DATABASE_URL ? 'backend' : (env.DATABASE_URL ? 'database' : 'none') };
   if (!topic) {
     if (env.NTFY_TOPIC) console.warn('Alertes admin : NTFY_TOPIC invalide (lettres, chiffres, - et _ seulement)');
+    if (sql) await beat(sql, info);
     return { skipped: 'no_topic' };
   }
-  const databaseUrl = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
-  if (!sqlImpl && !databaseUrl) return { skipped: 'not_configured' };
-  const sql = sqlImpl || neon(databaseUrl);
-  const rows = await sql`SELECT public.nova_admin_alerts_claim(20) AS r`;
-  const events = Array.isArray(rows[0]?.r) ? rows[0].r : [];
-  let sent = 0, failed = 0;
+  if (!sql) return { skipped: 'not_configured' };
+  let events = [];
+  try {
+    const rows = await sql`SELECT public.nova_admin_alerts_claim(20) AS r`;
+    events = Array.isArray(rows[0]?.r) ? rows[0].r : [];
+  } catch (e) {
+    await beat(sql, { ...info, error: clip(e?.message || e, 200) });
+    throw e;
+  }
+  let sent = 0, failed = 0, lastStatus = null;
   for (const ev of events) {
     const alert = formatAlert(ev);
     if (!alert) continue;
-    let ok = false;
-    try { ok = await send(topic, alert, fetchImpl); } catch { ok = false; }
-    if (ok) sent++;
+    let r = { ok: false };
+    try { r = await send(topic, alert, fetchImpl); } catch (e) { r = { ok: false, status: clip(e?.message || e, 80) }; }
+    if (r.ok) sent++;
     else {
-      failed++;
+      failed++; lastStatus = r.status ?? null;
       try { await sql`SELECT public.nova_admin_alerts_release(${ev.kind}::text, ${ev.ref}::uuid) AS r`; } catch { /* nouvel essai impossible */ }
     }
   }
+  await beat(sql, { ...info, events: events.length, sent, failed, ntfy_status: lastStatus });
   return events.length ? { ok: true, sent, failed } : { skipped: 'nothing' };
 }
