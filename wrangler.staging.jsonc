@@ -14,6 +14,9 @@
     "GIFTCARDS_AUTOFULFIL": "true",
     "GIFTCARDS_AUTOFULFIL_APPROVED": "true",
     "FREEFIRE_AUTOFULFIL": "true",
+    // Poppo Live : coins livrés automatiquement par FazerCards. Vrais achats, même ici.
+    "POPPO_AUTOFULFIL": "true",
+    "POPPO_AUTOFULFIL_APPROVED": "true",
     // Plasma One : envoi automatique d'USDT. Rien ne part sans le secret BNB_WALLET_PRIVATE_KEY.
     // Attention : ce sont de vrais USDT (BNB Smart Chain), même sur le site de test. Plafonds du test : voir crypto_payout_config.
     "PLASMA_AUTOPAY": "true",
