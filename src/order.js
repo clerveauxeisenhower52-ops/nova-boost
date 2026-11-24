@@ -245,8 +245,10 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const validatePath = isFF ? '/api/freefire/validate' : isPUBG ? '/api/pubg/validate' : '/api/bloodstrike/validate';
   const idMax = isFF ? 15 : 20;
   const isApple = service.code === 'apple_gift_card';
+  const isNetflix = service.code === 'netflix_card_usd';
+  const isNintendo = service.code === 'nintendo_eshop_usa';
   // Apple, Free Fire, Blood Strike, PUBG et Poppo : fourchette de prix en haut, prix du pack choisi sous les packs.
-  const hasRange = isApple || isFF || isBS || isPUBG || isPoppo;
+  const hasRange = isApple || isNetflix || isNintendo || isFF || isBS || isPUBG || isPoppo;
   // Cartes cadeaux (Apple, Netflix, Nintendo) : pas d'e-mail ni d'identifiant, le code arrive dans « Mes Gift Codes ».
   const isGift = service.category === 'gift';
   // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
@@ -269,6 +271,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const title = isGift ? esc(service.name) : isFF ? 'Free Fire Automatique' : `Recharger ${esc(service.name)}`;
   const targetLabel = needsId ? `ID joueur ${gameName}` : cfg.label;
   const confText = isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.'
+    : isNetflix ? 'Je confirme que mon compte Netflix est un compte des États-Unis (facturé en USD).'
+    : isNintendo ? 'Je confirme que mon compte Nintendo utilise la région États-Unis.'
     : needsId ? 'Je confirme que cet ID joueur est correct et que ce compte est le mien.'
     : isPoppo ? 'Je confirme que cet ID utilisateur Poppo Live est correct. Une recharge envoyée sur un mauvais ID ne peut pas être annulée.'
     : 'Je confirme que ces informations sont correctes';
@@ -282,6 +286,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     <div class="nbo-packs" id="nboPacks"><span class="nbo-loading">Chargement des packs…</span></div>
     ${hasRange ? '<div class="nbo-selection-block"><div class="nbo-clear-wrap empty" id="nboClearWrap"><div class="nbo-clear-inner"><button type="button" class="nbo-clear" id="nboClear" aria-label="Effacer le pack sélectionné">EFFACER</button></div></div><hr class="nbo-sep"><div class="nbo-selected-price empty" id="nboSelectedPrice"><div class="nbo-price-inner"><div class="nbo-price" id="nboPrice">—</div></div></div></div>' : ''}
     ${isApple ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Apple configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton identifiant Apple avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
+    ${isNetflix ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Netflix des <strong>États-Unis</strong> (facturé en dollars US). Vérifie la région de ton compte Netflix avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
+    ${isNintendo ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Nintendo configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton compte Nintendo avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
       ${needsId ? '<div class="nbo-ffbadge" id="nboFFBadge">Vérification requise</div>' : ''}
       <label class="nbo-field" id="nboAmountField" hidden>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
@@ -298,6 +304,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       <p class="nbo-note${isFF ? ' c' : ''}">${needsId ? 'Vérifie soigneusement ton ID joueur avant de confirmer. Remboursement automatique si la recharge échoue.' : isPoppo ? 'Vérifie soigneusement ton ID utilisateur avant de confirmer. Remboursement automatique si la recharge échoue.' : 'Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si la commande échoue.'}</p>
     </div>
     ${isApple ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Apple configuré sur la région États-Unis, puis utilise le code dans la section d’échange de cartes cadeaux de ton compte.</p></details>' : ''}
+    ${isNetflix ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Netflix des États-Unis, ouvre la page netflix.com/redeem, puis saisis le code pour ajouter le montant à ton compte.</p></details>' : ''}
+    ${isNintendo ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Ouvre le Nintendo eShop avec ton compte Nintendo configuré sur la région États-Unis, choisis « Utiliser un code », puis saisis le code pour ajouter le montant à ton compte.</p></details>' : ''}
   </div>`;
 
   const $ = id => root.querySelector('#' + id);
@@ -317,7 +325,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const box = $('nboPacks');
     if (packMode) {
       box.className = 'nbo-packs grid';
-      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = stocked && (!Number.isInteger(p.stock) || p.stock < 1); const labelHtml = isFF ? ffLabel(p.label) : esc(isApple ? appleLabel : p.label); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}" ${blocked ? 'disabled' : ''}><span>${labelHtml}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
+      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = stocked && (!Number.isInteger(p.stock) || p.stock < 1); const labelHtml = isFF ? ffLabel(p.label) : esc(isApple || isNetflix || isNintendo ? appleLabel : p.label); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}" ${blocked ? 'disabled' : ''}><span>${labelHtml}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
       $('nboAmountField').hidden = true;
     } else {
       box.className = 'nbo-packs';
