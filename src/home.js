@@ -20,10 +20,35 @@ const ICONS = {
   globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>')
 };
 
-// Une ligne de service (utilisée sur l’accueil et dans l’onglet Services).
+// Services en grille de cartes (2 colonnes) : toute la carte s'ouvre au toucher, sans bouton « Commander ».
+// Le nom est écrit en bas de la carte ; une pastille en haut indique « Auto » ou « Bientôt ».
+const CARD_CSS = `
+.nbh-list.nbh-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.nbh-list.nbh-list>.empty{grid-column:1/-1}
+.nbh-card.service-art{position:relative;display:block;width:100%;height:auto;aspect-ratio:3/4;margin:0;padding:0;border:1px solid #2b3a55;border-radius:20px;overflow:hidden;cursor:pointer;text-align:left;font:inherit;color:#fff;transition:transform .12s ease}
+.nbh-card.service-art.gift{background:linear-gradient(145deg,#42265d,#171325)}
+.nbh-card.service-art:active{transform:scale(.97)}
+.nbh-card.service-art .art-symbol{position:absolute;inset:0 0 18% 0;display:grid;place-items:center;font-size:clamp(40px,14vw,68px);text-align:center;line-height:1}
+.nbh-card-name{position:absolute;left:0;right:0;bottom:0;display:grid;gap:2px;padding:34px 12px 12px;background:linear-gradient(to bottom,transparent,rgba(0,0,0,.82));font-size:15px;font-weight:800;line-height:1.2;color:#fff}
+.nbh-card-name small{font-size:12px;font-weight:600;color:#d5dae4}
+.nbh-card-badge{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:999px;background:#2ee6a0;color:#04281b;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.nbh-card-badge.off{background:#2c303b;color:#d0d4dd}
+.nbh-card.service-art:disabled{cursor:not-allowed}
+.nbh-card.service-art:disabled .art-symbol{opacity:.4}
+@media(min-width:700px){.nbh-list.nbh-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+`;
+if (typeof document !== 'undefined' && !document.getElementById('nbh-card-style')) {
+  const st = document.createElement('style');
+  st.id = 'nbh-card-style';
+  st.textContent = CARD_CSS;
+  document.head.append(st);
+}
+
+// Une carte de service (utilisée dans l’onglet Services).
 export function serviceRow(s, esc) {
   const canOrder = s.isActive && s.canOrder === true;
-  return `<article class="nbh-row ${canOrder ? '' : 'is-off'}"><div class="service-art nbh-art ${esc(s.style)}"><span class="art-symbol">${esc(s.symbol)}</span></div><div class="nbh-info"><h3>${esc(s.name)} ${s.auto ? '<span class="tag">Auto</span>' : ''}</h3><p>${esc(s.subtitle || CAT[s.category] || '')}</p></div><button class="order-btn" data-service="${esc(s.code)}" ${canOrder ? '' : 'disabled'}>${canOrder ? 'COMMANDER' : 'BIENTÔT'}</button></article>`;
+  const badge = !canOrder ? '<span class="nbh-card-badge off">Bientôt</span>' : s.auto ? '<span class="nbh-card-badge">Auto</span>' : '';
+  return `<button type="button" class="nbh-card service-art ${esc(s.style)}" data-service="${esc(s.code)}" aria-label="${esc(s.name)}" ${canOrder ? '' : 'disabled'}>${badge}<span class="art-symbol" aria-hidden="true">${esc(s.symbol)}</span><span class="nbh-card-name">${esc(s.name)}${s.subtitle ? `<small>${esc(s.subtitle)}</small>` : ''}</span></button>`;
 }
 
 export function homePage({ services, esc }) {
