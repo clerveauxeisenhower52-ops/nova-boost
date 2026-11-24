@@ -26,6 +26,11 @@ const GROUPS = [
 const CSS = `
 .bottomnav{transition:transform .26s ease}
 .bottomnav.nb-nav-hidden{transform:translate(-50%,150%)}
+/* Pages de commande (plein écran) : la barre du bas reste visible par-dessus, et la page garde de la place en bas
+   pour que le bouton « Acheter maintenant » ne passe jamais dessous. Les fenêtres PIN et FAQ restent au-dessus. */
+body:has(> .nbo) .bottomnav{z-index:905}
+body:has(> .nbo) .bottomnav.nb-nav-hidden{transform:translateX(-50%)}
+body > .nbo.nbo{padding-bottom:calc(112px + env(safe-area-inset-bottom));overflow-y:auto}
 .nbf-open{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:22px;padding:15px 16px;border-radius:16px;border:1px solid #2b3a55;background:#11131b;color:#f8f8fb;font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
 .nbf-modal{position:fixed;inset:0;z-index:950;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.66)}
 .nbf-modal[hidden]{display:none}
@@ -80,13 +85,22 @@ export function closeFaq() {
 // Boutons « Questions fréquentes » : n'importe quel élément avec data-faq ouvre la FAQ (accueil, compte…).
 document.addEventListener('click', e => { if (e.target.closest?.('[data-faq]')) openFaq(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFaq(); });
+// Toucher la barre du bas pendant une commande ferme d'abord la page de commande (comme « Retour aux services »).
+document.addEventListener('click', e => {
+  if (!e.target.closest?.('.bottomnav .navitem')) return;
+  document.querySelectorAll('body > .nbo #nboBack').forEach(b => b.click());
+}, true);
 
-// Barre du bas : se cache quand on descend, revient quand on remonte.
+// Barre du bas : se cache quand on descend, revient quand on remonte,
+// et revient aussi toute seule dès que le défilement s'arrête (NAV_BACK_MS après le dernier mouvement).
+const NAV_BACK_MS = 700;
 function watchNav() {
   const nav = document.querySelector('.bottomnav');
   if (!nav) return;
-  let lastY = window.scrollY, ticking = false;
+  let lastY = window.scrollY, ticking = false, idle = null;
   window.addEventListener('scroll', () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => nav.classList.remove('nb-nav-hidden'), NAV_BACK_MS);
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => {
