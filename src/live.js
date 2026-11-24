@@ -2,7 +2,6 @@
 // No provider call and no real payment: money-moving routes stay disabled server-side
 // until FINANCIAL_OPS_ENABLED is set on the staging Worker.
 // Monnaie : HTG. Les colonnes et clés JSON gardent leurs anciens noms (balance_usd, amount_usd) mais contiennent des gourdes.
-const PIN_RE = /^\d{4}$/;
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 const CODE_RE = /^(NB-)?[A-HJ-NP-Z2-9]{4}$/i;
 const NET_RE = /^[a-z0-9_]{2,20}$/;
@@ -20,16 +19,12 @@ const MESSAGES = {
   operations_disabled: 'Les opérations financières sont désactivées sur cet environnement de test.',
   backend_not_configured: 'Service temporairement indisponible.',
   auth_unavailable: 'Service d’authentification indisponible. Réessaie plus tard.',
-  pin_required: 'Autorisation PIN absente ou expirée. Recommence.',
-  locked: 'PIN bloqué temporairement après trop d’échecs. Réessaie plus tard.',
-  invalid_pin: 'PIN incorrect ou invalide.',
+  pin_required: 'Confirmation expirée. Recommence.',
   invalid_input: 'Informations invalides.',
   invalid_amount: 'Montant invalide.',
   invalid_code: 'Code portefeuille invalide.',
   invalid_destination: 'Destination ou réseau invalide.',
   amount_out_of_range: 'Montant hors des limites de ce service.',
-  pin_not_set: 'Aucun PIN défini.',
-  pin_already_set: 'Un PIN est déjà défini.',
   insufficient_funds: 'Solde insuffisant.',
   wallet_frozen: 'Portefeuille bloqué. Contacte l’assistance.',
   wallet_missing: 'Portefeuille introuvable.',
@@ -160,39 +155,19 @@ export function askForm({ title, text, fields, submit = 'Valider', validate }) {
 const fail = data => ({ ok: false, message: messageFor(data?.status) });
 const cancelled = { ok: false, message: '' };
 
-// Creates the PIN first if the user has none. Returns null when ready, or a failure/cancel result.
-async function ensurePin(auth) {
-  const st = await api(auth, '/api/pin/status');
-  if (!st.data?.ok) return fail(st.data);
-  if (st.data.configured) return null;
-  const v = await askForm({
-    title: 'Crée ton code PIN', text: 'Ce code à 4 chiffres protège tes opérations sur solde.', submit: 'Créer le PIN',
-    fields: [
-      { name: 'pin', label: 'PIN (4 chiffres)', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'new-password' },
-      { name: 'pin2', label: 'Confirme le PIN', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'new-password' }
-    ],
-    validate: x => !PIN_RE.test(x.pin) ? 'Le PIN doit contenir exactement 4 chiffres.' : x.pin !== x.pin2 ? 'Les deux PIN ne correspondent pas.' : ''
-  });
-  if (!v) return cancelled;
-  const r = await api(auth, '/api/pin/set', { method: 'POST', body: { pin: v.pin } });
-  if (!r.data?.ok && r.data?.status !== 'pin_already_set') return fail(r.data);
-  return null;
-}
+// Le code PIN a été retiré du site (demande du propriétaire, novembre 2026).
+// ensurePin ne fait plus rien ; authorize demande une simple confirmation (sans code) avant un achat, un transfert
+// ou un retrait. Le serveur n'exige plus de PIN (migration 0039) mais attend encore un identifiant d'autorisation
+// au format UUID : un identifiant aléatoire est envoyé.
+async function ensurePin() { return null; }
 
-// Asks for the PIN and returns { authorization } or a failure/cancel result.
 async function authorize(auth, action, title, text) {
-  const pin = await askForm({
-    title, text, submit: 'Confirmer',
-    fields: [{ name: 'pin', label: 'PIN', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'current-password' }],
-    validate: x => (PIN_RE.test(x.pin) ? '' : 'Le PIN doit contenir 4 chiffres.')
-  });
-  if (!pin) return cancelled;
-  const ver = await api(auth, '/api/pin/verify', { method: 'POST', body: { pin: pin.pin, action } });
-  if (!ver.data?.ok) return fail(ver.data);
-  return { ok: true, authorization: ver.data.authorization };
+  const ok = await askForm({ title, text, submit: 'Confirmer', fields: [] });
+  if (!ok) return cancelled;
+  return { ok: true, authorization: crypto.randomUUID() };
 }
 
-// Purchase from wallet balance: PIN setup if needed -> amount -> PIN check -> purchase.
+// Purchase from wallet balance: amount -> confirmation -> purchase.
 // (Remplacé dans l'interface par la page de commande src/order.js ; conservé comme repli.)
 export async function runPurchase({ auth, service }) {
   const pre = await ensurePin(auth); if (pre) return pre;
@@ -205,7 +180,7 @@ export async function runPurchase({ auth, service }) {
     validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) <= 0 ? 'Le montant doit être supérieur à 0.' : !x.target ? 'Identifiant requis.' : ''
   });
   if (!order) return cancelled;
-  const a = await authorize(auth, 'purchase', 'Confirme avec ton PIN', `${service.name} · ${htg(order.amount)}`);
+  const a = await authorize(auth, 'purchase', 'Confirmer l’achat', `${service.name} · ${htg(order.amount)}`);
   if (!a.ok) return a;
   const buy = await api(auth, '/api/purchase', {
     method: 'POST',
@@ -215,7 +190,7 @@ export async function runPurchase({ auth, service }) {
   return { ok: true, refresh: true, message: `Commande enregistrée. Nouveau solde : ${htg(buy.data.balance_usd)}.` };
 }
 
-// Internal transfer by wallet code (NB-XXXX): PIN setup -> code lookup -> amount -> PIN -> transfer.
+// Internal transfer by wallet code (NB-XXXX): code lookup -> amount -> confirmation -> transfer.
 export async function runTransfer({ auth }) {
   const pre = await ensurePin(auth); if (pre) return pre;
   const dest = await askForm({
@@ -232,7 +207,7 @@ export async function runTransfer({ auth }) {
     validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) < MIN_TRANSFER ? `Minimum ${MIN_TRANSFER} HTG.` : ''
   });
   if (!amt) return cancelled;
-  const a = await authorize(auth, 'transfer', 'Confirme avec ton PIN', `${htg(amt.amount)} vers ${look.data.display}`);
+  const a = await authorize(auth, 'transfer', 'Confirmer le transfert', `Envoyer ${htg(amt.amount)} à ${look.data.display} ? Un transfert envoyé ne peut pas être annulé.`);
   if (!a.ok) return a;
   const r = await api(auth, '/api/transfer', {
     method: 'POST', body: { to_code: dest.code, amount: amt.amount, request_id: crypto.randomUUID(), pin_authorization: a.authorization }
@@ -254,7 +229,7 @@ export async function runWithdraw({ auth }) {
     validate: x => !AMOUNT_RE.test(x.amount) ? 'Montant invalide (2 décimales maximum).' : Number(x.amount) < MIN_WITHDRAW ? `Minimum ${MIN_WITHDRAW} HTG.` : !NET_RE.test(x.network.toLowerCase()) ? 'Réseau invalide (lettres, chiffres, _).' : x.destination.length < 4 ? 'Destination trop courte.' : ''
   });
   if (!v) return cancelled;
-  const a = await authorize(auth, 'withdraw', 'Confirme avec ton PIN', `Retrait de ${htg(v.amount)} (${v.network})`);
+  const a = await authorize(auth, 'withdraw', 'Confirmer le retrait', `Retrait de ${htg(v.amount)} (${v.network}) vers ${v.destination}. Vérifie la destination avant de confirmer.`);
   if (!a.ok) return a;
   const r = await api(auth, '/api/withdraw', {
     method: 'POST', body: { request_id: crypto.randomUUID(), amount: v.amount, network: v.network.toLowerCase(), destination: v.destination, pin_authorization: a.authorization }
