@@ -64,6 +64,7 @@ function closeAuth(){modal.classList.remove('open');}
 function setTab(tab){
   const protectedTabs=['orders','gifts','wallet','account','deposit','referral'];
   if(!currentUser&&protectedTabs.includes(tab)){pendingTab=tab;openAuth('login');return;}
+  window.dispatchEvent(new Event(CLOSE_EVENT)); // menu du bas touché pendant une commande : la page de commande se referme
   activeTab=tab;document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===(tab==='deposit'?'wallet':tab==='referral'?'account':tab)));
   render();window.scrollTo({left:0,top:0,behavior:'instant'});
   if(tab==='referral')growth.loadReferral(auth).then(()=>{if(activeTab==='referral')render();});
@@ -401,10 +402,13 @@ let reopenedCode='';
 function reopenEarly(){
   const code=openServiceAfterReload();
   const service=services.find(s=>s.code===code);
-  if(!service||document.querySelector('body > .nbo'))return;
-  reopenedCode=code;
-  activeTab='services';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='services'));render();
-  launchOrder(service);
+  if(service&&!document.querySelector('body > .nbo')){
+    reopenedCode=code;
+    activeTab='services';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='services'));render();
+    launchOrder(service);
+  }
+  // index.html a caché l'accueil avant le premier affichage (classe nbo-open sur <html>) ; la page de commande prend le relais.
+  document.documentElement.classList.remove('nbo-open');
 }
 // Une fois le catalogue et la session connus : si le service n'est pas disponible ou si personne n'est connecté,
 // la page rouverte est refermée et la page des services s'affiche.
