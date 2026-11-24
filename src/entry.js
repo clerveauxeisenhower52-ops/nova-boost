@@ -4,6 +4,7 @@
 // Plasma One : envoi automatique des USDT sur un cron à part (toutes les 2 minutes), pour que la signature
 // de la transaction ait sa propre limite de temps de calcul ; routes de taux et de suivi (/api/payout/…).
 // Même cron : recharge automatique du compte FazerCards (src/fazer-refill.js, port de fazercards-refill de Cash Boost).
+// Photos des cartes de services : lecture publique et envoi depuis l'espace admin (src/service-images.js).
 import worker from './worker.js';
 import { sweepGiftCards } from './giftcards.js';
 import { sweepFreeFire, handleFreeFireValidate } from './freefire.js';
@@ -14,6 +15,7 @@ import { sweepPush, vapidKey } from './webpush.js';
 import { sweepPayouts } from './payout.js';
 import { handlePayoutApi } from './payout-api.js';
 import { sweepRefill } from './fazer-refill.js';
+import { handleServiceImages } from './service-images.js';
 
 export const PAYOUT_CRON = '*/2 * * * *';
 
@@ -23,6 +25,10 @@ export default {
   ...worker,
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith('/api/service-image') || path.startsWith('/api/admin/service-image/')) {
+      const r = await handleServiceImages(request, env, ctx);
+      if (r) return r;
+    }
     if (path === '/api/freefire/validate') {
       try { return await handleFreeFireValidate(request, env); }
       catch (error) { console.error('Free Fire vérification échouée :', error?.message || error); return validationError(); }
