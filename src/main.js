@@ -140,11 +140,27 @@ const startPurchase=code=>{
   });
 };
 
-function serviceSections(){
-  const filtered=services.filter(s=>(activeCategory==='all'||s.category===activeCategory)&&s.name.toLowerCase().includes(searchText.toLowerCase()));
+// Résultats de la recherche (cartes par catégorie). Mis à jour seuls pendant la saisie, sans redessiner la barre
+// de recherche : le clavier reste ouvert et le curseur ne saute pas.
+function serviceResults(){
+  const filtered=services.filter(s=>(activeCategory==='all'||s.category===activeCategory)&&s.name.toLowerCase().includes(searchText.trim().toLowerCase()));
   const section=(cat,title)=>`<h2 class="section-title">${title}</h2><div class="nbh-list">${filtered.filter(s=>s.category===cat).map(s=>serviceRow(s,escapeHtml)).join('')||'<div class="empty">Aucun service trouvé.</div>'}</div>`;
-  return `<label class="search-label" for="serviceSearch">Trouver un service</label><input class="search" id="serviceSearch" placeholder="⌕  Rechercher un service..." value="${escapeHtml(searchText)}"><p class="hint">Recherche parmi les services disponibles.</p><div class="chips"><button class="chip ${activeCategory==='all'?'active':''}" data-category="all">Tout</button><button class="chip ${activeCategory==='finance'?'active':''}" data-category="finance">💱 Échange</button><button class="chip ${activeCategory==='games'?'active':''}" data-category="games">🎮 Jeux</button><button class="chip ${activeCategory==='gift'?'active':''}" data-category="gift">🎁 Gift Card</button></div>${activeCategory==='all'||activeCategory==='finance'?section('finance','FINANCE ET CRYPTO'):''}${activeCategory==='all'||activeCategory==='games'?section('games','JEUX'):''}${activeCategory==='all'||activeCategory==='gift'?section('gift','GIFT CARD'):''}`;
+  return `${activeCategory==='all'||activeCategory==='finance'?section('finance','FINANCE ET CRYPTO'):''}${activeCategory==='all'||activeCategory==='games'?section('games','JEUX'):''}${activeCategory==='all'||activeCategory==='gift'?section('gift','GIFT CARD'):''}`;
 }
+// Barre de recherche comme sur Cash Boost : loupe à part (le curseur ne passe plus dessus), champ de type « search »
+// sans saisie automatique du navigateur (pas de noms ni de cartes proposés), touche Rechercher sur le clavier.
+const SEARCH_ICON='<svg class="nb-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+function serviceSections(){
+  return `<label class="search-label" for="serviceSearch">Trouver un service</label><form class="nb-search" role="search" autocomplete="off">${SEARCH_ICON}<input class="search" id="serviceSearch" name="nb-service-query" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Rechercher un service" placeholder="Rechercher un service…" value="${escapeHtml(searchText)}"></form><p class="hint">Recherche parmi les services disponibles.</p><div class="chips"><button class="chip ${activeCategory==='all'?'active':''}" data-category="all">Tout</button><button class="chip ${activeCategory==='finance'?'active':''}" data-category="finance">💱 Échange</button><button class="chip ${activeCategory==='games'?'active':''}" data-category="games">🎮 Jeux</button><button class="chip ${activeCategory==='gift'?'active':''}" data-category="gift">🎁 Gift Card</button></div><div id="serviceResults">${serviceResults()}</div>`;
+}
+const SEARCH_CSS=`
+.nb-search{position:relative;display:block;margin:0}
+.nb-search>.search{display:block;width:100%;box-sizing:border-box;margin:0;padding-left:48px;-webkit-appearance:none;appearance:none;outline:none}
+.nb-search>.search:focus,.nb-search>.search:focus-visible{outline:none;border-color:#3986f6;box-shadow:0 0 0 1px #3986f6}
+.nb-search>.search::-webkit-search-cancel-button,.nb-search>.search::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.nb-search-icon{position:absolute;left:17px;top:50%;width:20px;height:20px;transform:translateY(-50%);color:#aeb4c2;pointer-events:none}
+`;
+if(!document.getElementById('nb-search-style')){const st=document.createElement('style');st.id='nb-search-style';st.textContent=SEARCH_CSS;document.head.append(st);}
 function homePage(){return homeView({services,esc:escapeHtml}).replace('<section class="nbh-journey">',growth.trustSection(escapeHtml)+'<section class="nbh-journey">');}
 function servicesPage(){return `<div class="page-shell"><div class="eyebrow">Catalogue</div><h1 class="page-title">Nos services</h1><p class="sub">Choisis un service et retrouve son parcours de commande.</p>${serviceSections()}</div>`;}
 function walletPage(){
@@ -317,7 +333,18 @@ function render(){
   app.querySelectorAll('[data-review]').forEach(b=>b.addEventListener('click',async()=>{const o=(account?.orders||[]).find(x=>x.id===b.dataset.review);if(await growth.openReviewDialog(auth,b.dataset.review,o?.service_name)){info('Merci pour ton avis.');await refreshAccount();}}));
   app.querySelectorAll('[data-tx]').forEach(b=>b.addEventListener('click',()=>{txFilter=b.dataset.tx;render();}));
   const search=document.getElementById('serviceSearch');
-  if(search)search.addEventListener('input',e=>{const pos=e.target.selectionStart;searchText=e.target.value;render();const next=document.getElementById('serviceSearch');next.focus();next.setSelectionRange(pos,pos);});
+  if(search){
+    search.addEventListener('input',e=>{
+      searchText=e.target.value;
+      const box=document.getElementById('serviceResults');
+      if(!box)return;
+      box.innerHTML=serviceResults();
+      box.querySelectorAll('[data-service]:not(:disabled)').forEach(b=>b.addEventListener('click',()=>startPurchase(b.dataset.service)));
+    });
+    search.form?.addEventListener('submit',e=>e.preventDefault());
+    // Touche « Rechercher » du clavier : ferme le clavier pour laisser voir les résultats.
+    search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}});
+  }
   document.getElementById('balanceToggle')?.addEventListener('click',()=>{balanceVisible=!balanceVisible;render();});
   document.getElementById('depositBtn')?.addEventListener('click',()=>{depositProvider='MonCash';depositCode='';depositMessage='';depositMessageType='';setTab('deposit');});
   app.querySelectorAll('[data-back-wallet]').forEach(b=>b.addEventListener('click',()=>setTab('wallet')));
