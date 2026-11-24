@@ -3,7 +3,7 @@ import { createAuthClient } from '@neon/neon-js/auth';
 import { AUTH_BASE_URL } from './config.js';
 import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
-import { openOrder, openServiceAfterReload } from './order.js';
+import { openOrder, openServiceAfterReload, BAL_EVENT, CLOSE_EVENT } from './order.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
 import { forgotPin } from './pin-reset-ui.js';
@@ -77,6 +77,7 @@ async function refreshAccount(){
   try{account=await live.loadAccount(auth);accountState='ready';accountError='';}
   catch(error){console.error('Compte Nova Boost non chargé :',error);account=null;accountState='error';accountError=String(error?.message||'inconnu');}
   render();
+  window.dispatchEvent(new Event(BAL_EVENT)); // page de commande ouverte : met à jour le solde affiché
 }
 const ORDER_STATUS={pending:['En attente','pending'],processing:['En cours','pending'],completed:['Terminée','done'],delivered:['Livrée','done'],cancelled:['Annulée','cancelled'],failed:['Échouée','cancelled'],refunded:['Remboursée','cancelled']};
 const TX_KIND={credit:['＋','deposit'],debit:['−','purchase'],refund:['↺','purchase'],transfer_in:['＋','transfer'],transfer_out:['➤','transfer'],withdrawal_hold:['⇥','withdrawal'],withdrawal_release:['↺','withdrawal'],adjustment:['★','bonus']};
@@ -132,13 +133,17 @@ const startPurchase=code=>{
   const service=services.find(s=>s.code===code);
   if(!service || !service.isActive || !service.canOrder){info('Les commandes sont temporairement suspendues sur cet environnement de test.');return;}
   if(!currentUser){openAuth('login');return;}
+  launchOrder(service);
+};
+// Solde pour la page de commande : undefined = encore en chargement (« … »), null = indisponible.
+function launchOrder(service){
   openOrder({
     auth,service,
-    getBalance:()=>accountState==='ready'&&account?.wallet?Number(account.wallet.balance_usd):null,
+    getBalance:()=>accountState==='ready'&&account?.wallet?Number(account.wallet.balance_usd):accountState==='loading'?undefined:null,
     onPaid:refreshAccount,
     onAddFunds:()=>setTab('wallet')
   });
-};
+}
 
 // Résultats de la recherche (cartes par catégorie). Mis à jour seuls pendant la saisie, sans redessiner la barre
 // de recherche : le clavier reste ouvert et le curseur ne saute pas.
@@ -389,15 +394,27 @@ function render(){
   document.getElementById('changePinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}changePin();});
   document.getElementById('forgotPinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}forgotPin(auth,info);});
 }
-// Après un rafraîchissement (« tirer vers le bas ») sur une page de commande : la rouvre, comme sur Cash Boost.
+// Après un rafraîchissement (« tirer vers le bas ») sur une page de commande : la rouvre tout de suite, sans passer
+// par l'accueil, comme sur Cash Boost. Le solde affiche « … » le temps du chargement.
 // Ce qui avait été tapé (montant, adresse, ID) n'est pas gardé.
-function reopenAfterReload(){
+let reopenedCode='';
+function reopenEarly(){
   const code=openServiceAfterReload();
-  if(!code||document.querySelector('body > .nbo'))return;
   const service=services.find(s=>s.code===code);
-  if(!service||!service.isActive||!service.canOrder||!currentUser){try{sessionStorage.removeItem('nova_open_service');}catch(_){}return;}
+  if(!service||document.querySelector('body > .nbo'))return;
+  reopenedCode=code;
   activeTab='services';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='services'));render();
-  startPurchase(code);
+  launchOrder(service);
+}
+// Une fois le catalogue et la session connus : si le service n'est pas disponible ou si personne n'est connecté,
+// la page rouverte est refermée et la page des services s'affiche.
+function checkReopened(){
+  if(!reopenedCode)return;
+  const service=services.find(s=>s.code===reopenedCode);
+  reopenedCode='';
+  if(service&&service.isActive&&service.canOrder&&currentUser)return;
+  window.dispatchEvent(new Event(CLOSE_EVENT));
+  try{sessionStorage.removeItem('nova_open_service');}catch(_){}
 }
 // Déconnexion : ce téléphone cesse d'abord de recevoir les notifications de ce compte.
 async function signOut(){await disablePush(auth).catch(()=>{});const {error}=await auth.signOut();if(error){info(error.message||'Déconnexion impossible.');return;}currentUser=null;account=null;accountState='idle';accountError='';live.clearSession();activeTab='home';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='home'));render();}
@@ -434,4 +451,4 @@ authForm.addEventListener('submit',async e=>{
 growth.captureReferralFromUrl();
 growth.loadPublicStats().then(()=>{if(activeTab==='home')render();});
 registerServiceWorker();
-(async()=>{accountState='loading';render();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;if(currentUser)refreshAccount().then(reopenAfterReload);else{accountState='idle';render();}}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
+(async()=>{accountState='loading';render();reopenEarly();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;checkReopened();if(currentUser)refreshAccount();else{accountState='idle';render();window.dispatchEvent(new Event(BAL_EVENT));}}catch(error){console.error('Session Nova Boost non restaurée :',error);checkReopened();}})();
