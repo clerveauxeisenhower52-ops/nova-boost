@@ -1,6 +1,7 @@
 import './home.css';
 import './extras.js';
 import './admin.js';
+import './card-photos.js';
 
 const CAT = { finance: 'Finance et crypto', games: 'Jeux', gift: 'Cartes cadeaux' };
 const SLIDES = [
