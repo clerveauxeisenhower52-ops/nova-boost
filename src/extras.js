@@ -4,7 +4,7 @@ import './assistant.js';
 
 const GROUPS = [
   { t: 'Commander et payer', items: [
-    { q: 'Comment passer une commande ?', a: '<p>Ouvre l’onglet Services, choisis un service disponible, indique le montant et l’identifiant du compte à recharger, coche la confirmation puis touche « Acheter maintenant ». Ton PIN est demandé pour valider. Le suivi apparaît dans l’onglet « Commandes ».</p>' },
+    { q: 'Comment passer une commande ?', a: '<p>Ouvre l’onglet Services, choisis un service disponible, indique le montant et l’identifiant du compte à recharger, coche la confirmation puis touche « Acheter maintenant ». Ton solde est débité aussitôt. Le suivi apparaît dans l’onglet « Commandes ».</p>' },
     { q: 'Pourquoi un service affiche « Bientôt » ?', a: '<p>Ce service n’est pas encore activé. Son bouton devient « Commander » dès qu’il est ouvert.</p>' },
     { q: 'Comment ajouter des fonds ?', a: '<p>Dans l’onglet Portefeuille, touche « Dépôt » et choisis MonCash ou NatCash. Envoie ton paiement au numéro officiel affiché, puis colle le code reçu par SMS (Txn ID MonCash à 12 chiffres ou TransCode NatCash à 14 chiffres). Le montant est lu dans le SMS vérifié par le serveur et ton solde est crédité aussitôt. Un même code ne peut servir qu’une fois.</p>' },
     { q: 'Que se passe-t-il si ma commande échoue ?', a: '<p>Si une commande payée passe en « Échouée » ou « Annulée », le montant est remboursé automatiquement sur ton portefeuille. Le remboursement apparaît dans ton historique.</p>' },
@@ -12,8 +12,7 @@ const GROUPS = [
     { q: 'Où trouver mon Gift Code ?', a: '<p>Dans l’onglet « Gift Codes », dès que la commande est livrée.</p>' }
   ] },
   { t: 'Portefeuille et sécurité', items: [
-    { q: 'À quoi sert le code PIN ?', a: '<p>Ce code à 4 chiffres confirme chaque achat, transfert et retrait. Il est créé la première fois que tu en as besoin et peut être changé dans l’onglet Compte. Après trop d’erreurs, il est bloqué temporairement.</p>' },
-    { q: 'Comment envoyer de l’argent à un autre client ?', a: '<p>Avec « Transfert interne » dans le portefeuille, en saisissant le code portefeuille du destinataire (format NB-…). Vérifie le nom affiché avant de confirmer.</p>' },
+    { q: 'Comment envoyer de l’argent à un autre client ?', a: '<p>Avec « Transfert interne » dans le portefeuille, en saisissant le code portefeuille du destinataire (format NB-…). Vérifie le nom affiché avant de confirmer : un transfert envoyé ne peut pas être annulé.</p>' },
     { q: 'Comment demander un retrait ?', a: '<p>Touche « Demander un retrait » dans le portefeuille. Le montant est bloqué tout de suite et la demande est payée après vérification.</p>' },
     { q: 'Comment fonctionne le parrainage ?', a: '<p>Dans Compte › Parrainage, copie ton code (format NOVA…) et partage-le. Ton ami le saisit avant son premier dépôt ; tu reçois ensuite 0,5 % de chacun de ses dépôts, crédité automatiquement. Ton propre code et le parrainage croisé ne sont pas acceptés.</p>' },
     { q: 'On me dit « Session expirée »', a: '<p>Recharge la page ou reconnecte-toi : ta session se renouvelle régulièrement.</p>' }
@@ -27,7 +26,7 @@ const CSS = `
 .bottomnav{transition:transform .26s ease}
 .bottomnav.nb-nav-hidden{transform:translate(-50%,150%)}
 /* Pages de commande (plein écran) : la barre du bas reste visible par-dessus, et la page garde de la place en bas
-   pour que le bouton « Acheter maintenant » ne passe jamais dessous. Les fenêtres PIN et FAQ restent au-dessus. */
+   pour que le bouton « Acheter maintenant » ne passe jamais dessous. Les fenêtres de confirmation et la FAQ restent au-dessus. */
 body:has(> .nbo) .bottomnav{z-index:905}
 body:has(> .nbo) .bottomnav.nb-nav-hidden{transform:translateX(-50%)}
 body > .nbo.nbo{padding-bottom:calc(112px + env(safe-area-inset-bottom));overflow-y:auto}
