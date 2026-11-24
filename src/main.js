@@ -148,6 +148,7 @@ function serviceResults(){
   return `${activeCategory==='all'||activeCategory==='finance'?section('finance','FINANCE ET CRYPTO'):''}${activeCategory==='all'||activeCategory==='games'?section('games','JEUX'):''}${activeCategory==='all'||activeCategory==='gift'?section('gift','GIFT CARD'):''}`;
 }
 // Statut « En attente » / « En cours » dans Mes commandes : point orange qui pulse (voir SEARCH_CSS, nb-st-*).
+// « ← Retour au portefeuille » : même flèche et même style que « ← Retour aux services » (deposit-back).
 // Barre de recherche comme sur Cash Boost : loupe à part (le curseur ne passe plus dessus), champ de type « search »
 // sans saisie automatique du navigateur (pas de noms ni de cartes proposés), touche Rechercher sur le clavier.
 const SEARCH_ICON='<svg class="nb-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
@@ -164,6 +165,7 @@ const SEARCH_CSS=`
 .nb-st-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#f5a524;animation:nb-st-pulse 1.4s ease-in-out infinite}
 @keyframes nb-st-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.6);opacity:.35}}
 @media (prefers-reduced-motion:reduce){.nb-st-dot{animation:none}}
+.deposit-page .deposit-back{color:#9db5d6;font-weight:400;font-size:14px}
 `;
 if(!document.getElementById('nb-search-style')){const st=document.createElement('style');st.id='nb-search-style';st.textContent=SEARCH_CSS;document.head.append(st);}
 function homePage(){return homeView({services,esc:escapeHtml}).replace('<section class="nbh-journey">',growth.trustSection(escapeHtml)+'<section class="nbh-journey">');}
@@ -180,7 +182,7 @@ function depositPage(){
   const ready=accountState==='ready'&&account?.wallet;
   const balance=ready?live.htg(account.wallet.balance_usd):'— HTG';
   return `<div class="page-shell deposit-page">
-    <button class="deposit-back" data-back-wallet>‹ Retour au portefeuille</button>
+    <button class="deposit-back" data-back-wallet>← Retour au portefeuille</button>
     <div class="eyebrow">Portefeuille · Dépôt</div>
     <h1 class="page-title">Ajouter des fonds</h1>
     <p class="sub">${depositsEnabled?'Recharge ton portefeuille avec MonCash ou NatCash. Le montant sera lu directement dans le SMS de paiement vérifié.':'Les dépôts sont temporairement suspendus sur cet environnement de test. Aucun paiement ne doit être envoyé pour tester cette page.'}</p>
