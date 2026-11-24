@@ -24,7 +24,10 @@
     // Plasma One : envoi automatique des USDT (BEP20). Le secret BNB_WALLET_PRIVATE_KEY doit être ajouté
     // par le propriétaire dans Cloudflare ; sans lui, rien ne part et les commandes restent en attente.
     "PLASMA_AUTOPAY": "true",
-    "PLASMA_AUTOPAY_APPROVED": "true"
+    "PLASMA_AUTOPAY_APPROVED": "true",
+    // Recharge automatique FazerCards (src/fazer-refill.js), comme Cash Boost. DRY_RUN = calcule et note sans rien
+    // envoyer ; LIVE = envoi réel des USDT. Secret à ajouter par le propriétaire : FAZERCARDS_WALLET_KEY.
+    "REFILL_MODE": "DRY_RUN"
   },
   "assets": {
     "directory": "./dist",
