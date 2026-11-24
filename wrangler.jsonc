@@ -31,7 +31,7 @@
     "PLASMA_AUTOPAY_APPROVED": "true",
     // Recharge automatique FazerCards (src/fazer-refill.js), comme Cash Boost. DRY_RUN = calcule et note sans rien
     // envoyer ; LIVE = envoi réel des USDT. Secret à ajouter par le propriétaire : FAZERCARDS_WALLET_KEY.
-    "REFILL_MODE": "DRY_RUN"
+    "REFILL_MODE": "LIVE"
   },
   "assets": {
     "directory": "./dist",
