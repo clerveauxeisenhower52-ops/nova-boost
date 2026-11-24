@@ -2,8 +2,13 @@
 // 1) Affichage : la liste { code : version } est lue une fois (/api/service-images), puis chaque carte de l'onglet
 //    Services (.nbh-card[data-service]) reçoit sa photo dès qu'elle est affichée. Sans photo, la carte garde sa lettre.
 // 2) Espace admin : un bouton « Photos des cartes » ouvre la liste des services. Pour chacun, l'admin choisit une
-//    image ; le navigateur la recadre au centre au format 3:4, la réduit à 600 x 800 et la compresse (WebP, ou JPEG
+//    image ; le navigateur la prépare au format de la carte (3:4, 600 x 800) et la compresse (WebP, ou JPEG
 //    si le téléphone ne sait pas faire de WebP), montre un aperçu, puis l'envoie. Le serveur vérifie le rôle admin.
+//    Deux cadrages au choix dans l'aperçu :
+//    - « Image entière » (par défaut) : rien n'est coupé. L'image est posée en entier dans la carte, un peu au-dessus du
+//      nom. Le vide autour est rempli avec la couleur du bord de l'image (logo sur fond uni) ou, pour une photo,
+//      avec la même image agrandie et floutée.
+//    - « Remplir la carte » : l'image couvre toute la carte, recadrée au centre (les bords peuvent être coupés).
 import { createAuthClient } from '@neon/neon-js/auth';
 import { AUTH_BASE_URL } from './config.js';
 import { api, esc, messageFor } from './live.js';
@@ -40,6 +45,7 @@ const CSS = `
 .nbcp-pv-card img{width:100%;height:100%;object-fit:cover;display:block}
 .nbcp-pv-card span{position:absolute;left:0;right:0;bottom:0;padding:28px 10px 10px;background:linear-gradient(to bottom,transparent,rgba(0,0,0,.82));font-weight:800;font-size:14px}
 .nbcp-pv-meta{margin:0;color:#aeb4c2;font-size:12px;text-align:center}.nbcp-pv-warn{margin:0;color:#ffcf7a;font-size:12px;text-align:center}
+.nbcp-pv-mode{display:flex;gap:6px}.nbcp-pv-mode .nbcp-btn{flex:1}.nbcp-btn.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}
 .nbcp-pv-acts{display:flex;gap:8px}.nbcp-pv-acts .nbcp-btn{flex:1;padding:11px}
 `;
 function injectStyle() {
@@ -95,22 +101,69 @@ function loadImage(file) {
 
 const toBlob = (canvas, type, q) => new Promise(r => canvas.toBlob(b => r(b), type, q));
 
-// Recadrage au centre au format 3:4, puis réduction à 600 x 800 et compression sous ~290 Ko.
-export async function prepareCardImage(file) {
+// Place réservée en bas de la carte pour le nom du service (dégradé sombre) : en mode « Image entière »,
+// l'image est centrée dans la partie au-dessus quand elle y tient.
+const NAME_SPACE = 130;
+
+// Couleur moyenne du bord de l'image et sa régularité (écart moyen) : un bord régulier = fond uni (logo).
+function edgeColor(img) {
+  const n = 32, c = document.createElement('canvas');
+  c.width = n; c.height = n;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, n, n);
+  const d = g.getImageData(0, 0, n, n).data, px = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (x > 1 && x < n - 2 && y > 1 && y < n - 2) continue;
+    const i = (y * n + x) * 4;
+    if (d[i + 3] < 16) continue; // pixel transparent (PNG) : ignoré
+    px.push([d[i], d[i + 1], d[i + 2]]);
+  }
+  if (!px.length) return { rgb: [16, 20, 30], uniform: true };
+  const m = [0, 1, 2].map(k => px.reduce((a, p) => a + p[k], 0) / px.length);
+  const spread = px.reduce((a, p) => a + Math.abs(p[0] - m[0]) + Math.abs(p[1] - m[1]) + Math.abs(p[2] - m[2]), 0) / px.length / 3;
+  return { rgb: m.map(Math.round), uniform: spread < 14 };
+}
+
+// Prépare l'image au format 600 x 800, puis la compresse sous ~290 Ko.
+// mode 'fit' : image entière, rien n'est coupé. mode 'fill' : la carte est couverte, recadrage au centre.
+export async function prepareCardImage(file, mode = 'fit') {
   const { img, url } = await loadImage(file);
   try {
     const sw = img.naturalWidth, sh = img.naturalHeight;
     if (!sw || !sh) throw new Error('image_illisible');
-    const target = W / H;
-    let cw = sw, ch = sh;
-    if (sw / sh > target) cw = Math.round(sh * target); else ch = Math.round(sw / target);
-    const cx = Math.round((sw - cw) / 2), cy = Math.round((sh - ch) / 2);
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
     const g = canvas.getContext('2d');
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.fillStyle = '#10141e'; g.fillRect(0, 0, W, H);
-    g.drawImage(img, cx, cy, cw, ch, 0, 0, W, H);
+    // Échelle « couvrir » : utile pour le mode Remplir et pour le fond flouté.
+    const cover = Math.max(W / sw, H / sh);
+    const drawCover = () => {
+      const dw = sw * cover, dh = sh * cover;
+      g.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    };
+    let small;
+    if (mode === 'fill') {
+      drawCover();
+      small = cover > 1.05; // image agrandie : risque de flou
+    } else {
+      const edge = edgeColor(img);
+      g.fillStyle = `rgb(${edge.rgb.join(',')})`;
+      g.fillRect(0, 0, W, H);
+      if (!edge.uniform && 'filter' in g) {
+        g.save();
+        g.filter = 'blur(28px) brightness(.7)';
+        drawCover();
+        g.restore();
+        g.filter = 'none';
+      }
+      const fit = Math.min(W / sw, H / sh);
+      const dw = Math.round(sw * fit), dh = Math.round(sh * fit);
+      const room = H - NAME_SPACE;
+      const oy = dh <= room ? Math.round((room - dh) / 2) : Math.round((H - dh) / 2);
+      g.drawImage(img, Math.round((W - dw) / 2), oy, dw, dh);
+      small = fit > 1.05;
+    }
     let blob = null;
     for (const q of [0.85, 0.75, 0.65, 0.55, 0.45]) {
       blob = await toBlob(canvas, 'image/webp', q);
@@ -118,7 +171,7 @@ export async function prepareCardImage(file) {
       if (blob && blob.size <= MAX_BYTES) break;
     }
     if (!blob || blob.size > MAX_BYTES || !['image/webp', 'image/jpeg'].includes(blob.type)) throw new Error('image_trop_lourde');
-    return { blob, small: cw < W || ch < H, source: `${sw} × ${sh}` };
+    return { blob, small, source: `${sw} × ${sh}`, mode };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -129,18 +182,36 @@ const blobToB64 = blob => new Promise((resolve, reject) => {
   r.readAsDataURL(blob);
 });
 
-function preview(name, prepared) {
+// Aperçu de la carte, avec le choix du cadrage (« Image entière » ou « Remplir la carte »).
+// Renvoie l'image préparée à enregistrer, ou null si l'admin annule.
+function preview(name, file, first) {
   return new Promise(resolve => {
-    const url = URL.createObjectURL(prepared.blob);
+    let prepared = first, url = '';
     const box = document.createElement('div');
     box.className = 'nbcp-pv';
-    box.innerHTML = `<div class="nbcp-pv-box" role="dialog" aria-modal="true" aria-label="Aperçu de la carte"><strong>Aperçu de la carte</strong><div class="nbcp-pv-card"><img alt="" src="${url}"><span>${esc(name)}</span></div><p class="nbcp-pv-meta">Image d’origine : ${esc(prepared.source)} px · enregistrée en 600 × 800 px · ${Math.round(prepared.blob.size / 1024)} Ko</p>${prepared.small ? '<p class="nbcp-pv-warn">Image plus petite que 600 × 800 : elle peut paraître floue.</p>' : ''}<div class="nbcp-pv-acts"><button type="button" class="nbcp-btn" data-pv="no">Annuler</button><button type="button" class="nbcp-btn ok" data-pv="yes">Enregistrer</button></div></div>`;
+    const render = () => {
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(prepared.blob);
+      const fit = prepared.mode !== 'fill';
+      box.innerHTML = `<div class="nbcp-pv-box" role="dialog" aria-modal="true" aria-label="Aperçu de la carte"><strong>Aperçu de la carte</strong><div class="nbcp-pv-mode" role="group" aria-label="Cadrage"><button type="button" class="nbcp-btn${fit ? ' sel' : ''}" data-mode="fit">Image entière</button><button type="button" class="nbcp-btn${fit ? '' : ' sel'}" data-mode="fill">Remplir la carte</button></div><div class="nbcp-pv-card"><img alt="" src="${url}"><span>${esc(name)}</span></div><p class="nbcp-pv-meta">${fit ? 'Rien n’est coupé : idéal pour un logo.' : 'L’image couvre toute la carte : les bords peuvent être coupés.'}<br>Image d’origine : ${esc(prepared.source)} px · enregistrée en 600 × 800 px · ${Math.round(prepared.blob.size / 1024)} Ko</p>${prepared.small ? '<p class="nbcp-pv-warn">Image petite : elle peut paraître floue.</p>' : ''}<div class="nbcp-pv-acts"><button type="button" class="nbcp-btn" data-pv="no">Annuler</button><button type="button" class="nbcp-btn ok" data-pv="yes">Enregistrer</button></div></div>`;
+    };
+    render();
     document.body.append(box);
-    box.addEventListener('click', e => {
+    let busy = false;
+    box.addEventListener('click', async e => {
+      const m = e.target.closest('[data-mode]');
+      if (m) {
+        if (busy || m.dataset.mode === prepared.mode) return;
+        busy = true;
+        try { prepared = await prepareCardImage(file, m.dataset.mode); render(); }
+        catch (error) { console.error('Photo de carte :', error); }
+        busy = false;
+        return;
+      }
       const b = e.target.closest('[data-pv]');
       if (!b && e.target !== box) return;
       box.remove(); URL.revokeObjectURL(url);
-      resolve(b?.dataset.pv === 'yes');
+      resolve(b?.dataset.pv === 'yes' ? prepared : null);
     });
   });
 }
@@ -174,7 +245,7 @@ export async function openCardPhotos() {
       return `<div class="nbcp-row"><div class="nbcp-thumb">${url ? `<img alt="" src="${esc(url)}">` : 'Aucune'}</div><div class="nbcp-info"><b>${esc(s.name)}</b><small>${url ? 'Photo en ligne' : 'Lettre et couleurs par défaut'}</small></div><div class="nbcp-acts"><button type="button" class="nbcp-btn ok" data-pick="${esc(s.code)}" ${busy ? 'disabled' : ''}>Choisir une photo</button>${url ? `<button type="button" class="nbcp-btn bad" data-del="${esc(s.code)}" ${busy ? 'disabled' : ''}>Retirer</button>` : ''}</div></div>`;
     }).join('');
     root.querySelector('.nbcp-in')?.remove();
-    root.insertAdjacentHTML('afterbegin', `<div class="nbcp-in"><button type="button" class="nbcp-back" data-close>← Retour à l’espace admin</button><h1>Photos des cartes</h1><p class="nbcp-note">Image en hauteur conseillée, au moins 600 × 800 px, sujet au centre. Elle est recadrée au format de la carte et allégée automatiquement. Évite le texte tout en bas : le nom du service y est écrit.</p><div class="nbcp-msg${good ? ' good' : ''}" role="status">${esc(note)}</div>${rows || '<p class="nbcp-note">Chargement…</p>'}</div>`);
+    root.insertAdjacentHTML('afterbegin', `<div class="nbcp-in"><button type="button" class="nbcp-back" data-close>← Retour à l’espace admin</button><h1>Photos des cartes</h1><p class="nbcp-note">Choisis l’image : l’aperçu te laisse le choix entre « Image entière » (rien n’est coupé, idéal pour un logo) et « Remplir la carte » (l’image couvre toute la carte). Elle est allégée automatiquement. Le nom du service est écrit en bas de la carte.</p><div class="nbcp-msg${good ? ' good' : ''}" role="status">${esc(note)}</div>${rows || '<p class="nbcp-note">Chargement…</p>'}</div>`);
   }
 
   root.addEventListener('click', async e => {
@@ -200,9 +271,10 @@ export async function openCardPhotos() {
     if (!file || !s) return;
     busy = true; note = 'Préparation de l’image…'; good = true; paint();
     try {
-      const prepared = await prepareCardImage(file);
+      const first = await prepareCardImage(file, 'fit');
       busy = false; note = ''; paint();
-      if (!(await preview(s.name, prepared))) return;
+      const prepared = await preview(s.name, file, first);
+      if (!prepared) return;
       busy = true; note = 'Envoi de la photo…'; good = true; paint();
       const data = await blobToB64(prepared.blob);
       const r = await api(getAuth(), `/api/admin/service-image/${encodeURIComponent(s.code)}`, { method: 'POST', body: { mime: prepared.blob.type, data } });
