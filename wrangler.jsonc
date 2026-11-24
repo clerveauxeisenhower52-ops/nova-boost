@@ -20,7 +20,11 @@
     "GIFTCARDS_AUTOFULFIL": "false",
     // Livraison PUBG automatique par FazerCards.
     "PUBG_AUTOFULFIL": "true",
-    "PUBG_AUTOFULFIL_APPROVED": "true"
+    "PUBG_AUTOFULFIL_APPROVED": "true",
+    // Plasma One : envoi automatique des USDT (BEP20). Le secret BNB_WALLET_PRIVATE_KEY doit être ajouté
+    // par le propriétaire dans Cloudflare ; sans lui, rien ne part et les commandes restent en attente.
+    "PLASMA_AUTOPAY": "true",
+    "PLASMA_AUTOPAY_APPROVED": "true"
   },
   "assets": {
     "directory": "./dist",
