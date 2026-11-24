@@ -6,23 +6,23 @@ const NAME = 'Nova';
 const UI = {
   fr: {
     sub: 'Aide pour les services, dépôts et commandes',
-    welcome: `Salut ! Je suis ${NAME}, l’assistant Nova Boost. Je peux t’expliquer les services, les dépôts, le PIN, les transferts et le suivi des commandes. Je ne peux effectuer aucun paiement ni modifier ton portefeuille.`,
-    quick: { deposit: 'Ajouter des fonds', track: 'Suivre ma commande', services: 'Services disponibles', pin: 'Code PIN' },
+    welcome: `Salut ! Je suis ${NAME}, l’assistant Nova Boost. Je peux t’expliquer les services, les dépôts, les transferts, les retraits et le suivi des commandes. Je ne peux effectuer aucun paiement ni modifier ton portefeuille.`,
+    quick: { deposit: 'Ajouter des fonds', track: 'Suivre ma commande', services: 'Services disponibles', gift: 'Mes Gift Codes' },
     go: { services: 'Voir les services', wallet: 'Mon portefeuille', orders: 'Mes commandes', account: 'Mon compte', gifts: 'Mes Gift Codes' },
     placeholder: 'Écris ta question…', send: 'Envoyer', close: 'Fermer', open: 'Ouvrir l’aide Nova Boost',
-    note: 'Ne partage jamais ton mot de passe ni ton code PIN.', lang: 'Kreyòl', langLabel: 'Passer en créole haïtien',
-    fallback: 'Je n’ai pas bien compris. Essaie avec d’autres mots, ou choisis un sujet ci-dessous : dépôt, commande, services, PIN, transfert, retrait, Gift Code.',
-    fallbackSug: ['Ajouter des fonds', 'Suivre ma commande', 'Code PIN']
+    note: 'Ne partage jamais ton mot de passe.', lang: 'Kreyòl', langLabel: 'Passer en créole haïtien',
+    fallback: 'Je n’ai pas bien compris. Essaie avec d’autres mots, ou choisis un sujet ci-dessous : dépôt, commande, services, transfert, retrait, Gift Code.',
+    fallbackSug: ['Ajouter des fonds', 'Suivre ma commande', 'Services disponibles']
   },
   ht: {
     sub: 'Èd pou sèvis, depo ak kòmand',
-    welcome: `Bonjou ! Mwen se ${NAME}, asistan Nova Boost la. Mwen ka eksplike w sèvis yo, depo yo, kòd PIN nan, transfè yo ak swivi kòmand yo. Mwen pa ka fè okenn peman ni chanje pòtfèy ou.`,
-    quick: { deposit: 'Ajoute lajan', track: 'Swiv kòmand mwen', services: 'Sèvis ki disponib', pin: 'Kòd PIN' },
+    welcome: `Bonjou ! Mwen se ${NAME}, asistan Nova Boost la. Mwen ka eksplike w sèvis yo, depo yo, transfè yo, retrè yo ak swivi kòmand yo. Mwen pa ka fè okenn peman ni chanje pòtfèy ou.`,
+    quick: { deposit: 'Ajoute lajan', track: 'Swiv kòmand mwen', services: 'Sèvis ki disponib', gift: 'Gift Code mwen' },
     go: { services: 'Wè sèvis yo', wallet: 'Pòtfèy mwen', orders: 'Kòmand mwen', account: 'Kont mwen', gifts: 'Gift Code mwen' },
     placeholder: 'Ekri kesyon ou…', send: 'Voye', close: 'Fèmen', open: 'Louvri èd Nova Boost',
-    note: 'Pa janm pataje modpas ou ni kòd PIN ou.', lang: 'Français', langLabel: 'Passer en français',
-    fallback: 'Mwen pa byen konprann. Eseye ak lòt mo, oswa chwazi yon sijè anba a : depo, kòmand, sèvis, PIN, transfè, retrè, Gift Code.',
-    fallbackSug: ['Ajoute lajan', 'Swiv kòmand mwen', 'Kòd PIN']
+    note: 'Pa janm pataje modpas ou.', lang: 'Français', langLabel: 'Passer en français',
+    fallback: 'Mwen pa byen konprann. Eseye ak lòt mo, oswa chwazi yon sijè anba a : depo, kòmand, sèvis, transfè, retrè, Gift Code.',
+    fallbackSug: ['Ajoute lajan', 'Swiv kòmand mwen', 'Sèvis ki disponib']
   }
 };
 
@@ -37,15 +37,15 @@ const TOPICS = [
   { re: /\b(service|sevis|sèvis|disponible|disponib|prix|cout\w*|koute|tarif|combien|konbyen|free fire|pubg|binance|plasma|pocket|netflix|apple|nintendo|karta|blood|poppo)\b/, go: ['services'],
     fr: '**Services :** ouvre l’onglet Services. Ceux dont le bouton affiche « Commander » sont disponibles ; « Bientôt » veut dire qu’ils ne sont pas encore ouverts. Tu choisis le montant sur la page du service avant de payer.',
     ht: '**Sèvis :** louvri onglè Sèvis la. Sa ki gen bouton « Commander » disponib ; « Bientôt » vle di yo poko louvri. Ou chwazi montan an sou paj sèvis la anvan w peye.' },
-  { re: /\b(pin|code secret|kod pin|kòd pin|kod sekre|kòd sekrè|bloque|bloke|oublie pin)\b/, go: ['account'],
-    fr: '**Code PIN :** c’est un code à 4 chiffres qui confirme chaque achat, transfert et retrait. Il est créé la première fois que tu en as besoin. Tu peux le changer dans Compte → « Code PIN du portefeuille ». Après trop d’erreurs, il est bloqué temporairement : réessaie plus tard. Ne le partage jamais.',
-    ht: '**Kòd PIN :** se yon kòd 4 chif ki konfime chak acha, transfè ak retrè. Yo kreye l premye fwa w bezwen l. Ou ka chanje l nan Kont → « Code PIN du portefeuille ». Apre twòp erè, li bloke pou yon tan : eseye ankò pita. Pa janm pataje l.' },
+  { re: /\b(pin|code secret|kod pin|kòd pin|kod sekre|kòd sekrè|oublie pin)\b/, go: ['wallet'],
+    fr: '**Code PIN :** Nova Boost ne demande plus de code PIN. Tes achats, transferts et retraits se confirment directement, sans code. Protège surtout ton mot de passe et ne le partage jamais.',
+    ht: '**Kòd PIN :** Nova Boost pa mande kòd PIN ankò. Ou konfime acha, transfè ak retrè w yo dirèkteman, san kòd. Pwoteje modpas ou epi pa janm pataje l.' },
   { re: /\b(transfert|transfer\w*|transfè|voyer|envoyer|envoi|nb-|code portefeuille|kod pòtfèy|kòd pòtfèy)\b/, go: ['wallet'],
-    fr: '**Transfert interne :** dans Portefeuille, touche « Transfert interne » et saisis le code portefeuille du destinataire (format NB-XXXX). Vérifie le nom affiché avant de confirmer, puis valide avec ton PIN. Ton propre code est affiché sous ton solde.',
-    ht: '**Transfè entèn :** nan Pòtfèy, peze « Transfert interne » epi mete kòd pòtfèy moun nan (fòma NB-XXXX). Verifye non ki parèt la anvan w konfime, epi valide ak PIN ou. Kòd pa w la parèt anba balans ou.' },
+    fr: '**Transfert interne :** dans Portefeuille, touche « Transfert interne » et saisis le code portefeuille du destinataire (format NB-XXXX). Vérifie le nom affiché avant de confirmer : un transfert envoyé ne peut pas être annulé. Ton propre code est affiché sous ton solde.',
+    ht: '**Transfè entèn :** nan Pòtfèy, peze « Transfert interne » epi mete kòd pòtfèy moun nan (fòma NB-XXXX). Verifye non ki parèt la anvan w konfime : yon transfè ki pati pa ka anile. Kòd pa w la parèt anba balans ou.' },
   { re: /\b(retrait|retire\w*|retrè|retre|retirer|cash ?out|withdraw\w*)\b/, go: ['wallet'],
-    fr: '**Retrait :** dans Portefeuille, touche « Demander un retrait », indique le montant, le réseau et la destination, puis confirme avec ton PIN. Le montant est bloqué tout de suite et la demande est payée après vérification.',
-    ht: '**Retrè :** nan Pòtfèy, peze « Demander un retrait », mete montan an, rezo a ak destinasyon an, epi konfime ak PIN ou. Montan an bloke touswit epi yo peye demann lan apre verifikasyon.' },
+    fr: '**Retrait :** dans Portefeuille, touche « Demander un retrait », indique le montant, le réseau et la destination, puis confirme. Le montant est bloqué tout de suite et la demande est payée après vérification.',
+    ht: '**Retrè :** nan Pòtfèy, peze « Demander un retrait », mete montan an, rezo a ak destinasyon an, epi konfime. Montan an bloke touswit epi yo peye demann lan apre verifikasyon.' },
   { re: /\b(gift|cadeau|kado|carte|code cadeau)\b/, go: ['gifts'],
     fr: '**Gift Codes :** quand une commande de carte cadeau est livrée, ton code apparaît dans l’onglet « Gift Codes ».',
     ht: '**Gift Code yo :** lè yo livre yon kòmand kat kado, kòd ou parèt nan onglè « Gift Codes ».' },
@@ -53,15 +53,15 @@ const TOPICS = [
     fr: '**Connexion :** si tu vois « Session expirée », recharge la page ou reconnecte-toi. Le changement de mot de passe n’est pas encore disponible dans l’application.',
     ht: '**Koneksyon :** si w wè « Session expirée », rechaje paj la oswa konekte ankò. Chanje modpas la poko disponib nan aplikasyon an.' },
   { re: /\b(support|sipo|sipò|aide humaine|probleme|pwoblem|pwoblèm|erreur|erè|rembours\w*|bug)\b/,
-    fr: 'Pour un problème sur une commande, un dépôt ou ton compte, prépare le montant, l’heure et la référence concernée, et ne partage jamais ton mot de passe ni ton PIN. Le contact du support n’est pas encore ajouté à l’application.',
-    ht: 'Si w gen yon pwoblèm ak yon kòmand, yon depo oswa kont ou, prepare montan an, lè a ak referans lan, epi pa janm pataje modpas ou ni PIN ou. Kontak sipò a poko ajoute nan aplikasyon an.' },
+    fr: 'Pour un problème sur une commande, un dépôt ou ton compte, prépare le montant, l’heure et la référence concernée, et ne partage jamais ton mot de passe. Le contact du support n’est pas encore ajouté à l’application.',
+    ht: 'Si w gen yon pwoblèm ak yon kòmand, yon depo oswa kont ou, prepare montan an, lè a ak referans lan, epi pa janm pataje modpas ou. Kontak sipò a poko ajoute nan aplikasyon an.' },
   { re: /\b(merci|mesi|thanks|thank)\b/,
     fr: 'Avec plaisir ! Pose-moi une autre question si besoin.', ht: 'Pa dekwa ! Poze m yon lòt kesyon si w bezwen.' },
   { re: /\b(salut|bonjour|bonsoir|hello|hi|bonjou|bonswa|alo|sak pase)\b/,
-    fr: 'Salut ! Dis-moi ce que tu veux savoir : dépôt, commande, services, PIN, transfert, retrait…', ht: 'Bonjou ! Di m sa w vle konnen : depo, kòmand, sèvis, PIN, transfè, retrè…' }
+    fr: 'Salut ! Dis-moi ce que tu veux savoir : dépôt, commande, services, transfert, retrait, Gift Code…', ht: 'Bonjou ! Di m sa w vle konnen : depo, kòmand, sèvis, transfè, retrè, Gift Code…' }
 ];
 
-const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export function answer(text) {
   const q = norm(text);
@@ -119,7 +119,7 @@ function init() {
   root.innerHTML = `<section id="nba-panel" role="dialog" aria-labelledby="nba-title">
     <header class="nba-head"><div><div class="nba-title" id="nba-title">${NAME}</div><div class="nba-sub" id="nba-sub"></div></div><button type="button" class="nba-lang" id="nba-lang"></button><button type="button" class="nba-close" id="nba-close">×</button></header>
     <div id="nba-msgs" aria-live="polite"></div>
-    <div class="nba-quick" id="nba-quick"><button type="button" data-k="deposit"></button><button type="button" data-k="track"></button><button type="button" data-k="services"></button><button type="button" data-k="pin"></button></div>
+    <div class="nba-quick" id="nba-quick"><button type="button" data-k="deposit"></button><button type="button" data-k="track"></button><button type="button" data-k="services"></button><button type="button" data-k="gift"></button></div>
     <form class="nba-form" id="nba-form"><input id="nba-input" maxlength="300" autocomplete="off"><button id="nba-send" type="submit"></button></form>
     <div class="nba-note" id="nba-note"></div></section>
     <button type="button" id="nba-launch" aria-expanded="false" aria-controls="nba-panel">${BOT_ICON}</button>`;
@@ -127,7 +127,7 @@ function init() {
 
   const $ = id => root.querySelector('#' + id);
   const panel = $('nba-panel'), launch = $('nba-launch'), msgs = $('nba-msgs'), input = $('nba-input'), form = $('nba-form'), quick = $('nba-quick');
-  const QUICK_Q = { deposit: { fr: 'Comment ajouter des fonds ?', ht: 'Kijan pou m ajoute lajan ?' }, track: { fr: 'Comment suivre ma commande ?', ht: 'Kijan pou m swiv kòmand mwen ?' }, services: { fr: 'Quels services sont disponibles ?', ht: 'Ki sèvis ki disponib ?' }, pin: { fr: 'À quoi sert le code PIN ?', ht: 'Kisa kòd PIN nan sèvi ?' } };
+  const QUICK_Q = { deposit: { fr: 'Comment ajouter des fonds ?', ht: 'Kijan pou m ajoute lajan ?' }, track: { fr: 'Comment suivre ma commande ?', ht: 'Kijan pou m swiv kòmand mwen ?' }, services: { fr: 'Quels services sont disponibles ?', ht: 'Ki sèvis ki disponib ?' }, gift: { fr: 'Où trouver mon Gift Code ?', ht: 'Ki kote m jwenn Gift Code mwen ?' } };
   let started = false;
 
   const scrollDown = () => { msgs.scrollTop = msgs.scrollHeight; };
