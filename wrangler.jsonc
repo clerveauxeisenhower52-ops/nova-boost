@@ -24,6 +24,9 @@
     // Cartes cadeaux (Netflix, Apple, Nintendo) : achat automatique chez FazerCards (demande du propriétaire).
     "GIFTCARDS_AUTOFULFIL": "true",
     "GIFTCARDS_AUTOFULFIL_APPROVED": "true",
+    // Poppo Live : coins livrés automatiquement par FazerCards (demande du propriétaire).
+    "POPPO_AUTOFULFIL": "true",
+    "POPPO_AUTOFULFIL_APPROVED": "true",
     // Livraison PUBG automatique par FazerCards.
     "PUBG_AUTOFULFIL": "true",
     "PUBG_AUTOFULFIL_APPROVED": "true",
