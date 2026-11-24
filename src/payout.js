@@ -182,7 +182,8 @@ async function sendOne(n, ctx) {
     bnbBal = BigInt(await chain('eth_getBalance', [from, 'latest']));
     gasPrice = BigInt(await chain('eth_gasPrice', []));
   } catch (e) { return hold(`Réseau BNB indisponible (${clip(e?.message, 60)})`, 5); }
-  if (usdtBal < amount) return hold('Solde USDT insuffisant sur le wallet d\'envoi', 15);
+  // Wallet à recharger : nouvel essai toutes les 2 min, pour que l'envoi parte vite après la recharge.
+  if (usdtBal < amount) return hold('Solde USDT insuffisant sur le wallet d\'envoi', 2);
   gasPrice = gasPrice * 12n / 10n;
   if (gasPrice < MIN_GAS_PRICE) gasPrice = MIN_GAS_PRICE;
   if (gasPrice > MAX_GAS_PRICE) return hold('Frais réseau anormalement élevés', 15);
@@ -195,7 +196,7 @@ async function sendOne(n, ctx) {
   }
   if (gasLimit > MAX_GAS_LIMIT) return hold('Frais réseau anormalement élevés', 15);
   const fee = gasLimit * gasPrice;
-  if (bnbBal < (fee > GAS_RESERVE_WEI ? fee : GAS_RESERVE_WEI)) return hold('Solde BNB insuffisant pour les frais', 15);
+  if (bnbBal < (fee > GAS_RESERVE_WEI ? fee : GAS_RESERVE_WEI)) return hold('Solde BNB insuffisant pour les frais', 2);
   try { nonce = BigInt(await chain('eth_getTransactionCount', [from, 'pending'])); }
   catch (e) { return hold(`Réseau BNB indisponible (${clip(e?.message, 60)})`, 5); }
 
