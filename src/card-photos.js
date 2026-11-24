@@ -9,11 +9,19 @@
 //      nom. Le vide autour est rempli avec la couleur du bord de l'image (logo sur fond uni) ou, pour une photo,
 //      avec la même image agrandie et floutée.
 //    - « Remplir la carte » : l'image couvre toute la carte, recadrée au centre (les bords peuvent être coupés).
+// 3) Logos de dépôt : la même page admin permet de mettre le logo MonCash et le logo NatCash (codes réservés
+//    pay_moncash et pay_natcash, migration 0040). Image carrée 256 x 256, entière, fond transparent conservé.
+//    Le logo remplace la lettre « M » ou « N » sur la page Ajouter des fonds.
 import { createAuthClient } from '@neon/neon-js/auth';
 import { AUTH_BASE_URL } from './config.js';
 import { api, esc, messageFor } from './live.js';
 
 const W = 600, H = 800;
+const LOGO = 256;
+const LOGOS = [
+  { code: 'pay_moncash', name: 'MonCash', provider: 'MonCash' },
+  { code: 'pay_natcash', name: 'NatCash', provider: 'NatCash' }
+];
 const MAX_BYTES = 290 * 1024;
 let versions = {};
 let loaded = null;
@@ -46,6 +54,11 @@ const CSS = `
 .nbcp-pv-card span{position:absolute;left:0;right:0;bottom:0;padding:28px 10px 10px;background:linear-gradient(to bottom,transparent,rgba(0,0,0,.82));font-weight:800;font-size:14px}
 .nbcp-pv-meta{margin:0;color:#aeb4c2;font-size:12px;text-align:center}.nbcp-pv-warn{margin:0;color:#ffcf7a;font-size:12px;text-align:center}
 .nbcp-pv-mode{display:flex;gap:6px}.nbcp-pv-mode .nbcp-btn{flex:1}.nbcp-btn.sel{border-color:#3986f6;background:#172a4b;color:#8fc0ff}
+.nbcp-h2{margin:14px 0 0;font-size:15px;font-weight:800}
+.nbcp-thumb.sq{height:54px;border-radius:14px}.nbcp-thumb.sq img{object-fit:contain}
+.nbcp-pv-card.sq{width:44%;aspect-ratio:1/1;border-radius:24%}.nbcp-pv-card.sq img{object-fit:contain}.nbcp-pv-card.sq span{display:none}
+.deposit-provider-mark.has-logo{position:relative;background:transparent!important;color:transparent!important;font-size:0!important;overflow:hidden;padding:0}
+.deposit-provider-mark.has-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .nbcp-pv-acts{display:flex;gap:8px}.nbcp-pv-acts .nbcp-btn{flex:1;padding:11px}
 `;
 function injectStyle() {
@@ -62,7 +75,7 @@ export function loadPhotos(force = false) {
   if (loaded && !force) return loaded;
   loaded = fetch('/api/service-images', force ? { cache: 'no-store' } : {})
     .then(r => (r.ok ? r.json() : { versions: {} }))
-    .then(d => { versions = d && typeof d.versions === 'object' && d.versions ? d.versions : {}; paintCards(); })
+    .then(d => { versions = d && typeof d.versions === 'object' && d.versions ? d.versions : {}; paintCards(); paintLogos(); })
     .catch(error => { console.warn('Photos des cartes indisponibles :', error); });
   return loaded;
 }
@@ -85,6 +98,28 @@ function paintCards(root = document) {
     }
     img.src = url;
     card.classList.add('has-photo');
+  });
+}
+
+// Pose (ou retire) le logo MonCash / NatCash sur la page Ajouter des fonds (sinon la lettre reste).
+function paintLogos(root = document) {
+  root.querySelectorAll?.('[data-deposit-provider]').forEach(btn => {
+    const logo = LOGOS.find(l => l.provider === btn.dataset.depositProvider);
+    const mark = btn.querySelector('.deposit-provider-mark');
+    if (!logo || !mark) return;
+    const url = photoUrl(logo.code);
+    let img = mark.querySelector('img');
+    if (!url) { if (img) img.remove(); mark.classList.remove('has-logo'); return; }
+    if (img && img.getAttribute('src') === url) return;
+    if (!img) {
+      img = document.createElement('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.onerror = () => { img.remove(); mark.classList.remove('has-logo'); };
+      mark.append(img);
+    }
+    img.src = url;
+    mark.classList.add('has-logo');
   });
 }
 
@@ -175,6 +210,31 @@ export async function prepareCardImage(file, mode = 'fit') {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// Logo de dépôt : carré 256 x 256, image entière centrée, fond transparent (WebP).
+// Si le téléphone ne sait pas faire de WebP, le JPEG est posé sur fond blanc (le JPEG n'a pas de transparence).
+export async function prepareLogo(file) {
+  const { img, url } = await loadImage(file);
+  try {
+    const sw = img.naturalWidth, sh = img.naturalHeight;
+    if (!sw || !sh) throw new Error('image_illisible');
+    const canvas = document.createElement('canvas');
+    canvas.width = LOGO; canvas.height = LOGO;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    const fit = Math.min(LOGO / sw, LOGO / sh);
+    const dw = Math.round(sw * fit), dh = Math.round(sh * fit);
+    const draw = () => g.drawImage(img, Math.round((LOGO - dw) / 2), Math.round((LOGO - dh) / 2), dw, dh);
+    draw();
+    let blob = await toBlob(canvas, 'image/webp', 0.9);
+    if (!blob || blob.type !== 'image/webp') {
+      g.clearRect(0, 0, LOGO, LOGO); g.fillStyle = '#ffffff'; g.fillRect(0, 0, LOGO, LOGO); draw();
+      blob = await toBlob(canvas, 'image/jpeg', 0.9);
+    }
+    if (!blob || blob.size > MAX_BYTES || !['image/webp', 'image/jpeg'].includes(blob.type)) throw new Error('image_trop_lourde');
+    return { blob, small: fit > 1.05, source: `${sw} × ${sh}`, mode: 'logo' };
+  } finally { URL.revokeObjectURL(url); }
+}
+
 const blobToB64 = blob => new Promise((resolve, reject) => {
   const r = new FileReader();
   r.onload = () => resolve(String(r.result).split(',')[1] || '');
@@ -193,6 +253,10 @@ function preview(name, file, first) {
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(prepared.blob);
       const fit = prepared.mode !== 'fill';
+      if (prepared.mode === 'logo') {
+        box.innerHTML = `<div class="nbcp-pv-box" role="dialog" aria-modal="true" aria-label="Aperçu du logo"><strong>Aperçu du logo ${esc(name)}</strong><div class="nbcp-pv-card sq"><img alt="" src="${url}"></div><p class="nbcp-pv-meta">Image d’origine : ${esc(prepared.source)} px · enregistrée en 256 × 256 px · ${Math.round(prepared.blob.size / 1024)} Ko</p>${prepared.small ? '<p class="nbcp-pv-warn">Image petite : elle peut paraître floue.</p>' : ''}<div class="nbcp-pv-acts"><button type="button" class="nbcp-btn" data-pv="no">Annuler</button><button type="button" class="nbcp-btn ok" data-pv="yes">Enregistrer</button></div></div>`;
+        return;
+      }
       box.innerHTML = `<div class="nbcp-pv-box" role="dialog" aria-modal="true" aria-label="Aperçu de la carte"><strong>Aperçu de la carte</strong><div class="nbcp-pv-mode" role="group" aria-label="Cadrage"><button type="button" class="nbcp-btn${fit ? ' sel' : ''}" data-mode="fit">Image entière</button><button type="button" class="nbcp-btn${fit ? '' : ' sel'}" data-mode="fill">Remplir la carte</button></div><div class="nbcp-pv-card"><img alt="" src="${url}"><span>${esc(name)}</span></div><p class="nbcp-pv-meta">${fit ? 'Rien n’est coupé : idéal pour un logo.' : 'L’image couvre toute la carte : les bords peuvent être coupés.'}<br>Image d’origine : ${esc(prepared.source)} px · enregistrée en 600 × 800 px · ${Math.round(prepared.blob.size / 1024)} Ko</p>${prepared.small ? '<p class="nbcp-pv-warn">Image petite : elle peut paraître floue.</p>' : ''}<div class="nbcp-pv-acts"><button type="button" class="nbcp-btn" data-pv="no">Annuler</button><button type="button" class="nbcp-btn ok" data-pv="yes">Enregistrer</button></div></div>`;
     };
     render();
@@ -244,22 +308,27 @@ export async function openCardPhotos() {
       const url = photoUrl(s.code);
       return `<div class="nbcp-row"><div class="nbcp-thumb">${url ? `<img alt="" src="${esc(url)}">` : 'Aucune'}</div><div class="nbcp-info"><b>${esc(s.name)}</b><small>${url ? 'Photo en ligne' : 'Lettre et couleurs par défaut'}</small></div><div class="nbcp-acts"><button type="button" class="nbcp-btn ok" data-pick="${esc(s.code)}" ${busy ? 'disabled' : ''}>Choisir une photo</button>${url ? `<button type="button" class="nbcp-btn bad" data-del="${esc(s.code)}" ${busy ? 'disabled' : ''}>Retirer</button>` : ''}</div></div>`;
     }).join('');
+    const logoRows = LOGOS.map(l => {
+      const url = photoUrl(l.code);
+      return `<div class="nbcp-row"><div class="nbcp-thumb sq">${url ? `<img alt="" src="${esc(url)}">` : 'Aucun'}</div><div class="nbcp-info"><b>${esc(l.name)}</b><small>${url ? 'Logo en ligne' : 'Lettre par défaut'}</small></div><div class="nbcp-acts"><button type="button" class="nbcp-btn ok" data-pick="${esc(l.code)}" ${busy ? 'disabled' : ''}>Choisir un logo</button>${url ? `<button type="button" class="nbcp-btn bad" data-del="${esc(l.code)}" ${busy ? 'disabled' : ''}>Retirer</button>` : ''}</div></div>`;
+    }).join('');
     root.querySelector('.nbcp-in')?.remove();
-    root.insertAdjacentHTML('afterbegin', `<div class="nbcp-in"><button type="button" class="nbcp-back" data-close>← Retour à l’espace admin</button><h1>Photos des cartes</h1><p class="nbcp-note">Choisis l’image : l’aperçu te laisse le choix entre « Image entière » (rien n’est coupé, idéal pour un logo) et « Remplir la carte » (l’image couvre toute la carte). Elle est allégée automatiquement. Le nom du service est écrit en bas de la carte.</p><div class="nbcp-msg${good ? ' good' : ''}" role="status">${esc(note)}</div>${rows || '<p class="nbcp-note">Chargement…</p>'}</div>`);
+    root.insertAdjacentHTML('afterbegin', `<div class="nbcp-in"><button type="button" class="nbcp-back" data-close>← Retour à l’espace admin</button><h1>Photos des cartes</h1><p class="nbcp-note">Choisis l’image : l’aperçu te laisse le choix entre « Image entière » (rien n’est coupé, idéal pour un logo) et « Remplir la carte » (l’image couvre toute la carte). Elle est allégée automatiquement. Le nom du service est écrit en bas de la carte.</p><div class="nbcp-msg${good ? ' good' : ''}" role="status">${esc(note)}</div>${rows || '<p class="nbcp-note">Chargement…</p>'}<h2 class="nbcp-h2">Logos de dépôt</h2><p class="nbcp-note">Logo affiché sur la page « Ajouter des fonds ». Image carrée conseillée (au moins 256 × 256 px) : elle est gardée entière.</p>${logoRows}</div>`);
   }
 
   root.addEventListener('click', async e => {
     if (e.target.closest('[data-close]')) return close();
     const pick = e.target.closest('[data-pick]');
-    if (pick && !busy) { target = list.find(s => s.code === pick.dataset.pick) || null; input.value = ''; input.click(); return; }
+    if (pick && !busy) { target = list.find(s => s.code === pick.dataset.pick) || LOGOS.find(l => l.code === pick.dataset.pick) || null; input.value = ''; input.click(); return; }
     const del = e.target.closest('[data-del]');
     if (del && !busy) {
-      const s = list.find(x => x.code === del.dataset.del);
-      if (!window.confirm(`Retirer la photo de ${s?.name || 'ce service'} ? La carte reprendra sa lettre et ses couleurs.`)) return;
+      const s = list.find(x => x.code === del.dataset.del) || LOGOS.find(x => x.code === del.dataset.del);
+      const isLogo = LOGOS.some(x => x.code === del.dataset.del);
+      if (!window.confirm(isLogo ? `Retirer le logo ${s?.name || ''} ? La lettre reprendra sa place.` : `Retirer la photo de ${s?.name || 'ce service'} ? La carte reprendra sa lettre et ses couleurs.`)) return;
       busy = true; paint();
       try {
         const r = await api(getAuth(), `/api/admin/service-image/${encodeURIComponent(del.dataset.del)}`, { method: 'DELETE' });
-        if (r.data?.ok) { note = 'Photo retirée.'; good = true; await loadPhotos(true); }
+        if (r.data?.ok) { note = isLogo ? 'Logo retiré.' : 'Photo retirée.'; good = true; await loadPhotos(true); }
         else { note = msgOf(r.data?.status); good = false; }
       } catch (error) { console.error('Photo de carte :', error); note = messageFor('server_error'); good = false; }
       busy = false; paint();
@@ -271,14 +340,15 @@ export async function openCardPhotos() {
     if (!file || !s) return;
     busy = true; note = 'Préparation de l’image…'; good = true; paint();
     try {
-      const first = await prepareCardImage(file, 'fit');
+      const isLogo = LOGOS.some(l => l.code === s.code);
+      const first = isLogo ? await prepareLogo(file) : await prepareCardImage(file, 'fit');
       busy = false; note = ''; paint();
       const prepared = await preview(s.name, file, first);
       if (!prepared) return;
       busy = true; note = 'Envoi de la photo…'; good = true; paint();
       const data = await blobToB64(prepared.blob);
       const r = await api(getAuth(), `/api/admin/service-image/${encodeURIComponent(s.code)}`, { method: 'POST', body: { mime: prepared.blob.type, data } });
-      if (r.data?.ok) { note = `Photo de ${s.name} enregistrée.`; good = true; await loadPhotos(true); }
+      if (r.data?.ok) { note = isLogo ? `Logo ${s.name} enregistré.` : `Photo de ${s.name} enregistrée.`; good = true; await loadPhotos(true); }
       else { note = msgOf(r.data?.status || (r.status === 413 ? 'image_trop_lourde' : 'server_error')); good = false; }
     } catch (error) {
       console.error('Photo de carte :', error);
@@ -303,7 +373,7 @@ function ensureAdminButton() {
   if (!h1.parentElement.querySelector('.nba-top')) return; // écran d'erreur : pas de bouton
   const card = document.createElement('div');
   card.className = 'nba-card';
-  card.innerHTML = '<div class="nba-line"><div><b>Photos des cartes</b><div class="nba-meta">Ajouter ou changer l’image de chaque service (onglet Services)</div></div><button type="button" class="nba-btn ok" id="nbcpOpen">Gérer</button></div>';
+  card.innerHTML = '<div class="nba-line"><div><b>Photos des cartes</b><div class="nba-meta">Images des services et logos MonCash / NatCash</div></div><button type="button" class="nba-btn ok" id="nbcpOpen">Gérer</button></div>';
   card.querySelector('#nbcpOpen').addEventListener('click', () => openCardPhotos());
   h1.after(card);
 }
@@ -315,6 +385,7 @@ if (typeof document !== 'undefined') {
     for (const m of muts) for (const n of m.addedNodes) {
       if (n.nodeType !== 1) continue;
       if (n.matches?.('.nbh-card') || n.querySelector?.('.nbh-card')) paintCards(n.matches?.('.nbh-card') ? n.parentElement : n);
+      if (n.matches?.('[data-deposit-provider]') || n.querySelector?.('[data-deposit-provider]')) paintLogos(n.matches?.('[data-deposit-provider]') ? n.parentElement : n);
       if (n.matches?.('.nba, .nba-in, .nba-card') || n.querySelector?.('.nba-in')) ensureAdminButton();
     }
   }).observe(document.body, { childList: true, subtree: true });
