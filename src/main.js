@@ -111,7 +111,7 @@ function orderList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucune commande à afficher.')}</div>`;
   const rows=account.orders.filter(o=>orderFilter==='all'||(ORDER_STATUS[o.status]?.[1]===orderFilter));
   if(!rows.length)return '<div class="nb-empty">Aucune commande à afficher.</div>';
-  return rows.map(o=>{const label=ORDER_STATUS[o.status]?.[0]||o.status;const name=o.service_name?`${escapeHtml(o.service_name)} · `:'';const pack=o.pack_label?`<small>${escapeHtml(o.pack_label)}</small>`:'';return `<div class="nb-setting"><span class="nb-list-icon">▤</span><span class="detail"><strong>${name}${escapeHtml(live.htg(o.amount_usd))}</strong>${pack}<small>${escapeHtml(live.date(o.created_at))}</small>${growth.reviewControl(o,escapeHtml)}</span><span class="arrow">${escapeHtml(label)}</span></div>`;}).join('');
+  return rows.map(o=>{const label=ORDER_STATUS[o.status]?.[0]||o.status;const name=o.service_name?`${escapeHtml(o.service_name)} · `:'';const pack=o.pack_label?`<small>${escapeHtml(o.pack_label)}</small>`:'';const waiting=ORDER_STATUS[o.status]?.[1]==='pending';const status=waiting?`<span class="nb-st-wait"><i class="nb-st-dot" aria-hidden="true"></i>${escapeHtml(label)}</span>`:escapeHtml(label);return `<div class="nb-setting"><span class="nb-list-icon">▤</span><span class="detail"><strong>${name}${escapeHtml(live.htg(o.amount_usd))}</strong>${pack}<small>${escapeHtml(live.date(o.created_at))}</small>${growth.reviewControl(o,escapeHtml)}</span><span class="arrow">${status}</span></div>`;}).join('');
 }
 function giftList(){
   if(accountState!=='ready')return `<div class="nb-empty">${escapeHtml(stateNote()||'Aucun Gift Code à afficher.')}</div>`;
@@ -147,6 +147,7 @@ function serviceResults(){
   const section=(cat,title)=>`<h2 class="section-title">${title}</h2><div class="nbh-list">${filtered.filter(s=>s.category===cat).map(s=>serviceRow(s,escapeHtml)).join('')||'<div class="empty">Aucun service trouvé.</div>'}</div>`;
   return `${activeCategory==='all'||activeCategory==='finance'?section('finance','FINANCE ET CRYPTO'):''}${activeCategory==='all'||activeCategory==='games'?section('games','JEUX'):''}${activeCategory==='all'||activeCategory==='gift'?section('gift','GIFT CARD'):''}`;
 }
+// Statut « En attente » / « En cours » dans Mes commandes : point orange qui pulse (voir SEARCH_CSS, nb-st-*).
 // Barre de recherche comme sur Cash Boost : loupe à part (le curseur ne passe plus dessus), champ de type « search »
 // sans saisie automatique du navigateur (pas de noms ni de cartes proposés), touche Rechercher sur le clavier.
 const SEARCH_ICON='<svg class="nb-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
@@ -159,6 +160,10 @@ const SEARCH_CSS=`
 .nb-search>.search:focus,.nb-search>.search:focus-visible{outline:none;border-color:#3986f6;box-shadow:0 0 0 1px #3986f6}
 .nb-search>.search::-webkit-search-cancel-button,.nb-search>.search::-webkit-search-decoration{-webkit-appearance:none;display:none}
 .nb-search-icon{position:absolute;left:17px;top:50%;width:20px;height:20px;transform:translateY(-50%);color:#aeb4c2;pointer-events:none}
+.nb-st-wait{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.nb-st-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#f5a524;animation:nb-st-pulse 1.4s ease-in-out infinite}
+@keyframes nb-st-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.6);opacity:.35}}
+@media (prefers-reduced-motion:reduce){.nb-st-dot{animation:none}}
 `;
 if(!document.getElementById('nb-search-style')){const st=document.createElement('style');st.id='nb-search-style';st.textContent=SEARCH_CSS;document.head.append(st);}
 function homePage(){return homeView({services,esc:escapeHtml}).replace('<section class="nbh-journey">',growth.trustSection(escapeHtml)+'<section class="nbh-journey">');}
