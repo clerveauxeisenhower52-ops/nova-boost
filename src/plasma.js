@@ -1,6 +1,6 @@
 // Page de commande Plasma One et Pocket Option (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
 // le client choisit un nombre d'USDT, colle son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
-// et confirme avec son PIN. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
+// et confirme l'achat. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
 // Le prix est recalculé par le serveur (USDT × taux × (1 + frais), arrondi à la gourde supérieure) : le montant affiché ici n'est qu'une indication.
 // Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
 import { keccak_256 } from '@noble/hashes/sha3';
@@ -83,7 +83,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       <div class="nbp-warn">Un envoi sur une mauvaise adresse ou sur un autre réseau (TRON, Ethereum…) est perdu et ne peut pas être annulé.</div>
       <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
       <div class="nbo-msg" id="nboMsg" role="alert"></div>
-      <p class="nbo-note">Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si l’envoi échoue.</p>
+      <p class="nbo-note">Ton solde est débité dès que tu touches « Acheter maintenant ». Remboursement automatique si l’envoi échoue.</p>
     </div>
   </div>`;
 
