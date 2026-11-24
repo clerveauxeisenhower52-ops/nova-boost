@@ -15,7 +15,9 @@
     // Plasma One : envoi automatique d'USDT. Rien ne part sans le secret BNB_WALLET_PRIVATE_KEY.
     // Attention : ce sont de vrais USDT (BNB Smart Chain), même sur le site de test. Plafonds du test : voir crypto_payout_config.
     "PLASMA_AUTOPAY": "true",
-    "PLASMA_AUTOPAY_APPROVED": "true"
+    "PLASMA_AUTOPAY_APPROVED": "true",
+    // Recharge automatique FazerCards (src/fazer-refill.js) : DRY_RUN = calcule sans rien envoyer ; LIVE = envoi réel.
+    "REFILL_MODE": "DRY_RUN"
   },
   "assets": {
     "directory": "./dist",

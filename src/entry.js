@@ -3,6 +3,7 @@
 // notifications push des clients + routes de vérification de l'ID joueur et clé publique des notifications.
 // Plasma One : envoi automatique des USDT sur un cron à part (toutes les 2 minutes), pour que la signature
 // de la transaction ait sa propre limite de temps de calcul ; routes de taux et de suivi (/api/payout/…).
+// Même cron : recharge automatique du compte FazerCards (src/fazer-refill.js, port de fazercards-refill de Cash Boost).
 import worker from './worker.js';
 import { sweepGiftCards } from './giftcards.js';
 import { sweepFreeFire, handleFreeFireValidate } from './freefire.js';
@@ -12,6 +13,7 @@ import { sweepAdminAlerts } from './alerts.js';
 import { sweepPush, vapidKey } from './webpush.js';
 import { sweepPayouts } from './payout.js';
 import { handlePayoutApi } from './payout-api.js';
+import { sweepRefill } from './fazer-refill.js';
 
 export const PAYOUT_CRON = '*/2 * * * *';
 
@@ -42,10 +44,21 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === PAYOUT_CRON) {
-      ctx.waitUntil(sweepPayouts(env).then(
-        r => { if (r && !r.skipped) console.log('Envoi USDT :', JSON.stringify(r)); },
-        e => console.error('Envoi USDT échoué :', e?.message || e)
-      ));
+      // Envoi des USDT (Plasma One, Pocket Option), puis recharge automatique de FazerCards. La recharge ne passe
+      // qu'après un passage d'envoi sans signature, pour rester dans la limite de temps de calcul.
+      ctx.waitUntil((async () => {
+        let signed = false;
+        try {
+          const r = await sweepPayouts(env);
+          if (r && !r.skipped) console.log('Envoi USDT :', JSON.stringify(r));
+          signed = Object.keys(r?.sent || {}).some(k => k !== 'held' && k !== 'refunded');
+        } catch (e) { console.error('Envoi USDT échoué :', e?.message || e); }
+        if (signed) return;
+        try {
+          const r = await sweepRefill(env);
+          if (r && !r.skipped && !r.idle) console.log('Recharge FazerCards :', JSON.stringify(r));
+        } catch (e) { console.error('Recharge FazerCards échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]')); }
+      })());
       return;
     }
     ctx.waitUntil(sweepGiftCards(env).then(
