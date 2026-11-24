@@ -1,7 +1,7 @@
 // Page de commande Plasma One et Pocket Option (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
 // le client choisit un nombre d'USDT, colle son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
 // et confirme avec son PIN. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
-// Le prix est recalculé par le serveur (USDT × taux × (1 + frais)) : le montant affiché ici n'est qu'une indication.
+// Le prix est recalculé par le serveur (USDT × taux × (1 + frais), arrondi à la gourde supérieure) : le montant affiché ici n'est qu'une indication.
 // Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
 import { keccak_256 } from '@noble/hashes/sha3';
 import { api, esc, htg, messageFor } from './live.js';
@@ -93,13 +93,15 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   const qty = () => (USDT_RE.test(usdt) ? Number(usdt) : NaN);
   const inRange = q => cfg && Number.isFinite(q) && q >= Number(cfg.min_usdt) && q <= Number(cfg.max_usdt);
   const feePct = () => Number(cfg?.fee_pct || 0);
-  // Même calcul que le serveur (USDT × taux × (1 + frais), arrondi au centime), en centimes entiers pour éviter les arrondis.
+  // Même calcul que le serveur : USDT × taux × (1 + frais), arrondi à la gourde supérieure (total sans centimes).
+  // Calcul en entiers (centimes d'USDT, centimes de HTG, centièmes de %) pour éviter les erreurs d'arrondi.
   const price = () => {
     if (!cfg || !Number.isFinite(qty())) return NaN;
     const q = Math.round(qty() * 100), r = Math.round(Number(cfg.rate_htg) * 100), f = Math.round(feePct() * 100);
-    const num = q * r * (10000 + f), den = 1000000;
-    return Math.floor((2 * num + den) / (2 * den)) / 100;
+    const num = q * r * (10000 + f), den = 100000000;
+    return Math.floor((num + den - 1) / den);
   };
+  const whole = v => `${Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} HTG`;
   const usd = v => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`;
   const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`;
   const addrOk = () => ADDR_RE.test(addr()) && addressChecksumOk(addr()) && !/^0x0{40}$/i.test(addr());
@@ -121,7 +123,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       $('nbpFeeLabel').textContent = `Frais (${feePct().toLocaleString('fr-FR')} %)`;
       $('nbpFee').textContent = usd(fee);
       $('nbpTotU').textContent = usd(Math.round((q + fee) * 100) / 100);
-      $('nbpTotal').textContent = htg(n);
+      $('nbpTotal').textContent = whole(n);
     }
     $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
     const hint = $('nboHint');
@@ -199,7 +201,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     try {
       const pre = await ensurePin(auth);
       if (pre !== null) return msg(pre);
-      const au = await authorizePurchase(auth, `${service.name} · ${q} USDT vers ${short(a)} · ${htg(n)}`);
+      const au = await authorizePurchase(auth, `${service.name} · ${q} USDT vers ${short(a)} · ${whole(n)}`);
       if (au.error !== undefined) return msg(au.error);
       const key = `${service.code}|${q}|${a.toLowerCase()}`;
       if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
