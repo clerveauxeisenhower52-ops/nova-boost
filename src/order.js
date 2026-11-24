@@ -19,6 +19,8 @@ import { api, askForm, esc, htg, messageFor, date } from './live.js';
 import { openPlasma } from './plasma.js';
 
 const PIN_RE = /^\d{4}$/;
+// Services payés en USDT envoyés automatiquement (taux et frais dans crypto_payout_config).
+const USDT_PAYOUT = new Set(['plasma_one', 'pocket_option']);
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
 const FF_ID_RE = /^\d{8,15}$/;
 const BS_ID_RE = /^\d{5,20}$/;
@@ -229,8 +231,8 @@ function slidePrice(el, show) {
  * @param {() => void} o.onAddFunds ouvre le portefeuille
  */
 export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
-  // Plasma One : page dédiée (nombre d'USDT et adresse BNB Smart Chain), envoi automatique des USDT (src/plasma.js).
-  if (service.code === 'plasma_one') return openPlasma({ auth, service, getBalance, onPaid, onAddFunds });
+  // Plasma One et Pocket Option : page dédiée (nombre d'USDT et adresse BNB Smart Chain), envoi automatique des USDT (src/plasma.js).
+  if (USDT_PAYOUT.has(service.code)) return openPlasma({ auth, service, getBalance, onPaid, onAddFunds });
   injectStyle();
   const cfg = TARGET[service.category] || TARGET.finance;
   const isBS = service.code === 'blood_strike';
