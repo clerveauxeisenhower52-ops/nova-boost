@@ -3,7 +3,7 @@ import { createAuthClient } from '@neon/neon-js/auth';
 import { AUTH_BASE_URL } from './config.js';
 import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
-import { openOrder } from './order.js';
+import { openOrder, openServiceAfterReload } from './order.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
 import { forgotPin } from './pin-reset-ui.js';
@@ -389,6 +389,16 @@ function render(){
   document.getElementById('changePinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}changePin();});
   document.getElementById('forgotPinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}forgotPin(auth,info);});
 }
+// Après un rafraîchissement (« tirer vers le bas ») sur une page de commande : la rouvre, comme sur Cash Boost.
+// Ce qui avait été tapé (montant, adresse, ID) n'est pas gardé.
+function reopenAfterReload(){
+  const code=openServiceAfterReload();
+  if(!code||document.querySelector('body > .nbo'))return;
+  const service=services.find(s=>s.code===code);
+  if(!service||!service.isActive||!service.canOrder||!currentUser){try{sessionStorage.removeItem('nova_open_service');}catch(_){}return;}
+  activeTab='services';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='services'));render();
+  startPurchase(code);
+}
 // Déconnexion : ce téléphone cesse d'abord de recevoir les notifications de ce compte.
 async function signOut(){await disablePush(auth).catch(()=>{});const {error}=await auth.signOut();if(error){info(error.message||'Déconnexion impossible.');return;}currentUser=null;account=null;accountState='idle';accountError='';live.clearSession();activeTab='home';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='home'));render();}
 document.querySelectorAll('.navitem').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
@@ -424,4 +434,4 @@ authForm.addEventListener('submit',async e=>{
 growth.captureReferralFromUrl();
 growth.loadPublicStats().then(()=>{if(activeTab==='home')render();});
 registerServiceWorker();
-(async()=>{accountState='loading';render();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;if(currentUser)refreshAccount();else{accountState='idle';render();}}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
+(async()=>{accountState='loading';render();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;if(currentUser)refreshAccount().then(reopenAfterReload);else{accountState='idle';render();}}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
