@@ -12,6 +12,9 @@
 // Cartes cadeaux (Apple, Netflix, Nintendo) : aucun e-mail ni identifiant demandé, comme sur Cash Boost.
 // Après l'achat : « Ta carte est en préparation… », puis le code s'affiche dès que la commande est livrée.
 // Plasma One : page à part (src/plasma.js), qui réutilise le style et le parcours de paiement d'ici.
+// Page de commande = vraie page du site (comme Cash Boost) : elle remplace l'en-tête et le contenu (#app) au lieu
+//   d'être posée par-dessus. C'est la page du navigateur qui défile, donc « tirer pour rafraîchir » fonctionne, et le
+//   service ouvert est retenu (sessionStorage nova_open_service) pour être rouvert après le rafraîchissement (main.js).
 // Monnaie : HTG. Le nom historique amount_usd n'est plus utilisé côté client.
 // Pack choisi : « EFFACER » apparaît en fondu à une place déjà réservée, le prix du pack se déroule sous le trait
 // en 0,2 s ; « EFFACER » le replie vers le haut en 0,2 s (même comportement que la vidéo de référence).
@@ -60,7 +63,7 @@ const ffLabel = l => {
 };
 
 const CSS = `
-.nbo{position:fixed;inset:0;z-index:900;overflow:auto;background:var(--nb-bg,#08090d);color:var(--nb-text,#f8f8fb);padding:16px 16px calc(40px + env(safe-area-inset-bottom));animation:nb-enter .2s ease both}
+.nbo{position:relative;min-height:100vh;min-height:100dvh;box-sizing:border-box;background:var(--nb-bg,#08090d);color:var(--nb-text,#f8f8fb);padding:16px 16px calc(40px + env(safe-area-inset-bottom));animation:nb-enter .2s ease both}
 .nbo-in{max-width:560px;margin:0 auto;display:grid;gap:14px}
 .nbo-back{justify-self:start;border:0;background:none;color:#9db5d6;font:inherit;font-size:14px;padding:8px 0;cursor:pointer}
 .nbo h1{margin:0;font-size:clamp(24px,6vw,32px);font-weight:850;letter-spacing:-.8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -157,11 +160,30 @@ const CSS = `
 .nbo .nbo-msg:empty{display:none}
 .nbo .nbo-note{margin-top:-2px}
 .nbo .nbo-description{padding:10px 4px}
-/* Page fixe : pas de défilement si elle tient dans l'écran (défilement rétabli sur écran très court ou description dépliée) */
-@media (min-height:680px){.nbo{overflow:hidden;overscroll-behavior:none}.nbo:has(details[open]){overflow:auto}}
-/* Poppo Live : beaucoup de packs, la page doit pouvoir défiler */
-.nbo.nbo-scroll{overflow:auto!important}
+/* Page de commande ouverte : l'en-tête et le contenu du site sont cachés, la page de commande prend leur place. */
+body.nbo-open > .topbar,body.nbo-open > #app{display:none!important}
 ` ;
+
+const OPEN_KEY = 'nova_open_service';
+// Ouvre une page de commande (order.js ou plasma.js) : la retient pour un rafraîchissement, cache le site, remonte en haut.
+// Renvoie la fonction qui referme la page et remet le site là où il était.
+export function openPage(root, code) {
+  const prevY = window.scrollY;
+  try { sessionStorage.setItem(OPEN_KEY, code); } catch { /* sans effet */ }
+  document.body.classList.add('nbo-open');
+  document.body.append(root);
+  window.scrollTo(0, 0);
+  return () => {
+    try { if (sessionStorage.getItem(OPEN_KEY) === code) sessionStorage.removeItem(OPEN_KEY); } catch { /* sans effet */ }
+    root.remove();
+    if (!document.querySelector('body > .nbo')) document.body.classList.remove('nbo-open');
+    window.scrollTo(0, prevY);
+  };
+}
+// Service resté ouvert avant un rafraîchissement de la page (ou rien).
+export function openServiceAfterReload() {
+  try { return sessionStorage.getItem(OPEN_KEY) || ''; } catch { return ''; }
+}
 
 export function injectStyle() {
   if (document.getElementById('nbo-style')) return;
@@ -230,17 +252,15 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
   const stocked = isApple || service.code === 'netflix_card_usd' || service.code === 'nintendo_eshop_usa';
   const root = document.createElement('div');
-  root.className = 'nbo' + (isPoppo ? ' nbo-scroll' : '');
-  document.body.append(root);
-  const prevOverflow = document.body.style.overflow;
-  document.body.style.overflow = 'hidden';
+  root.className = 'nbo';
+  const leave = openPage(root, service.code);
 
   let amount = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
   let packs = null, packMode = false, packCode = '';
   let bsChecked = ''; // ID joueur vérifié (Blood Strike, Free Fire ou PUBG) ; le serveur l'impose aussi à l'achat
   // Free Fire, Blood Strike et PUBG : état de la vérification automatique ('', 'load', 'ok', 'err')
   let ffState = '', ffMsg = '', ffName = '', ffRetry = false, ffTimer = null, ffSeq = 0;
-  const close = () => { clearTimeout(ffTimer); document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; root.remove(); };
+  const close = () => { clearTimeout(ffTimer); document.removeEventListener('keydown', onKey); leave(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
 
@@ -344,7 +364,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const n = price(), bal = getBalance();
     if (hasRange) {
       const prices = (packs || []).map(p => Number(p.price_htg)).filter(v => Number.isFinite(v) && v > 0);
-      $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
+      $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
       // Le dernier prix reste écrit pendant le repli, pour qu'il disparaisse en glissant (et non en devenant « — »).
       if (curPack()) $('nboPrice').textContent = htg(n);
       $('nboClearWrap').classList.toggle('empty', !curPack());
@@ -419,7 +439,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done"><div class="nbo-check">✓</div><h2>Commande enregistrée</h2><p class="nbo-sub">Le montant a été débité de ton portefeuille. La livraison peut être en cours : suis son statut dans « Mes commandes ».</p>${recapHtml(order)}<button type="button" class="nbo-pay" id="nboClose">Terminer</button><button type="button" class="nbo-sec" id="nboAgain">Commander à nouveau</button></div>`;
     $('nboClose').onclick = close;
     $('nboAgain').onclick = () => { close(); openOrder({ auth, service, getBalance, onPaid, onAddFunds }); };
-    root.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   // Jeux : « Commande confirmée » (cercle qui tourne), puis « Recharge reçue » ou « Recharge non effectuée » (suivi de la commande).
@@ -440,7 +460,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       if (again) again.onclick = () => { close(); openOrder({ auth, service, getBalance, onPaid, onAddFunds }); };
     };
     view('pending');
-    root.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     (async () => {
       const started = Date.now();
       while (Date.now() - started < FF_POLL_MAX_MS) {
@@ -466,7 +486,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     // Il ne reste que « Retour aux services », le titre et la carte de suivi.
     root.querySelectorAll('.nbo-in > :not(.nbo-back):not(h1):not(.nbo-card)').forEach(el => { el.hidden = true; });
     $('nboPay').closest('.nbo-card').innerHTML = `<div class="nbo-done" id="nboPrep"><div class="nbo-ready-mark" id="nboPrepIcon"><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17.5 24 8l16 9.5v17L24 44 8 34.5z"/><path d="M8 17.5 24 27l16-9.5M24 27v17M17 12l16 9.5"/><path d="m31 29 4 4 7-8"/></svg></div><h2 id="nboPrepTitle">Préparation de ta carte</h2><p class="nbo-sub" id="nboPrepText">Nous préparons actuellement ton code cadeau.</p><div class="nbo-steps" id="nboSteps"><div class="nbo-step done"><span class="nbo-step-dot">✓</span><span class="nbo-step-label">Paiement confirmé</span><span class="nbo-step-detail">Transaction validée</span><span class="nbo-step-state">Terminé</span></div><div class="nbo-step active"><span class="nbo-step-dot"></span><span class="nbo-step-label">Préparation</span><span class="nbo-step-detail">En cours de traitement</span><span class="nbo-step-state">En cours</span></div><div class="nbo-step pending"><span class="nbo-step-dot"></span><span class="nbo-step-label">Code disponible</span><span class="nbo-step-detail">En attente</span><span class="nbo-step-state">En attente</span></div></div><div id="nboCodes"></div></div>`;
-    root.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     if (orderId) waitForCode(orderId, order);
     else $('nboPrepText').textContent = 'Ta commande est enregistrée. Ton code apparaîtra dans « Mes Gift Codes » dès sa livraison.';
   }
