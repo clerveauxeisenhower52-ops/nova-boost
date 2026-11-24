@@ -11,14 +11,13 @@
 //   (les deux doivent être identiques, le serveur le contrôle aussi) et une case de confirmation est obligatoire.
 // Cartes cadeaux (Apple, Netflix, Nintendo) : aucun e-mail ni identifiant demandé, comme sur Cash Boost.
 // Après l'achat : « Ta carte est en préparation… », puis le code s'affiche dès que la commande est livrée.
-// Plasma One : page à part (src/plasma.js), qui réutilise le style, la création du PIN et la confirmation par PIN d'ici.
+// Plasma One : page à part (src/plasma.js), qui réutilise le style et le parcours de paiement d'ici.
 // Monnaie : HTG. Le nom historique amount_usd n'est plus utilisé côté client.
 // Pack choisi : « EFFACER » apparaît en fondu à une place déjà réservée, le prix du pack se déroule sous le trait
 // en 0,2 s ; « EFFACER » le replie vers le haut en 0,2 s (même comportement que la vidéo de référence).
-import { api, askForm, esc, htg, messageFor, date } from './live.js';
+import { api, esc, htg, messageFor, date } from './live.js';
 import { openPlasma } from './plasma.js';
 
-const PIN_RE = /^\d{4}$/;
 // Services payés en USDT envoyés automatiquement (taux et frais dans crypto_payout_config).
 const USDT_PAYOUT = new Set(['plasma_one', 'pocket_option']);
 const AMOUNT_RE = /^\d{1,7}(\.\d{1,2})?$/;
@@ -172,36 +171,13 @@ export function injectStyle() {
   document.head.append(s);
 }
 
-// Crée le PIN si l'utilisateur n'en a pas encore. Retourne null si prêt, sinon un message d'erreur ('' = annulé).
-export async function ensurePin(auth) {
-  const st = await api(auth, '/api/pin/status');
-  if (!st.data?.ok) return msgOf(st.data?.status);
-  if (st.data.configured) return null;
-  const v = await askForm({
-    title: 'Crée ton code PIN', text: 'Ce code à 4 chiffres protège tes opérations sur solde.', submit: 'Créer le PIN',
-    fields: [
-      { name: 'pin', label: 'PIN (4 chiffres)', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'new-password' },
-      { name: 'pin2', label: 'Confirme le PIN', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'new-password' }
-    ],
-    validate: x => !PIN_RE.test(x.pin) ? 'Le PIN doit contenir exactement 4 chiffres.' : x.pin !== x.pin2 ? 'Les deux PIN ne correspondent pas.' : ''
-  });
-  if (!v) return '';
-  const r = await api(auth, '/api/pin/set', { method: 'POST', body: { pin: v.pin } });
-  if (!r.data?.ok && r.data?.status !== 'pin_already_set') return msgOf(r.data?.status);
-  return null;
-}
+// Le code PIN a été retiré du site (demande du propriétaire, novembre 2026) : plus de création ni de saisie de PIN.
+// Ces deux fonctions restent pour plasma.js. Le serveur n'exige plus de PIN (migration 0039) ; il demande encore un
+// identifiant d'autorisation au format UUID dans la requête, d'où l'identifiant aléatoire envoyé ici.
+export async function ensurePin() { return null; }
 
-// Demande le PIN et retourne { authorization } ou { error } ('' = annulé).
-export async function authorizePurchase(auth, text) {
-  const pin = await askForm({
-    title: 'Confirme avec ton PIN', text, submit: 'Confirmer',
-    fields: [{ name: 'pin', label: 'PIN', type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'current-password' }],
-    validate: x => (PIN_RE.test(x.pin) ? '' : 'Le PIN doit contenir 4 chiffres.')
-  });
-  if (!pin) return { error: '' };
-  const ver = await api(auth, '/api/pin/verify', { method: 'POST', body: { pin: pin.pin, action: 'purchase' } });
-  if (!ver.data?.ok) return { error: msgOf(ver.data?.status) };
-  return { authorization: ver.data.authorization };
+export async function authorizePurchase() {
+  return { authorization: crypto.randomUUID() };
 }
 
 // Déroule (show) ou replie le bloc du prix du pack, en partant de sa hauteur actuelle.
@@ -301,7 +277,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
       <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
       <div class="nbo-msg" id="nboMsg" role="alert"></div>
-      <p class="nbo-note${isFF ? ' c' : ''}">${needsId ? 'Vérifie soigneusement ton ID joueur avant de confirmer. Remboursement automatique si la recharge échoue.' : isPoppo ? 'Vérifie soigneusement ton ID utilisateur avant de confirmer. Remboursement automatique si la recharge échoue.' : 'Ton solde n’est débité qu’après confirmation avec ton PIN. Remboursement automatique si la commande échoue.'}</p>
+      <p class="nbo-note${isFF ? ' c' : ''}">${needsId ? 'Vérifie soigneusement ton ID joueur avant de confirmer. Remboursement automatique si la recharge échoue.' : isPoppo ? 'Vérifie soigneusement ton ID utilisateur avant de confirmer. Remboursement automatique si la recharge échoue.' : 'Ton solde est débité dès que tu touches « Acheter maintenant ». Remboursement automatique si la commande échoue.'}</p>
     </div>
     ${isApple ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Apple configuré sur la région États-Unis, puis utilise le code dans la section d’échange de cartes cadeaux de ton compte.</p></details>' : ''}
     ${isNetflix ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Netflix des États-Unis, ouvre la page netflix.com/redeem, puis saisis le code pour ajouter le montant à ton compte.</p></details>' : ''}
@@ -368,7 +344,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const n = price(), bal = getBalance();
     if (hasRange) {
       const prices = (packs || []).map(p => Number(p.price_htg)).filter(v => Number.isFinite(v) && v > 0);
-      $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
+      $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
       // Le dernier prix reste écrit pendant le repli, pour qu'il disparaisse en glissant (et non en devenant « — »).
       if (curPack()) $('nboPrice').textContent = htg(n);
       $('nboClearWrap').classList.toggle('empty', !curPack());
