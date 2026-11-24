@@ -1,4 +1,4 @@
-// Page de commande Plasma One (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
+// Page de commande Plasma One et Pocket Option (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
 // le client choisit un nombre d'USDT, colle son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
 // et confirme avec son PIN. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
 // Le prix est recalculé par le serveur (USDT × taux × (1 + frais)) : le montant affiché ici n'est qu'une indication.
@@ -16,7 +16,7 @@ const MSG = {
   invalid_address: 'Adresse invalide : elle doit commencer par 0x et contenir 42 caractères.',
   address_mismatch: 'Les deux adresses ne sont pas identiques.',
   amount_out_of_range: 'Nombre d’USDT hors limites.',
-  service_unavailable: 'Plasma One est indisponible pour le moment.'
+  service_unavailable: 'Ce service est indisponible pour le moment.'
 };
 const msgOf = code => MSG[code] || messageFor(code);
 
@@ -111,7 +111,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       $('nbpRate').textContent = `1 USDT = ${Number(cfg.rate_htg).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} HTG`;
       const lim = $('nbpLimits'), off = usdt !== '' && !inRange(q);
       lim.className = 'nbo-help' + (off ? ' ko' : '');
-      lim.textContent = `${off ? 'Quantité hors limites : ' : ''}de ${Number(cfg.min_usdt)} à ${Number(cfg.max_usdt)} USDT par commande (2 décimales au plus).`;
+      lim.textContent = `${off ? 'Quantité hors limites : ' : ''}${Number(cfg.max_usdt) >= 9999 ? `minimum ${Number(cfg.min_usdt)} USDT` : `de ${Number(cfg.min_usdt)} à ${Number(cfg.max_usdt)} USDT`} par commande (2 décimales au plus).`;
     }
     const showRecap = Number.isFinite(n) && n > 0;
     $('nbpRecap').hidden = !showRecap;
@@ -190,7 +190,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   async function pay() {
     if (busy || !cfg) return;
     const q = qty(), n = price(), a = addr();
-    if (!inRange(q)) return msg(`Choisis entre ${Number(cfg.min_usdt)} et ${Number(cfg.max_usdt)} USDT (2 décimales au plus).`);
+    if (!inRange(q)) return msg(Number(cfg.max_usdt) >= 9999 ? `Minimum ${Number(cfg.min_usdt)} USDT (2 décimales au plus).` : `Choisis entre ${Number(cfg.min_usdt)} et ${Number(cfg.max_usdt)} USDT (2 décimales au plus).`);
     if (!addrOk()) return msg(msgOf('invalid_address'));
     const bal = getBalance();
     if (bal != null && n > bal) return msg('Solde insuffisant. Ajoute des fonds dans ton portefeuille.');
