@@ -81,12 +81,16 @@ export function closeFaq() {
 document.addEventListener('click', e => { if (e.target.closest?.('[data-faq]')) openFaq(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFaq(); });
 
-// Barre du bas : se cache quand on descend, revient quand on remonte.
+// Barre du bas : se cache quand on descend, revient quand on remonte,
+// et revient aussi toute seule dès que le défilement s'arrête (NAV_BACK_MS après le dernier mouvement).
+const NAV_BACK_MS = 700;
 function watchNav() {
   const nav = document.querySelector('.bottomnav');
   if (!nav) return;
-  let lastY = window.scrollY, ticking = false;
+  let lastY = window.scrollY, ticking = false, idle = null;
   window.addEventListener('scroll', () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => nav.classList.remove('nb-nav-hidden'), NAV_BACK_MS);
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => {
