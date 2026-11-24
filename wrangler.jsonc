@@ -16,7 +16,11 @@
     "DEPOSITS_ENABLED": "true",
     // Achats avec le solde et actions admin : ouverts.
     "FINANCIAL_OPS_ENABLED": "true",
-    "BLOODSTRIKE_AUTOFULFIL": "false",
+    // Livraison automatique Free Fire et Blood Strike par FazerCards (demande du propriétaire).
+    "BLOODSTRIKE_AUTOFULFIL": "true",
+    "BLOODSTRIKE_AUTOFULFIL_APPROVED": "true",
+    "FREEFIRE_AUTOFULFIL": "true",
+    "FREEFIRE_AUTOFULFIL_APPROVED": "true",
     "GIFTCARDS_AUTOFULFIL": "false",
     // Livraison PUBG automatique par FazerCards.
     "PUBG_AUTOFULFIL": "true",
