@@ -27,7 +27,8 @@
     "binding": "ASSETS"
   },
   "triggers": {
-    "crons": ["* * * * *"]
+    // Chaque minute : livraisons et alertes. Toutes les 2 minutes : envoi des USDT (Plasma One), à part.
+    "crons": ["* * * * *", "*/2 * * * *"]
   },
   // Logs visibles dans le tableau de bord Cloudflare (onglet Observability).
   "observability": {
