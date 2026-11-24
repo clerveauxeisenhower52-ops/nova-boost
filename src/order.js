@@ -12,6 +12,8 @@
 // Cartes cadeaux (Apple, Netflix, Nintendo) : aucun e-mail ni identifiant demandé, comme sur Cash Boost.
 // Après l'achat : « Ta carte est en préparation… », puis le code s'affiche dès que la commande est livrée.
 // Plasma One : page à part (src/plasma.js), qui réutilise le style et le parcours de paiement d'ici.
+// Rafraîchissement : main.js rouvre la page tout de suite (sans passer par l'accueil), le solde affiche « … » puis
+//   se met à jour (BAL_EVENT) ; si le service n'est finalement pas disponible, la page est refermée (CLOSE_EVENT).
 // Page de commande = vraie page du site (comme Cash Boost) : elle remplace l'en-tête et le contenu (#app) au lieu
 //   d'être posée par-dessus. C'est la page du navigateur qui défile, donc « tirer pour rafraîchir » fonctionne, et le
 //   service ouvert est retenu (sessionStorage nova_open_service) pour être rouvert après le rafraîchissement (main.js).
@@ -165,6 +167,9 @@ body.nbo-open > .topbar,body.nbo-open > #app{display:none!important}
 ` ;
 
 const OPEN_KEY = 'nova_open_service';
+// Événements envoyés par main.js : solde du compte chargé, ou page de commande à refermer (rouverte trop tôt).
+export const BAL_EVENT = 'nova:balance';
+export const CLOSE_EVENT = 'nova:close-order';
 // Ouvre une page de commande (order.js ou plasma.js) : la retient pour un rafraîchissement, cache le site, remonte en haut.
 // Renvoie la fonction qui referme la page et remet le site là où il était.
 export function openPage(root, code) {
@@ -260,9 +265,13 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   let bsChecked = ''; // ID joueur vérifié (Blood Strike, Free Fire ou PUBG) ; le serveur l'impose aussi à l'achat
   // Free Fire, Blood Strike et PUBG : état de la vérification automatique ('', 'load', 'ok', 'err')
   let ffState = '', ffMsg = '', ffName = '', ffRetry = false, ffTimer = null, ffSeq = 0;
-  const close = () => { clearTimeout(ffTimer); document.removeEventListener('keydown', onKey); leave(); };
+  const close = () => { clearTimeout(ffTimer); document.removeEventListener('keydown', onKey); window.removeEventListener(BAL_EVENT, onBal); window.removeEventListener(CLOSE_EVENT, close); leave(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
+  // Solde chargé (ou rechargé) après l'ouverture de la page : on met l'affichage à jour.
+  const onBal = () => { if ($('nboPay')) paint(); };
+  window.addEventListener(BAL_EVENT, onBal);
+  window.addEventListener(CLOSE_EVENT, close);
 
   const title = isGift ? esc(service.name) : isFF ? 'Free Fire Automatique' : `Recharger ${esc(service.name)}`;
   const targetLabel = needsId ? `ID joueur ${gameName}` : cfg.label;
@@ -372,7 +381,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     } else $('nboPrice').textContent = Number.isFinite(n) && n > 0 ? htg(n) : '—';
     root.querySelectorAll('[data-amt]').forEach(b => b.classList.toggle('sel', !packMode && Number(b.dataset.amt) === n));
     root.querySelectorAll('[data-pack]').forEach(b => b.classList.toggle('sel', packMode && b.dataset.pack === packCode));
-    $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
+    $('nboBal').textContent = bal === undefined ? 'Solde : …' : bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
     const hint = $('nboHint');
     if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${htg(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
     else hint.hidden = true;
