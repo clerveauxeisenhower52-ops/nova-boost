@@ -5,6 +5,15 @@ import { createAuthClient } from '@neon/neon-js/auth';
 import { AUTH_BASE_URL } from './config.js';
 import { askForm } from './live.js';
 
+// Neon Auth ne gère pas encore le changement d'adresse e-mail : on masque la ligne « Modifier l'e-mail »
+// de Mon compte (son texte provisoire contient « adresse e-mail »).
+if (typeof document !== 'undefined' && !document.getElementById('nb-hide-email-row')) {
+  const st = document.createElement('style');
+  st.id = 'nb-hide-email-row';
+  st.textContent = '.account-row[data-info*="adresse e"]{display:none!important}';
+  document.head.append(st);
+}
+
 let client;
 const authClient = () => client || (client = createAuthClient(AUTH_BASE_URL));
 
