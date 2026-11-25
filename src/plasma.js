@@ -5,7 +5,7 @@
 // Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
 import { keccak_256 } from '@noble/hashes/sha3';
 import { api, esc, htg, messageFor } from './live.js';
-import { injectStyle, ensurePin, authorizePurchase } from './order.js';
+import { injectStyle, ensurePin, authorizePurchase, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
 
 const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
 const USDT_RE = /^\d{1,4}(\.\d{1,2})?$/;
@@ -60,14 +60,16 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     const s = document.createElement('style'); s.id = 'nbp-style'; s.textContent = CSS; document.head.append(s);
   }
   const root = document.createElement('div');
-  root.className = 'nbo nbo-scroll';
-  document.body.append(root);
-  const prevOverflow = document.body.style.overflow;
-  document.body.style.overflow = 'hidden';
+  root.className = 'nbo';
+  const leave = openPage(root, service.code);
   let cfg = null, usdt = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
-  const close = () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; root.remove(); };
+  const close = () => { document.removeEventListener('keydown', onKey); window.removeEventListener(BAL_EVENT, onBal); window.removeEventListener(CLOSE_EVENT, close); leave(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
+  // Solde chargé (ou rechargé) après l'ouverture de la page : on met l'affichage à jour.
+  const onBal = () => { if ($('nboPay')) paint(); };
+  window.addEventListener(BAL_EVENT, onBal);
+  window.addEventListener(CLOSE_EVENT, close);
 
   root.innerHTML = `<div class="nbo-in">
     <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
@@ -125,7 +127,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       $('nbpTotU').textContent = usd(Math.round((q + fee) * 100) / 100);
       $('nbpTotal').textContent = whole(n);
     }
-    $('nboBal').textContent = bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
+    $('nboBal').textContent = bal === undefined ? 'Solde : …' : bal == null ? 'Solde : indisponible' : `Solde : ${htg(bal)}`;
     const hint = $('nboHint');
     if (bal != null && Number.isFinite(n) && n > bal) { hint.textContent = `Solde insuffisant : il te manque ${htg(n - bal)}. Ajoute des fonds pour continuer.`; hint.hidden = false; }
     else hint.hidden = true;
@@ -169,7 +171,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       if (again) again.onclick = () => { close(); openPlasma({ auth, service, getBalance, onPaid, onAddFunds }); };
     };
     view('pending');
-    root.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     (async () => {
       const started = Date.now();
       while (Date.now() - started < POLL_MAX_MS) {

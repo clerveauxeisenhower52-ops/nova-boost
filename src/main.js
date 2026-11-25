@@ -3,7 +3,7 @@ import { createAuthClient } from '@neon/neon-js/auth';
 import { AUTH_BASE_URL } from './config.js';
 import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
-import { openOrder } from './order.js';
+import { openOrder, openServiceAfterReload, BAL_EVENT, CLOSE_EVENT } from './order.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
 import { forgotPin } from './pin-reset-ui.js';
@@ -64,6 +64,7 @@ function closeAuth(){modal.classList.remove('open');}
 function setTab(tab){
   const protectedTabs=['orders','gifts','wallet','account','deposit','referral'];
   if(!currentUser&&protectedTabs.includes(tab)){pendingTab=tab;openAuth('login');return;}
+  window.dispatchEvent(new Event(CLOSE_EVENT)); // menu du bas touché pendant une commande : la page de commande se referme
   activeTab=tab;document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===(tab==='deposit'?'wallet':tab==='referral'?'account':tab)));
   render();window.scrollTo({left:0,top:0,behavior:'instant'});
   if(tab==='referral')growth.loadReferral(auth).then(()=>{if(activeTab==='referral')render();});
@@ -77,6 +78,7 @@ async function refreshAccount(){
   try{account=await live.loadAccount(auth);accountState='ready';accountError='';}
   catch(error){console.error('Compte Nova Boost non chargé :',error);account=null;accountState='error';accountError=String(error?.message||'inconnu');}
   render();
+  window.dispatchEvent(new Event(BAL_EVENT)); // page de commande ouverte : met à jour le solde affiché
 }
 const ORDER_STATUS={pending:['En attente','pending'],processing:['En cours','pending'],completed:['Terminée','done'],delivered:['Livrée','done'],cancelled:['Annulée','cancelled'],failed:['Échouée','cancelled'],refunded:['Remboursée','cancelled']};
 const TX_KIND={credit:['＋','deposit'],debit:['−','purchase'],refund:['↺','purchase'],transfer_in:['＋','transfer'],transfer_out:['➤','transfer'],withdrawal_hold:['⇥','withdrawal'],withdrawal_release:['↺','withdrawal'],adjustment:['★','bonus']};
@@ -132,13 +134,17 @@ const startPurchase=code=>{
   const service=services.find(s=>s.code===code);
   if(!service || !service.isActive || !service.canOrder){info('Les commandes sont temporairement suspendues sur cet environnement de test.');return;}
   if(!currentUser){openAuth('login');return;}
+  launchOrder(service);
+};
+// Solde pour la page de commande : undefined = encore en chargement (« … »), null = indisponible.
+function launchOrder(service){
   openOrder({
     auth,service,
-    getBalance:()=>accountState==='ready'&&account?.wallet?Number(account.wallet.balance_usd):null,
+    getBalance:()=>accountState==='ready'&&account?.wallet?Number(account.wallet.balance_usd):accountState==='loading'?undefined:null,
     onPaid:refreshAccount,
     onAddFunds:()=>setTab('wallet')
   });
-};
+}
 
 // Résultats de la recherche (cartes par catégorie). Mis à jour seuls pendant la saisie, sans redessiner la barre
 // de recherche : le clavier reste ouvert et le curseur ne saute pas.
@@ -148,6 +154,7 @@ function serviceResults(){
   return `${activeCategory==='all'||activeCategory==='finance'?section('finance','FINANCE ET CRYPTO'):''}${activeCategory==='all'||activeCategory==='games'?section('games','JEUX'):''}${activeCategory==='all'||activeCategory==='gift'?section('gift','GIFT CARD'):''}`;
 }
 // Statut « En attente » / « En cours » dans Mes commandes : point orange qui pulse (voir SEARCH_CSS, nb-st-*).
+// « ← Retour au portefeuille » : même flèche et même style que « ← Retour aux services » (deposit-back).
 // Barre de recherche comme sur Cash Boost : loupe à part (le curseur ne passe plus dessus), champ de type « search »
 // sans saisie automatique du navigateur (pas de noms ni de cartes proposés), touche Rechercher sur le clavier.
 const SEARCH_ICON='<svg class="nb-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
@@ -164,6 +171,7 @@ const SEARCH_CSS=`
 .nb-st-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#f5a524;animation:nb-st-pulse 1.4s ease-in-out infinite}
 @keyframes nb-st-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.6);opacity:.35}}
 @media (prefers-reduced-motion:reduce){.nb-st-dot{animation:none}}
+.deposit-page .deposit-back{color:#9db5d6;font-weight:400;font-size:14px}
 `;
 if(!document.getElementById('nb-search-style')){const st=document.createElement('style');st.id='nb-search-style';st.textContent=SEARCH_CSS;document.head.append(st);}
 function homePage(){return homeView({services,esc:escapeHtml}).replace('<section class="nbh-journey">',growth.trustSection(escapeHtml)+'<section class="nbh-journey">');}
@@ -180,7 +188,7 @@ function depositPage(){
   const ready=accountState==='ready'&&account?.wallet;
   const balance=ready?live.htg(account.wallet.balance_usd):'— HTG';
   return `<div class="page-shell deposit-page">
-    <button class="deposit-back" data-back-wallet>‹ Retour au portefeuille</button>
+    <button class="deposit-back" data-back-wallet>← Retour au portefeuille</button>
     <div class="eyebrow">Portefeuille · Dépôt</div>
     <h1 class="page-title">Ajouter des fonds</h1>
     <p class="sub">${depositsEnabled?'Recharge ton portefeuille avec MonCash ou NatCash. Le montant sera lu directement dans le SMS de paiement vérifié.':'Les dépôts sont temporairement suspendus sur cet environnement de test. Aucun paiement ne doit être envoyé pour tester cette page.'}</p>
@@ -387,6 +395,31 @@ function render(){
   document.getElementById('changePinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}changePin();});
   document.getElementById('forgotPinBtn')?.addEventListener('click',()=>{if(!currentUser){openAuth('login');return;}forgotPin(auth,info);});
 }
+// Après un rafraîchissement (« tirer vers le bas ») sur une page de commande : la rouvre tout de suite, sans passer
+// par l'accueil, comme sur Cash Boost. Le solde affiche « … » le temps du chargement.
+// Ce qui avait été tapé (montant, adresse, ID) n'est pas gardé.
+let reopenedCode='';
+function reopenEarly(){
+  const code=openServiceAfterReload();
+  const service=services.find(s=>s.code===code);
+  if(service&&!document.querySelector('body > .nbo')){
+    reopenedCode=code;
+    activeTab='services';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='services'));render();
+    launchOrder(service);
+  }
+  // index.html a caché l'accueil avant le premier affichage (classe nbo-open sur <html>) ; la page de commande prend le relais.
+  document.documentElement.classList.remove('nbo-open');
+}
+// Une fois le catalogue et la session connus : si le service n'est pas disponible ou si personne n'est connecté,
+// la page rouverte est refermée et la page des services s'affiche.
+function checkReopened(){
+  if(!reopenedCode)return;
+  const service=services.find(s=>s.code===reopenedCode);
+  reopenedCode='';
+  if(service&&service.isActive&&service.canOrder&&currentUser)return;
+  window.dispatchEvent(new Event(CLOSE_EVENT));
+  try{sessionStorage.removeItem('nova_open_service');}catch(_){}
+}
 // Déconnexion : ce téléphone cesse d'abord de recevoir les notifications de ce compte.
 async function signOut(){await disablePush(auth).catch(()=>{});const {error}=await auth.signOut();if(error){info(error.message||'Déconnexion impossible.');return;}currentUser=null;account=null;accountState='idle';accountError='';live.clearSession();activeTab='home';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='home'));render();}
 document.querySelectorAll('.navitem').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
@@ -422,4 +455,4 @@ authForm.addEventListener('submit',async e=>{
 growth.captureReferralFromUrl();
 growth.loadPublicStats().then(()=>{if(activeTab==='home')render();});
 registerServiceWorker();
-(async()=>{accountState='loading';render();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;if(currentUser)refreshAccount();else{accountState='idle';render();}}catch(error){console.error('Session Nova Boost non restaurée :',error);}})();
+(async()=>{accountState='loading';render();reopenEarly();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;checkReopened();if(currentUser)refreshAccount();else{accountState='idle';render();window.dispatchEvent(new Event(BAL_EVENT));}}catch(error){console.error('Session Nova Boost non restaurée :',error);checkReopened();}})();
