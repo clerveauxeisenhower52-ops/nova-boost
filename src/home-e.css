@@ -1,0 +1,50 @@
+/* Page d'accueil Nova Boost (version E). Tout est limité à .nbe : les autres pages ne changent pas. */
+.nbe{margin:-24px -22px -26px;background:#eef2f8;color:#0c1222}
+.nbe button{font:inherit;cursor:pointer}
+.nbe h1,.nbe h2,.nbe p{margin:0}
+.nbe h2{font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-.6px}
+.nbe-hero{padding:48px 20px 44px;background:#080c18;color:#f6f8fd;display:flex;flex-direction:column;gap:18px}
+.nbe-hero h1{font-size:clamp(36px,11vw,52px);line-height:1.05;font-weight:800;letter-spacing:-1.6px}
+.nbe-hero h1 span{color:#2fc4f0}
+.nbe-hero p{font-size:16px;line-height:1.6;color:#bac4da}
+.nbe .nbe-main{min-height:54px;margin-top:8px;border:0;border-radius:14px;background:linear-gradient(90deg,#3b82f6,#19c6e6);color:#04101f;font-weight:800;font-size:15px}
+.nbe .nbe-second{min-height:52px;border:1px solid #465273;border-radius:14px;background:transparent;color:#f6f8fd;font-weight:700;font-size:15px}
+.nbe-univers{padding:36px 16px 0;display:flex;flex-direction:column;gap:12px}
+.nbe-univers>h2,.nbe-steps>h2{text-align:center}
+.nbe-univers>p{margin-bottom:8px;font-size:14px;text-align:center;color:#4c566f}
+.nbe .nbe-card{display:flex;gap:14px;align-items:flex-start;width:100%;padding:18px;border:0;border-radius:20px;background:#fff;color:#0c1222;text-align:left}
+.nbe-icon{width:50px;height:50px;flex:none;border-radius:15px;background:#e4efff;color:#1458c8;display:flex;align-items:center;justify-content:center}
+.nbe-icon svg{width:26px;height:26px}
+.nbe-card-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.nbe-card-text b{font-size:17px}
+.nbe-card-text small{font-size:13px;line-height:1.5;color:#4c566f}
+.nbe-card-text i{font-style:normal;font-size:13px;font-weight:700;color:#1458c8}
+.nbe-steps{margin-top:36px;padding:34px 16px;background:#fff;display:flex;flex-direction:column;gap:22px}
+.nbe-step{display:flex;gap:14px}
+.nbe-step>b{width:44px;flex:none;font-size:28px;font-weight:800;color:#1458c8}
+.nbe-step div{font-size:14px;line-height:1.5;color:#4c566f}
+.nbe-step strong{display:block;font-size:16px;color:#0c1222}
+.nbe-why-e{padding:34px 16px;display:flex;flex-direction:column;gap:14px}
+.nbe-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nbe-grid div{padding:16px;border-radius:16px;background:#fff;font-size:12px;line-height:1.5;color:#4c566f}
+.nbe-grid b{display:block;margin-bottom:6px;font-size:14px;color:#0c1222}
+.nbe-catalog{padding:30px 16px;background:#e2e8f2;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.nbe .nbe-catalog h2{font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#414b63}
+.nbe-cloud{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.nbe-cloud span{padding:10px 14px;border-radius:20px;background:#fff;font-size:13px;font-weight:600;color:#26304a}
+.nbe .nbe-link{min-height:44px;border:0;background:transparent;color:#1458c8;font-weight:700;font-size:14px}
+.nbe-faq{padding:34px 16px;display:flex;flex-direction:column;gap:10px}
+.nbe-faq h2{margin-bottom:4px}
+.nbe-faq details{border-radius:14px;padding:0 16px;background:#fff}
+.nbe-faq summary{padding:16px 0;font-size:14px;font-weight:700;cursor:pointer}
+.nbe-faq details p{margin:0 0 16px;font-size:13px;line-height:1.55;color:#4c566f}
+.nbe-footer{padding:32px 20px;background:#080c18;color:#f6f8fd;display:flex;flex-direction:column;gap:22px}
+.nbe-footer-brand{display:flex;flex-direction:column;gap:8px}
+.nbe-footer-brand b{font-size:18px;font-weight:800}
+.nbe-footer-brand span{font-size:13px;line-height:1.6;color:#aab5cd}
+.nbe-footer-brand a{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#6fd3f4;text-decoration:none}
+.nbe-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.nbe-cols>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:13px}
+.nbe .nbe-cols button{min-height:36px;padding:0;border:0;background:transparent;color:#aab5cd;font-size:13px}
+.nbe-footer>small{font-size:12px;color:#8793ae}
+@media(max-width:520px){.nbe{margin:-22px -23px -24px}}
