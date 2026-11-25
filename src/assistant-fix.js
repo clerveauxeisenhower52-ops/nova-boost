@@ -1,3 +1,5 @@
+import './password-change.js';
+
 // Bouton d'assistant Nova : plus petit, toujours visible (il ne glisse plus hors de l'écran pendant le défilement)
 // et sans halo bleu autour. Ces règles passent après celles de assistant.js (sélecteurs plus précis).
 if (typeof document !== 'undefined' && !document.getElementById('nba-fix-style')) {
