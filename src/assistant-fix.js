@@ -10,3 +10,13 @@ if (typeof document !== 'undefined' && !document.getElementById('nba-fix-style')
 `;
   document.head.append(st);
 }
+
+// Croix de fermeture : quand le clavier est ouvert, toucher la croix retirait d'abord le focus du champ,
+// le panneau redescendait et le doigt n'était plus sur la croix, donc le clic n'arrivait jamais.
+// On empêche ce changement de focus (comme pour « Envoyer » et « Kreyòl ») pour que la croix ferme bien le panneau.
+if (typeof document !== 'undefined' && !window.__nbaCloseFix) {
+  window.__nbaCloseFix = true;
+  ['pointerdown', 'mousedown'].forEach(ev => document.addEventListener(ev, e => {
+    if (e.target && e.target.closest && e.target.closest('#nba-close')) e.preventDefault();
+  }, true));
+}
