@@ -5,10 +5,11 @@ import './admin.js';
 import './card-photos.js';
 
 const svg = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+// 4e valeur = catégorie à ouvrir dans l'onglet Services (mêmes valeurs que les pastilles : games, gift, finance, all).
 const UNIVERS = [
-  ['Jeux &amp; gaming', 'Free Fire, PUBG Mobile, Blood Strike', svg('<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/>')],
-  ['Cartes cadeaux', 'Netflix, Apple, Nintendo eShop USA', svg('<path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 3 12 7c2-4 5-4 5-2.5S15 7 12 7"/>')],
-  ['Finance &amp; crypto', 'Plasma One, Pocket Option', svg('<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>')]
+  ['Jeux &amp; gaming', 'Free Fire, PUBG Mobile, Blood Strike', svg('<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/>'), 'games'],
+  ['Cartes cadeaux', 'Netflix, Apple, Nintendo eShop USA', svg('<path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 3 12 7c2-4 5-4 5-2.5S15 7 12 7"/>'), 'gift'],
+  ['Finance &amp; crypto', 'Plasma One, Pocket Option', svg('<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'), 'finance']
 ];
 const WHATSAPP = 'https://wa.me/50942931424';
 
@@ -36,6 +37,21 @@ if (typeof document !== 'undefined' && !document.getElementById('nbh-card-style'
   document.head.append(st);
 }
 
+// Boutons de l'accueil avec data-cat : après l'ouverture de l'onglet Services (data-go), on active la pastille
+// de la catégorie voulue. La catégorie est lue en phase de capture, avant que la page ne soit redessinée.
+if (typeof document !== 'undefined' && !window.__nbhCatNav) {
+  window.__nbhCatNav = true;
+  document.addEventListener('click', e => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-cat]') : null;
+    if (!el) return;
+    const cat = el.getAttribute('data-cat');
+    setTimeout(() => {
+      const chip = document.querySelector(`.chip[data-category="${cat}"]`);
+      if (chip) chip.click();
+    }, 0);
+  }, true);
+}
+
 // Une carte de service (utilisée dans l’onglet Services).
 export function serviceRow(s, esc) {
   const canOrder = s.isActive && s.canOrder === true;
@@ -50,13 +66,13 @@ export function homePage({ services, esc }) {
     const name = s.name.replace(/ Card USD$/, '').replace(/ Gift Card$/, '');
     return `<span>${esc(name)}${loaded && !s.isActive ? ' · <b>Bientôt</b>' : ''}</span>`;
   }).join('');
-  const univers = UNIVERS.map(([title, examples, icon]) => `<button type="button" class="nbe-card" data-go="services"><span class="nbe-icon">${icon}</span><span class="nbe-card-text"><b>${title}</b><small>${examples}</small><i>Découvrir →</i></span></button>`).join('');
+  const univers = UNIVERS.map(([title, examples, icon, cat]) => `<button type="button" class="nbe-card" data-go="services" data-cat="${cat}"><span class="nbe-icon">${icon}</span><span class="nbe-card-text"><b>${title}</b><small>${examples}</small><i>Découvrir →</i></span></button>`).join('');
   return `<div class="nbe">
 
 <section class="nbe-hero">
   <h1>Tout ton monde <span>numérique</span> au même endroit.</h1>
   <p>Recharges de jeux, cartes cadeaux, finance et crypto, avec le suivi de tes commandes.</p>
-  <button type="button" class="nbe-main" data-go="services">Explorer Nova Boost →</button>
+  <button type="button" class="nbe-main" data-go="services" data-cat="all">Explorer Nova Boost →</button>
   <button type="button" class="nbe-second" data-go="wallet">Voir mon portefeuille</button>
 </section>
 
@@ -86,7 +102,7 @@ export function homePage({ services, esc }) {
 <section class="nbe-catalog">
   <h2>Dans le catalogue</h2>
   <div class="nbe-cloud">${catalog}</div>
-  <button type="button" class="nbe-link" data-go="services">Parcourir le catalogue →</button>
+  <button type="button" class="nbe-link" data-go="services" data-cat="all">Parcourir le catalogue →</button>
 </section>
 
 <section class="nbe-faq">
@@ -100,7 +116,7 @@ export function homePage({ services, esc }) {
 <footer class="nbe-footer">
   <div class="nbe-footer-brand"><b>NOVA BOOST</b><span>Tes services numériques réunis dans un espace simple et organisé.</span><a href="${WHATSAPP}" target="_blank" rel="noopener">WhatsApp : +509 4293 1424</a></div>
   <div class="nbe-cols">
-    <div><b>Services</b><button type="button" data-go="services">Jeux &amp; gaming</button><button type="button" data-go="services">Cartes cadeaux</button><button type="button" data-go="services">Finance &amp; crypto</button></div>
+    <div><b>Services</b><button type="button" data-go="services" data-cat="games">Jeux &amp; gaming</button><button type="button" data-go="services" data-cat="gift">Cartes cadeaux</button><button type="button" data-go="services" data-cat="finance">Finance &amp; crypto</button></div>
     <div><b>Compte</b><button type="button" data-go="account">Mon compte</button><button type="button" data-go="wallet">Portefeuille</button><button type="button" data-go="orders">Commandes</button></div>
   </div>
   <small>Nova Boost · Ton univers digital.</small>
