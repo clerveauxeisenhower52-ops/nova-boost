@@ -3,6 +3,7 @@ import './home-e.css';
 import './extras.js';
 import './admin.js';
 import './card-photos.js';
+import './assistant-fix.js';
 
 const svg = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 // 4e valeur = catégorie à ouvrir dans l'onglet Services (mêmes valeurs que les pastilles : games, gift, finance, all).
