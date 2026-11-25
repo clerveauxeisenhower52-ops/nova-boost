@@ -13,6 +13,7 @@ const UNIVERS = [
   ['Finance &amp; crypto', 'Plasma One, Pocket Option', svg('<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'), 'finance']
 ];
 const WHATSAPP = 'https://wa.me/50942931424';
+const SEARCH_ICON = '<svg class="nbe-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 
 // Services en grille de cartes (2 colonnes) : toute la carte s'ouvre au toucher, sans bouton « Commander ».
 // Le nom est écrit en bas de la carte ; une pastille en haut indique « Auto » ou « Bientôt ».
@@ -30,6 +31,13 @@ const CARD_CSS = `
 .nbh-card.service-art:disabled{cursor:not-allowed}
 .nbh-card.service-art:disabled .art-symbol{opacity:.4}
 @media(min-width:700px){.nbh-list.nbh-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.nbe-eyebrow{margin:0 0 14px;font-size:15px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#f3f4f7}
+.nbe-search{position:relative;display:block;margin:26px 0 0}
+.nbe-search-input{display:block;width:100%;height:58px;margin:0;padding:0 18px 0 52px;border:0;border-radius:18px;background:#f3f3f4;color:#111827;font:inherit;font-size:16px;-webkit-appearance:none;appearance:none;outline:none;box-sizing:border-box}
+.nbe-search-input::placeholder{color:#8e96a8}
+.nbe-search-input:focus{box-shadow:0 0 0 2px #3986f6}
+.nbe-search-input::-webkit-search-cancel-button,.nbe-search-input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.nbe-search-icon{position:absolute;left:19px;top:50%;width:20px;height:20px;transform:translateY(-50%);color:#8e96a8;pointer-events:none}
 `;
 if (typeof document !== 'undefined' && !document.getElementById('nbh-card-style')) {
   const st = document.createElement('style');
@@ -53,6 +61,26 @@ if (typeof document !== 'undefined' && !window.__nbhCatNav) {
   }, true);
 }
 
+// Recherche de l'accueil : à la validation (touche Rechercher du clavier), ouvre l'onglet Services sur « Tout »
+// avec le texte tapé déjà dans la barre de recherche des services.
+if (typeof document !== 'undefined' && !window.__nbeSearchNav) {
+  window.__nbeSearchNav = true;
+  document.addEventListener('submit', e => {
+    const form = e.target;
+    if (!form || !form.classList || !form.classList.contains('nbe-search')) return;
+    e.preventDefault();
+    const q = (form.querySelector('input')?.value || '').trim();
+    document.querySelector('.navitem[data-tab="services"]')?.click();
+    document.querySelector('.chip[data-category="all"]')?.click();
+    const field = document.getElementById('serviceSearch');
+    if (field) {
+      field.value = q;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+  }, true);
+}
+
 // Une carte de service (utilisée dans l’onglet Services).
 export function serviceRow(s, esc) {
   const canOrder = s.isActive && s.canOrder === true;
@@ -71,10 +99,9 @@ export function homePage({ services, esc }) {
   return `<div class="nbe">
 
 <section class="nbe-hero">
+  <div class="nbe-eyebrow">Nova Boost</div>
   <h1>Tout ton monde <span>numérique</span> au même endroit.</h1>
-  <p>Recharges de jeux, cartes cadeaux, finance et crypto, avec le suivi de tes commandes.</p>
-  <button type="button" class="nbe-main" data-go="services" data-cat="all">Explorer Nova Boost →</button>
-  <button type="button" class="nbe-second" data-go="wallet">Voir mon portefeuille</button>
+  <form class="nbe-search" role="search" autocomplete="off">${SEARCH_ICON}<input class="nbe-search-input" id="homeSearch" name="nb-home-query" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Rechercher un service" placeholder="Rechercher un service…"></form>
 </section>
 
 <section class="nbe-univers">
