@@ -274,10 +274,9 @@ function accountPage(){
       ${row('referral','Parrainage','Inviter des amis et suivre les bonus','data-go="referral"','gold')}
       ${currentUser?row('logout','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')+row('login','Créer un compte','Ouvrir ton espace Nova Boost','data-auth="signup"')}
     </section>
-    <section class="account-security-note"><div class="account-security-heading"><span>${svg('<path d="m5 12 4 4L19 6"/>')}</span><strong>Sécurité du compte</strong></div><p>Les fonctions sensibles et les opérations financières sont vérifiées côté serveur et restent désactivées tant que le backend n’est pas validé.</p></section>
   </div>`;
 }
-// « Connexion rapide » et « Réglages » retirés de Mon compte (demande du propriétaire, novembre 2026).
+// « Connexion rapide », « Réglages » et l'encadré « Sécurité du compte » retirés de Mon compte (demande du propriétaire, novembre 2026).
 // Texte de la ligne « Notifications sur ce téléphone » selon l'état réel de ce navigateur.
 function refreshPushRow(){pushState().then(state=>{const el=document.querySelector('#pushBtn .account-row-copy small');if(el)el.textContent=PUSH_LABEL[state]||PUSH_LABEL.off;});}
 function ordersPage(){return `<div class="page-shell"><div class="eyebrow">Historique</div><h1 class="page-title">Mes commandes</h1><p class="sub">Consulte le statut et le suivi de tes commandes.</p><div class="nb-filter"><button class="${orderFilter==='all'?'active':''}" data-order="all">Toutes</button><button class="${orderFilter==='pending'?'active':''}" data-order="pending">En attente</button><button class="${orderFilter==='done'?'active':''}" data-order="done">Terminées</button><button class="${orderFilter==='cancelled'?'active':''}" data-order="cancelled">Annulées</button></div><div class="nb-list">${orderList()}</div></div>`;}
