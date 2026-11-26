@@ -25,6 +25,11 @@ export default {
   ...worker,
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    // Page « Mot de passe oublié » : le site est une seule page, donc cette adresse renvoie l'accueil
+    // (l'écran de réinitialisation s'ouvre ensuite tout seul, voir src/forgot-password.js).
+    if ((path === '/forgot-password' || path === '/forgot-password/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      return env.ASSETS.fetch(new Request(new URL('/', request.url), request));
+    }
     if (path.startsWith('/api/service-image') || path.startsWith('/api/admin/service-image/')) {
       const r = await handleServiceImages(request, env, ctx);
       if (r) return r;
