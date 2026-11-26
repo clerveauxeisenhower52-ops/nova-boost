@@ -155,6 +155,10 @@ function requireFinancialOps(env) {
   if (env.FINANCIAL_OPS_ENABLED !== 'true') throw new ApiError(503, 'operations_disabled');
 }
 
+function requireWithdrawalsEnabled(env) {
+  if (env.WITHDRAWALS_ENABLED !== 'true') throw new ApiError(503, 'withdrawals_disabled');
+}
+
 function requireDepositsEnabled(env) {
   if (env.DEPOSITS_ENABLED !== 'true') throw new ApiError(503, 'operations_disabled');
 }
@@ -437,6 +441,7 @@ async function route(request, env, url) {
   }
   if (path === '/api/withdraw' && method === 'POST') {
     requireFinancialOps(env);
+    requireWithdrawalsEnabled(env);
     const b = await readJson(request);
     const requestId = requireUuid(b.request_id);
     const auth = requireUuid(b.pin_authorization, 'pin_required');
