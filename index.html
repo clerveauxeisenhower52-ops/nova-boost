@@ -44,6 +44,8 @@ html.nbo-open .topbar,html.nbo-open #app{display:none}
 @media(prefers-reduced-motion:reduce){.splash-lockup{animation:none}}
 /* Logo Cash Boost en haut à gauche (même fichier que le site Cash Boost) */
 .brand-logo{display:block;height:48px;width:auto}
+/* Message de secours si le site ne s'affiche pas (voir le script avant main.js) */
+.nb-fallback{padding:28px 4px;text-align:center}.nb-fallback h1{font-family:Georgia,serif;font-size:28px;line-height:1.2;font-weight:500;margin:0 0 12px}.nb-fallback p{color:var(--muted);font-size:16px;margin:0 0 12px}.nb-fallback .nb-fallback-steps{color:var(--white);font-weight:700}.nb-fallback .wide-btn{margin-top:12px}.nb-fallback-details{margin-top:22px;text-align:left;color:var(--muted);font-size:12px;word-break:break-word}.nb-fallback-details summary{cursor:pointer}.nb-fallback-details p{font-size:12px;margin:8px 0 0}
 </style>
 <link rel="stylesheet" href="/src/prep-card.css">
 </head>
@@ -171,6 +173,75 @@ html.nbo-open .topbar,html.nbo-open #app{display:none}
   window.addEventListener('load',function(){loadComplete=true;},{once:true});
   window.addEventListener('resize',function(){paint(progress);});
   window.requestAnimationFrame(tick);
+})();
+</script>
+<script>
+// Filet de sécurité : si le site ne s'affiche pas (navigateur intégré de Facebook, etc.), on montre un message
+// clair au lieu d'une page vide. Si le site finit quand même par démarrer, main.js le remplace tout seul.
+(function(){
+  'use strict';
+  var errors=[];
+  function note(x){
+    try{
+      var m=String((x&&x.message)||x||'').slice(0,200);
+      if(m&&errors.length<3&&errors.indexOf(m)<0)errors.push(m);
+    }catch(_){}
+  }
+  window.addEventListener('error',function(e){
+    var t=e&&e.target;
+    note(e.message||('Chargement impossible : '+((t&&(t.src||t.href))||'')));
+  },true);
+  window.addEventListener('unhandledrejection',function(e){note(e.reason);});
+  function el(tag,cls,text){
+    var n=document.createElement(tag);
+    if(cls)n.className=cls;
+    if(text)n.textContent=text;
+    return n;
+  }
+  function show(){
+    var app=document.getElementById('app');
+    if(!app||app.children.length)return;
+    document.documentElement.classList.remove('nbo-open');
+    var splash=document.getElementById('bootSplash');
+    if(splash){splash.style.visibility='hidden';splash.style.pointerEvents='none';}
+    var box=el('div','nb-fallback');
+    box.setAttribute('role','alert');
+    box.appendChild(el('h1','','Le site ne s’est pas affiché'));
+    box.appendChild(el('p','','Ce navigateur (par exemple celui de Facebook) bloque une partie du site. Ouvre ce lien dans Chrome ou Safari.'));
+    box.appendChild(el('p','nb-fallback-steps','Touche ⋮ (ou ···) en haut de l’écran, puis « Ouvrir dans le navigateur ».'));
+    var retry=el('button','wide-btn primary','Réessayer');
+    retry.type='button';
+    retry.addEventListener('click',function(){location.reload();});
+    var copy=el('button','wide-btn','Copier le lien');
+    copy.type='button';
+    function done(ok){
+      copy.textContent=ok?'Lien copié ✓':'Copie impossible';
+      window.setTimeout(function(){copy.textContent='Copier le lien';},2000);
+    }
+    copy.addEventListener('click',function(){
+      var url=location.origin+'/';
+      try{
+        if(navigator.clipboard&&window.isSecureContext){
+          navigator.clipboard.writeText(url).then(function(){done(true);},function(){done(false);});
+        }else{
+          var f=document.createElement('textarea');
+          f.value=url;f.setAttribute('readonly','');f.style.cssText='position:fixed;opacity:0';
+          document.body.appendChild(f);f.select();
+          var ok=document.execCommand('copy');
+          f.remove();done(ok);
+        }
+      }catch(_){done(false);}
+    });
+    box.appendChild(retry);
+    box.appendChild(copy);
+    var details=el('details','nb-fallback-details');
+    details.appendChild(el('summary','','Détails techniques'));
+    details.appendChild(el('p','',errors.length?errors.join(' | '):'Aucune erreur capturée (le script n’a peut-être pas été chargé).'));
+    details.appendChild(el('p','',String(navigator.userAgent||'').slice(0,160)));
+    box.appendChild(details);
+    app.appendChild(box);
+  }
+  window.setTimeout(show,7000);
 })();
 </script>
 <script type="module" src="/src/main.js"></script>
