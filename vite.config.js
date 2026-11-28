@@ -19,8 +19,17 @@ const uuidFallback = () => ({
   transformIndexHtml: () => [{ tag: 'script', children: UUID_FALLBACK, injectTo: 'head' }]
 });
 
+// Le navigateur de Facebook peut annoncer un grand espace réservé en bas de l'écran : le menu devenait
+// trop haut et le bouton de discussion cachait « Compte ». On limite cet espace.
+const NAV_FIX = '.bottomnav{bottom:10px!important;padding-bottom:min(max(8px,env(safe-area-inset-bottom)),14px)!important}';
+
+const navFix = () => ({
+  name: 'nova-nav-fix',
+  transformIndexHtml: () => [{ tag: 'style', children: NAV_FIX, injectTo: 'head' }]
+});
+
 export default defineConfig({
-  plugins: [versionFile(), uuidFallback()],
+  plugins: [versionFile(), uuidFallback(), navFix()],
   build: {
     outDir: 'dist',
     emptyOutDir: true
