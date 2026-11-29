@@ -228,6 +228,20 @@ function depositPage(){
     <p class="deposit-warning">Important : les coordonnées de réception doivent être configurées et confirmées avant tout paiement. N'envoie pas d'argent à un numéro non vérifié.</p>
   </div>`;
 }
+// Stable automatic avatar assignment: the same account always gets the same portrait.
+function automaticAvatarPosition(user){
+  const identity=String(user?.id||user?.user?.id||user?.email||user?.name||'nova-guest');
+  let hash=2166136261;
+  for(let i=0;i<identity.length;i++){hash^=identity.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  const index=(hash>>>0)%100;
+  const column=index%10,row=Math.floor(index/10);
+  return {column,row,x:(column/9)*100,y:(row/9)*100};
+}
+function automaticAvatarMarkup(user){
+  const p=automaticAvatarPosition(user);
+  return '<div class="account-avatar account-avatar-auto" role="img" aria-label="Avatar du compte" style="background-position:'+p.x+'% '+p.y+'%"></div>';
+}
+
 function accountPage(){
   const email=currentUser?.email||'',name=currentUser?.name||email.split('@')[0]||'Mon compte';
   const ready=accountState==='ready'&&account;
@@ -252,7 +266,7 @@ function accountPage(){
     <div class="eyebrow">Compte</div><h1 class="page-title">Mon compte</h1>
     <p class="sub">Gère tes informations personnelles et la sécurité de ton espace.</p>
     <section class="account-profile">
-      <div class="account-avatar">${escapeHtml(initials(name))}</div>
+      ${automaticAvatarMarkup(currentUser)}
       <div class="account-profile-copy"><h2>${escapeHtml(name)}</h2><p>${escapeHtml(email)}</p><span class="account-status"><i></i> Espace Nova Boost</span></div>
     </section>
     <div class="account-overview">
