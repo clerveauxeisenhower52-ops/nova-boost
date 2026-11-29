@@ -23,13 +23,14 @@ const CSS = `
 .nb-fete.out{animation:nb-fete-out .4s ease both}
 @keyframes nb-fete-in{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes nb-fete-out{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-12px)}}
-.wide-btn.primary,.nbo-pay{background:linear-gradient(100deg,#c62839,#168a4a)!important;color:#fff!important}
+.wide-btn.primary,.nbo-pay,.nbe-main{background:linear-gradient(100deg,#c62839,#168a4a)!important;color:#fff!important}
 .bottomnav{border-color:#c6283955!important;box-shadow:0 10px 30px #0009,0 0 18px #168a4a33!important}
 .nb-hat{position:absolute;left:22%;top:-4%;width:50%;height:auto;transform:rotate(-8deg);pointer-events:none}
 @media(prefers-reduced-motion:reduce){.nb-garland{animation:none}.nb-fete{animation:none}}
 `;
 
-const GARLAND = '<svg viewBox="0 0 96 22" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs><pattern id="nbg" width="96" height="22" patternUnits="userSpaceOnUse"><path d="M0 3Q12 13 24 3T48 3T72 3T96 3" fill="none" stroke="#2e3b2e" stroke-width="1.6"/><circle cx="12" cy="11" r="4" fill="#ef4444"/><circle cx="36" cy="11" r="4" fill="#facc15"/><circle cx="60" cy="11" r="4" fill="#22c55e"/><circle cx="84" cy="11" r="4" fill="#3b82f6"/></pattern></defs><rect width="96" height="22" fill="url(#nbg)"/></svg>';
+// Pas de viewBox : le motif est dessiné en pixels (une ampoule tous les 24 px), il ne doit pas être agrandi.
+const GARLAND = '<svg width="100%" height="22" aria-hidden="true"><defs><pattern id="nbg" width="96" height="22" patternUnits="userSpaceOnUse"><path d="M0 3Q12 13 24 3T48 3T72 3T96 3" fill="none" stroke="#3d5a3d" stroke-width="1.6"/><circle cx="12" cy="11" r="4" fill="#ef4444"/><circle cx="36" cy="11" r="4" fill="#facc15"/><circle cx="60" cy="11" r="4" fill="#22c55e"/><circle cx="84" cy="11" r="4" fill="#3b82f6"/></pattern></defs><rect width="100%" height="22" fill="url(#nbg)"/></svg>';
 
 const HAT = '<svg class="nb-hat" viewBox="0 0 64 48" aria-hidden="true"><path d="M6 40Q10 8 36 6Q46 5 50 14Q58 30 58 40Z" fill="#d62839"/><rect x="2" y="36" width="60" height="11" rx="5.5" fill="#fff"/><circle cx="52" cy="8" r="6" fill="#fff"/></svg>';
 
