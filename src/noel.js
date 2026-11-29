@@ -29,7 +29,7 @@ const CSS = `
 .wide-btn.primary,.nbo-pay,.nbe-main{background:linear-gradient(100deg,#c62839,#168a4a)!important;color:#fff!important}
 .bottomnav{border-color:#c6283955!important;box-shadow:0 10px 30px #0009,0 0 18px #168a4a33!important}
 .nb-logo{position:relative;display:inline-block;line-height:0}
-.nb-logo-hat{position:absolute;left:-6%;top:-17%;width:40%;height:auto;transform:rotate(-24deg);pointer-events:none;filter:drop-shadow(0 1px 1px #0008)}
+.nb-logo-hat{position:absolute;left:-9%;top:-14%;width:49%;height:auto;transform:rotate(-22deg);pointer-events:none;filter:drop-shadow(0 1px 1px #0008)}
 .nb-hat{position:absolute;left:22%;top:-4%;width:50%;height:auto;transform:rotate(-8deg);pointer-events:none}
 @media(prefers-reduced-motion:reduce){.nb-garland .nb-lamps{animation:none}.nb-fete{animation:none}}
 `;
@@ -128,7 +128,13 @@ const HAT = '<svg class="nb-hat" viewBox="0 0 64 48" aria-hidden="true"><path d=
 
 // Bonnet posé sur le « C » du logo en haut à gauche. Le fichier du logo n'est pas modifié : après les fêtes,
 // le bonnet disparaît avec le reste du décor. Tout est en pourcentage, pour suivre la taille du logo.
-const LOGO_HAT = '<svg class="nb-logo-hat" viewBox="0 0 100 76" aria-hidden="true"><path d="M32 62C32 42 40 28 25 31C16 33 13 41 13 50L5 48C3 24 27 5 55 7C78 9 91 31 94 62Z" fill="#d62839"/><path d="M62 14C76 22 83 40 85 60L94 62C91 36 80 17 62 14Z" fill="#a81d2d"/><rect x="24" y="57" width="76" height="16" rx="8" fill="#fff"/><circle cx="10" cy="53" r="9.500" fill="#fff"/></svg>';
+const FUR = '<g fill="url(#nbh-fur)"><circle cx="36" cy="70" r="9"/><circle cx="46" cy="69" r="9.5"/><circle cx="56" cy="70" r="9"/><circle cx="66" cy="68.5" r="9.5"/><circle cx="76" cy="70" r="9"/><circle cx="86" cy="69" r="9.5"/><circle cx="96" cy="70" r="9"/><circle cx="106" cy="70" r="8.5"/></g>';
+const HOLLY = '<g transform="translate(84 67)"><g fill="#1f8a4c" stroke="#0f5c31" stroke-width=".8"><path d="M0 0Q3 -6 7 -4Q8 -9 13 -7Q15 -11 22 -8Q18 -5 19 -1Q14 -1 13 3Q8 1 6 4Q4 1 0 0Z" transform="rotate(-18)"/><path d="M0 0Q3 -6 7 -4Q8 -9 13 -7Q15 -11 22 -8Q18 -5 19 -1Q14 -1 13 3Q8 1 6 4Q4 1 0 0Z" transform="rotate(196)"/></g><g fill="#e0263c" stroke="#8f1020" stroke-width=".7"><circle cx="-1" cy="-2.5" r="3.8"/><circle cx="4.500" cy="1" r="3.8"/><circle cx="-2.500" cy="3.500" r="3.8"/></g><g fill="#fff" opacity=".8"><circle cx="-2.200" cy="-3.700" r="1"/><circle cx="3.300" cy="-.200" r="1"/><circle cx="-3.700" cy="2.300" r="1"/></g></g>';
+const LOGO_HAT = '<svg class="nb-logo-hat" viewBox="0 0 120 84" aria-hidden="true"><defs><linearGradient id="nbh-red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5560"/><stop offset=".5" stop-color="#d81f33"/><stop offset="1" stop-color="#8e0f1f"/></linearGradient><radialGradient id="nbh-fur" cx=".35" cy=".3" r=".8"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#c9d3e3"/></radialGradient></defs>'
+  + '<path d="M38 68C39 50 44 36 33 34C23 33 18 43 18 55L9 53C6 28 31 6 64 7C91 9 104 36 106 68Z" fill="url(#nbh-red)"/>'
+  + '<path d="M33 34C45 30 58 33 68 44C58 40 47 40 42 45C42 39 39 35 33 34Z" fill="#8e0f1f" opacity=".65"/>'
+  + '<path d="M25 27C35 15 50 11 64 13" fill="none" stroke="#ff8a90" stroke-width="3.500" stroke-linecap="round" opacity=".7"/>'
+  + FUR + '<g fill="url(#nbh-fur)"><circle cx="15" cy="60" r="9"/><circle cx="10" cy="55" r="6"/><circle cx="20" cy="54" r="6"/><circle cx="8" cy="63" r="5.5"/><circle cx="14" cy="68" r="5.5"/><circle cx="22" cy="65" r="5.5"/><circle cx="23" cy="59" r="5"/></g>' + HOLLY + '</svg>';
 
 function logoHat() {
   const logo = document.querySelector('.topbar .brand-logo');
