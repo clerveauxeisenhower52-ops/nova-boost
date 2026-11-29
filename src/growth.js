@@ -97,7 +97,7 @@ export function referralPage(esc) {
     ${apply}
     <h2 class="section-title">Comment ça marche</h2>
     <div class="nbr-steps">
-      <div><b>1</b><p>Ton ami crée son compte Nova Boost et saisit ton code dans Compte › Parrainage, avant son premier dépôt.</p></div>
+      <div><b>1</b><p>Ton ami crée son compte Cash Boost et saisit ton code dans Compte › Parrainage, avant son premier dépôt.</p></div>
       <div><b>2</b><p>À chaque dépôt MonCash ou NatCash vérifié de ton filleul, ${esc(rate)} % du montant t’est versé.</p></div>
       <div><b>3</b><p>Le bonus apparaît dans ton historique (« Bonus parrainage »). Le compte du filleul n’est jamais débité.</p></div>
     </div>
@@ -115,8 +115,9 @@ export function bindReferral(app, auth, rerender) {
   app.querySelector('#refShare')?.addEventListener('click', async e => {
     const code = e.currentTarget.dataset.code;
     const url = `${location.origin}/?ref=${encodeURIComponent(code)}`;
-    const text = `Rejoins-moi sur Nova Boost avec mon code ${code} : ${url}`;
-    if (navigator.share) { try { await navigator.share({ title: 'Nova Boost', text, url }); return; } catch { /* annulé */ } }
+    // Le lien est déjà dans le texte : on ne l'envoie pas aussi dans le champ « url », sinon WhatsApp l'affiche deux fois.
+    const text = `Rejoins-moi sur Cash Boost avec mon code ${code} : ${url}`;
+    if (navigator.share) { try { await navigator.share({ title: 'Cash Boost', text }); return; } catch { /* annulé */ } }
     copy(text, e.currentTarget);
   });
   const input = app.querySelector('#refCode');
@@ -196,7 +197,7 @@ export function openReviewDialog(auth, orderId, serviceName) {
 export let publicStats = null;
 export async function loadPublicStats() {
   try { const r = await fetch('/api/public/stats', { headers: { Accept: 'application/json' } }); if (r.ok) publicStats = await r.json(); }
-  catch (e) { console.warn('Statistiques Nova Boost indisponibles :', e); }
+  catch (e) { console.warn('Statistiques Cash Boost indisponibles :', e); }
   return publicStats;
 }
 
