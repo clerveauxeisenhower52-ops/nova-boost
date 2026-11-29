@@ -1,5 +1,5 @@
 // Décoration de Noël : neige (points et étoiles), guirlande lumineuse sous la barre du haut (lumières à tour de rôle,
-// boules et givre), bannière « Joyeuses fêtes », accents rouge et vert,
+// boules et givre), sapins en arrière-plan, bannière « Joyeuses fêtes », accents rouge et vert,
 // bonnet de Père Noël sur les avatars. Tout est en CSS/SVG (aucune image), léger pour les petits téléphones.
 // S'allume seule du 20 novembre au 6 janvier, chaque année, puis disparaît sans rien toucher.
 // Pour tester hors saison : ajouter ?noel=1 à l'adresse du site (?noel=0 pour forcer l'arrêt).
@@ -52,6 +52,59 @@ const LAMPS = [0, 1, 2].map(group => svgUrl(192, 22, BULBS.map(([x, y, c], i) =>
 
 // Flocon à six branches.
 const STAR = svgUrl(12, 12, '<path d="M6 .8V11.2M1.500 3.4L10.500 8.6M10.500 3.4L1.500 8.6" stroke="#fff" stroke-width="1.100" stroke-linecap="round"/>');
+
+// Sapins en arrière-plan : posés sur les côtés, toujours DERRIÈRE les textes, les cartes et les boutons.
+// Dessin de 100 × 160 : quatre étages aux bords arrondis, un peu de givre, un tronc. Les lumières sont à part
+// (même cadre, donc mêmes positions) pour pouvoir scintiller.
+const TIERS = [
+  'M50 8L72 46Q61 42 55 47Q50 42 45 47Q39 42 28 46Z',
+  'M50 30L80 78Q68 73 60 79Q50 73 40 79Q32 73 20 78Z',
+  'M50 56L88 110Q74 104 65 111Q50 104 35 111Q26 104 12 110Z',
+  'M50 84L96 144Q81 137 70 144Q50 136 30 144Q19 137 4 144Z'
+];
+const FROST = 'M28 46Q39 42 45 47M55 47Q61 42 72 46M20 78Q32 73 40 79M60 79Q68 73 80 78M12 110Q26 104 35 111M65 111Q74 104 88 110M4 144Q19 137 30 144M70 144Q81 137 96 144';
+const tree = (fill, alpha, frost) => svgUrl(100, 160,
+  `<g fill="${fill}" opacity="${alpha}"><rect x="45" y="138" width="10" height="20" rx="2"/>${TIERS.map(d => `<path d="${d}"/>`).join('')}</g>`
+  + `<path d="${FROST}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="${frost}"/>`);
+const lights = alpha => svgUrl(100, 160, [[50, 24, '#f3c64a'], [40, 40, '#e0485a'], [60, 66, '#f3c64a'], [36, 70, '#e0485a'], [66, 96, '#e0485a'], [30, 100, '#f3c64a'], [50, 92, '#f3c64a'], [74, 130, '#f3c64a'], [24, 132, '#e0485a'], [52, 124, '#e0485a']]
+  .map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="4.500" fill="${c}" opacity="${alpha * 0.35}"/><circle cx="${x}" cy="${y}" r="2" fill="${c}" opacity="${alpha}"/>`).join(''));
+
+const DARK = { tree: tree('#2f9c86', 0.26, 0.2), lights: lights(0.8) };
+const LIGHT = { tree: tree('#1f6b4f', 0.11, 0.7), lights: lights(0.45) };
+
+// Où placer les sapins : [position, largeur]. Ils débordent du bord pour laisser le milieu libre.
+const PLACES = {
+  '.nbe .nbe-hero': [DARK, [['right -46px top 8px', 130], ['left -52px bottom -6px', 120]]],
+  '.nbe .nbe-univers': [LIGHT, [['left -48px top 4px', 124], ['right -56px top 52%', 140]]],
+  '.nbe .nbe-steps': [LIGHT, [['right -40px top 40px', 132], ['left -62px bottom 0', 128]]],
+  '.nbe .nbe-why-e': [LIGHT, [['right -50px top -8px', 118]]],
+  '.nbe .nbe-catalog': [LIGHT, [['left -44px bottom -4px', 112], ['right -44px bottom -4px', 112]]],
+  '.nbe .nbe-faq': [LIGHT, [['right -52px bottom -8px', 126]]],
+  '.nbe .nbe-footer': [DARK, [['right -36px top 18px', 130]]],
+  // Les autres pages (fond sombre) : deux sapins fixes de chaque côté, au-dessus du menu du bas.
+  '.nb-sapins': [DARK, [['left -58px bottom 84px', 142], ['right -50px bottom 190px', 118]]]
+};
+
+const TREES_CSS = Object.entries(PLACES).map(([selector, [theme, places]]) => {
+  const layout = `background-repeat:no-repeat;background-position:${places.map(p => p[0]).join(',')};background-size:${places.map(p => `${p[1]}px ${p[1] * 1.6}px`).join(',')}`;
+  const images = url => places.map(() => url).join(',');
+  const host = selector === '.nb-sapins' ? '' : `${selector}{position:relative;isolation:isolate}`;
+  return `${host}
+${selector}::before,${selector}::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;${layout}}
+${selector}::before{background-image:${images(theme.tree)}}
+${selector}::after{background-image:${images(theme.lights)};animation:nb-glow 3.2s ease-in-out infinite}`;
+}).join('\n') + `
+.nb-sapins{position:fixed;inset:0;z-index:-1;pointer-events:none}
+@keyframes nb-glow{0%,100%{opacity:1}50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){${Object.keys(PLACES).map(s => `${s}::after`).join(',')}{animation:none}}
+`;
+
+function trees() {
+  const layer = document.createElement('div');
+  layer.className = 'nb-sapins';
+  layer.setAttribute('aria-hidden', 'true');
+  document.body.append(layer);
+}
 
 function garland() {
   const g = document.createElement('div');
@@ -113,8 +166,9 @@ function start() {
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const style = document.createElement('style');
   style.id = 'nb-noel-style';
-  style.textContent = CSS;
+  style.textContent = CSS + TREES_CSS;
   document.head.append(style);
+  trees();
   garland();
   snow(reduce);
   // La bannière attend la fin de l'écran de démarrage (ou 5 s au maximum).
