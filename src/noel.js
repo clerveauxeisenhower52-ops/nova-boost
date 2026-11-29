@@ -1,6 +1,6 @@
 // Décoration de Noël : neige (points et étoiles), guirlande lumineuse sous la barre du haut (lumières à tour de rôle,
 // boules et givre), sapins en arrière-plan, bannière « Joyeuses fêtes », accents rouge et vert,
-// bonnet de Père Noël sur les avatars. Tout est en CSS/SVG (aucune image), léger pour les petits téléphones.
+// bonnet de Père Noël sur le logo du haut et sur les avatars. Tout est en CSS/SVG (aucune image), léger pour les petits téléphones.
 // S'allume seule du 20 novembre au 6 janvier, chaque année, puis disparaît sans rien toucher.
 // Pour tester hors saison : ajouter ?noel=1 à l'adresse du site (?noel=0 pour forcer l'arrêt).
 
@@ -28,6 +28,8 @@ const CSS = `
 @keyframes nb-fete-out{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-12px)}}
 .wide-btn.primary,.nbo-pay,.nbe-main{background:linear-gradient(100deg,#c62839,#168a4a)!important;color:#fff!important}
 .bottomnav{border-color:#c6283955!important;box-shadow:0 10px 30px #0009,0 0 18px #168a4a33!important}
+.nb-logo{position:relative;display:inline-block;line-height:0}
+.nb-logo-hat{position:absolute;left:-6%;top:-17%;width:40%;height:auto;transform:rotate(-24deg);pointer-events:none;filter:drop-shadow(0 1px 1px #0008)}
 .nb-hat{position:absolute;left:22%;top:-4%;width:50%;height:auto;transform:rotate(-8deg);pointer-events:none}
 @media(prefers-reduced-motion:reduce){.nb-garland .nb-lamps{animation:none}.nb-fete{animation:none}}
 `;
@@ -124,6 +126,20 @@ function garland() {
 
 const HAT = '<svg class="nb-hat" viewBox="0 0 64 48" aria-hidden="true"><path d="M6 40Q10 8 36 6Q46 5 50 14Q58 30 58 40Z" fill="#d62839"/><rect x="2" y="36" width="60" height="11" rx="5.5" fill="#fff"/><circle cx="52" cy="8" r="6" fill="#fff"/></svg>';
 
+// Bonnet posé sur le « C » du logo en haut à gauche. Le fichier du logo n'est pas modifié : après les fêtes,
+// le bonnet disparaît avec le reste du décor. Tout est en pourcentage, pour suivre la taille du logo.
+const LOGO_HAT = '<svg class="nb-logo-hat" viewBox="0 0 100 76" aria-hidden="true"><path d="M32 62C32 42 40 28 25 31C16 33 13 41 13 50L5 48C3 24 27 5 55 7C78 9 91 31 94 62Z" fill="#d62839"/><path d="M62 14C76 22 83 40 85 60L94 62C91 36 80 17 62 14Z" fill="#a81d2d"/><rect x="24" y="57" width="76" height="16" rx="8" fill="#fff"/><circle cx="10" cy="53" r="9.500" fill="#fff"/></svg>';
+
+function logoHat() {
+  const logo = document.querySelector('.topbar .brand-logo');
+  if (!logo) return;
+  const box = document.createElement('span');
+  box.className = 'nb-logo';
+  logo.replaceWith(box);
+  box.append(logo);
+  box.insertAdjacentHTML('beforeend', LOGO_HAT);
+}
+
 function snow(reduce) {
   if (reduce) return;
   const layer = document.createElement('div');
@@ -170,6 +186,7 @@ function start() {
   document.head.append(style);
   trees();
   garland();
+  logoHat();
   snow(reduce);
   // La bannière attend la fin de l'écran de démarrage (ou 5 s au maximum).
   let shown = false;
