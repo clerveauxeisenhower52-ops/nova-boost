@@ -5,6 +5,8 @@
 // de la transaction ait sa propre limite de temps de calcul ; routes de taux et de suivi (/api/payout/…).
 // Même cron : recharge automatique du compte FazerCards (src/fazer-refill.js, port de fazercards-refill de Cash Boost).
 // Photos des cartes de services : lecture publique et envoi depuis l'espace admin (src/service-images.js).
+// Mode économie (src/wake-gate.js, éteint par défaut : ECONOMY_MODE) : les balayages ne réveillent plus la base Neon
+// quand rien ne se passe ; une écriture de client ouvre une fenêtre pendant laquelle tout tourne comme avant.
 import worker from './worker.js';
 import { sweepGiftCards } from './giftcards.js';
 import { sweepFreeFire, handleFreeFireValidate } from './freefire.js';
@@ -16,6 +18,7 @@ import { sweepPayouts } from './payout.js';
 import { handlePayoutApi } from './payout-api.js';
 import { sweepRefill } from './fazer-refill.js';
 import { handleServiceImages } from './service-images.js';
+import { shouldRunSweep, touchWake, wakesGate } from './wake-gate.js';
 
 export const PAYOUT_CRON = '*/2 * * * *';
 
@@ -25,6 +28,9 @@ export default {
   ...worker,
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    // Mode économie : une écriture de client (ou le suivi d'un envoi USDT) signale qu'il peut y avoir du travail.
+    // Sans effet, et sans toucher à KV, tant que ECONOMY_MODE n'est pas "true".
+    if (wakesGate(request.method, path)) ctx.waitUntil(touchWake(env));
     // Page « Mot de passe oublié » : le site est une seule page, donc cette adresse renvoie l'accueil
     // (l'écran de réinitialisation s'ouvre ensuite tout seul, voir src/forgot-password.js).
     if ((path === '/forgot-password' || path === '/forgot-password/') && (request.method === 'GET' || request.method === 'HEAD')) {
@@ -54,6 +60,8 @@ export default {
     return worker.fetch(request, env, ctx);
   },
   async scheduled(event, env, ctx) {
+    // Mode économie : si rien ne s'est passé récemment, ce passage est sauté sans réveiller la base.
+    if (!(await shouldRunSweep(env, event.cron === PAYOUT_CRON ? 'payout' : 'main'))) return;
     if (event.cron === PAYOUT_CRON) {
       // Envoi des USDT (Plasma One, Pocket Option), puis recharge automatique de FazerCards. La recharge ne passe
       // qu'après un passage d'envoi sans signature, pour rester dans la limite de temps de calcul.
