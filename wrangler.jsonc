@@ -39,9 +39,10 @@
     // Recharge automatique FazerCards (src/fazer-refill.js), comme Cash Boost. DRY_RUN = calcule et note sans rien
     // envoyer ; LIVE = envoi réel des USDT. Secret à ajouter par le propriétaire : FAZERCARDS_WALLET_KEY.
     "REFILL_MODE": "LIVE",
-    // Mode économie (src/wake-gate.js) : ÉTEINT. Passer à "true" pour que les balayages (cron) ne réveillent plus la base
-    // Neon quand rien ne se passe. Fenêtre ouverte par une écriture de client : 15 min ; balayage de secours : toutes les 20 min.
-    "ECONOMY_MODE": "false",
+    // Mode économie (src/wake-gate.js) : ALLUMÉ à la demande du propriétaire. Les balayages (cron) ne réveillent plus la base
+    // Neon quand rien ne se passe. Pour l'éteindre : "false". Fenêtre ouverte par une écriture de client : 15 min ;
+    // balayage de secours : toutes les 20 min.
+    "ECONOMY_MODE": "true",
     "ECONOMY_WAKE_MINUTES": "15",
     "ECONOMY_BACKUP_MINUTES": "20"
   },
