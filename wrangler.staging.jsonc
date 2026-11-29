@@ -17,8 +17,17 @@
     "PLASMA_AUTOPAY": "true",
     "PLASMA_AUTOPAY_APPROVED": "true",
     // Recharge automatique FazerCards (src/fazer-refill.js) : DRY_RUN = calcule sans rien envoyer ; LIVE = envoi réel.
-    "REFILL_MODE": "DRY_RUN"
+    "REFILL_MODE": "DRY_RUN",
+    // Mode économie (src/wake-gate.js) : ALLUMÉ à la demande du propriétaire, comme en production, pour que le site de test
+    // ne réveille plus la base Neon chaque minute. Pour l'éteindre : "false".
+    "ECONOMY_MODE": "true",
+    "ECONOMY_WAKE_MINUTES": "15",
+    "ECONOMY_BACKUP_MINUTES": "20"
   },
+  // Mémoire KV du mode économie du test (nom : nova-boost-staging-wake), séparée de celle de la production.
+  "kv_namespaces": [
+    { "binding": "WAKE", "id": "1a05f4a3260f4a82b4fd2b5bd44329ce" }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS"
