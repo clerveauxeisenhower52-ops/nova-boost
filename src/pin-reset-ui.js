@@ -3,6 +3,8 @@
 // Ce module reste importé par main.js. Il n'active plus pin-gate.js et cache les lignes « Code PIN du portefeuille »
 // et « PIN oublié ? » de l'onglet Compte. Les deux boutons restent dans la page, invisibles, parce que l'espace
 // admin (src/admin.js) place son bouton juste avant « Code PIN du portefeuille ».
+// Il charge aussi src/avatar.js (avatar personnage unique par client, page « Mon compte »), faute d'avoir touché main.js.
+import './avatar.js';
 
 if (typeof document !== 'undefined' && !document.getElementById('nb-no-pin-style')) {
   const style = document.createElement('style');
