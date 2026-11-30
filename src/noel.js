@@ -82,7 +82,9 @@ const PLACES = {
   '.nbe .nbe-faq': [LIGHT, [['right -52px bottom -8px', 126]]],
   '.nbe .nbe-footer': [DARK, [['right -36px top 18px', 130]]],
   // Les autres pages (fond sombre) : deux sapins fixes de chaque côté, au-dessus du menu du bas.
-  '.nb-sapins': [DARK, [['left -58px bottom 84px', 142], ['right -50px bottom 190px', 118]]]
+  // Celui de gauche est posé à 124 px du bas : son tronc ne touche plus le bord du menu du bas (avant, à 84 px,
+  // le bout du tronc dépassait juste au-dessus du menu et ressemblait à une trace bleue).
+  '.nb-sapins': [DARK, [['left -58px bottom 124px', 142], ['right -50px bottom 190px', 118]]]
 };
 
 const TREES_CSS = Object.entries(PLACES).map(([selector, [theme, places]]) => {
