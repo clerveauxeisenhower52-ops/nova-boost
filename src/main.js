@@ -79,7 +79,43 @@ async function refreshAccount(){
   catch(error){console.error('Compte Nova Boost non chargé :',error);account=null;accountState='error';accountError=String(error?.message||'inconnu');}
   render();
   window.dispatchEvent(new Event(BAL_EVENT)); // page de commande ouverte : met à jour le solde affiché
+  schedulePoll();
 }
+// Mise à jour automatique : tant qu'une commande, un dépôt ou un retrait est « En attente », le compte est relu
+// discrètement (sans écran de chargement) toutes les 5 s pendant 2 min, puis toutes les 15 s, 30 min au plus.
+// L'écran n'est redessiné que si quelque chose a changé ; rien n'est relu quand l'onglet est en arrière-plan.
+let pollTimer=0,pollStart=0,polling=false;
+function hasPending(){return accountState==='ready'&&!!account&&pendingCount()!=='0';}
+function accountKey(a){return JSON.stringify([(a?.orders||[]).map(o=>[o.id,o.status]),(a?.payments||[]).map(p=>[p.id,p.status]),(a?.withdrawals||[]).map(w=>[w.id,w.status]),a?.wallet?.balance_usd,a?.wallet?.unread_notifications,(a?.transactions||[]).length,(a?.gifts||[]).length]);}
+function stopPoll(){clearTimeout(pollTimer);pollTimer=0;pollStart=0;}
+function schedulePoll(){
+  clearTimeout(pollTimer);pollTimer=0;
+  if(!currentUser||!hasPending()){pollStart=0;return;}
+  if(!pollStart)pollStart=Date.now();
+  const elapsed=Date.now()-pollStart;
+  if(elapsed>30*60*1000)return;
+  pollTimer=setTimeout(pollAccount,elapsed<2*60*1000?5000:15000);
+}
+async function pollAccount(){
+  pollTimer=0;
+  if(polling||!currentUser||document.visibilityState!=='visible')return; // reprend quand l'onglet redevient visible
+  const user=currentUser;polling=true;
+  try{
+    const next=await live.loadAccount(auth);
+    if(currentUser!==user||accountState!=='ready')return; // déconnexion ou rechargement complet entre-temps
+    const changed=accountKey(next)!==accountKey(account);
+    account=next;
+    if(changed){
+      // Champ en cours de saisie (recherche, code de dépôt…) : on ne redessine pas la page, seulement le solde en haut.
+      const typing=app.contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+      if(typing){if(account?.wallet)headerBalance.textContent=live.htg(account.wallet.balance_usd);}else render();
+      window.dispatchEvent(new Event(BAL_EVENT));
+    }
+  }catch(error){console.warn('Mise à jour automatique du compte impossible :',error);}
+  finally{polling=false;}
+  schedulePoll();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&currentUser&&!pollTimer&&hasPending()){pollStart=0;pollAccount();}});
 const ORDER_STATUS={pending:['En attente','pending'],processing:['En cours','pending'],completed:['Terminée','done'],delivered:['Livrée','done'],cancelled:['Annulée','cancelled'],failed:['Échouée','cancelled'],refunded:['Remboursée','cancelled']};
 const TX_KIND={credit:['＋','deposit'],debit:['−','purchase'],refund:['↺','purchase'],transfer_in:['＋','transfer'],transfer_out:['➤','transfer'],withdrawal_hold:['⇥','withdrawal'],withdrawal_release:['↺','withdrawal'],adjustment:['★','bonus']};
 const TX_NEGATIVE=new Set(['debit','transfer_out','withdrawal_hold']);
@@ -419,7 +455,7 @@ function checkReopened(){
   try{sessionStorage.removeItem('nova_open_service');}catch(_){}
 }
 // Déconnexion : ce téléphone cesse d'abord de recevoir les notifications de ce compte.
-async function signOut(){await disablePush(auth).catch(()=>{});const {error}=await auth.signOut();if(error){info(error.message||'Déconnexion impossible.');return;}currentUser=null;account=null;accountState='idle';accountError='';live.clearSession();activeTab='home';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='home'));render();}
+async function signOut(){await disablePush(auth).catch(()=>{});const {error}=await auth.signOut();if(error){info(error.message||'Déconnexion impossible.');return;}stopPoll();currentUser=null;account=null;accountState='idle';accountError='';live.clearSession();activeTab='home';document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab==='home'));render();}
 document.querySelectorAll('.navitem').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 document.getElementById('closeModal').addEventListener('click',closeAuth);
 modal.addEventListener('click',e=>{if(e.target===modal)closeAuth();});
