@@ -1,10 +1,12 @@
 // Icônes PNG de l'application Cash Boost (écran d'accueil du téléphone) : /app-icon-192.png et /app-icon-512.png.
-// Elles sont dessinées par le Worker à partir du logo « CB » de public/icon.svg (même dessin, fond bleu nuit),
-// puis gardées en mémoire. Le logo occupe le centre de l'image : il reste entier quand Android l'arrondit en cercle.
+// Elles sont dessinées à partir du logo « CB » de public/icon.svg (même dessin, fond bleu nuit).
+// Le logo occupe le centre de l'image : il reste entier quand Android l'arrondit en cercle.
+// Les fichiers sont normalement créés à la construction du site (scripts/app-icons.mjs, dans public/) et servis
+// directement ; le dessin par le Worker n'est qu'un secours (gardé en mémoire), au cas où un fichier manquerait.
 const SIZES = { '/app-icon-192.png': 192, '/app-icon-512.png': 512 };
 const BG = [7, 19, 45]; // bleu nuit de l'icône Cash Boost
 const SCALE = 0.91, CX = 236.5, CY = 106.5; // centre du logo dans ses propres coordonnées (comme icon.svg)
-const SUB = 4; // sous-lignes par pixel (bords lissés)
+const SUB = 4; // sous-lignes par pixel (bords lissés) ; 16 pour les fichiers créés à la construction du site
 
 const cache = new Map();
 
@@ -22,7 +24,7 @@ function shapes(svg) {
 }
 
 // Couverture (0 à 1) de chaque pixel par une forme, avec bords lissés.
-function coverage(size, rings) {
+function coverage(size, rings, sub) {
   const k = (size / 512) * SCALE, ox = size / 2 - CX * k, oy = size / 2 - CY * k;
   const edges = [];
   for (const ring of rings) {
@@ -43,14 +45,14 @@ function coverage(size, rings) {
   };
   const xs = [];
   for (let y = 0; y < size; y++) {
-    for (let s = 0; s < SUB; s++) {
-      const sy = y + (s + 0.5) / SUB;
+    for (let s = 0; s < sub; s++) {
+      const sy = y + (s + 0.5) / sub;
       xs.length = 0;
       for (const [x1, y1, x2, y2] of edges) {
         if ((sy >= y1 && sy < y2) || (sy >= y2 && sy < y1)) xs.push(x1 + (sy - y1) * (x2 - x1) / (y2 - y1));
       }
       xs.sort((a, b) => a - b);
-      for (let i = 0; i + 1 < xs.length; i += 2) add(y * size, xs[i], xs[i + 1], 1 / SUB);
+      for (let i = 0; i + 1 < xs.length; i += 2) add(y * size, xs[i], xs[i + 1], 1 / sub);
     }
   }
   return cov;
@@ -80,11 +82,11 @@ async function deflate(data) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function drawIcon(size, svg) {
+export async function drawIcon(size, svg, sub = SUB) {
   const raw = new Uint8Array(size * (size * 3 + 1));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) raw.set(BG, y * (size * 3 + 1) + 1 + x * 3);
   for (const { color, rings } of shapes(svg)) {
-    const cov = coverage(size, rings);
+    const cov = coverage(size, rings, sub);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       const a = Math.min(1, cov[y * size + x]);
       if (a <= 0) continue;
