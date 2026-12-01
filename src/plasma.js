@@ -27,6 +27,8 @@ const HOW = {
   binance_usdt: 'Dans l’application Binance : Portefeuille › Dépôt › USDT, choisis le réseau BNB Smart Chain (BEP20), puis copie l’adresse.'
 };
 const HOW_DEFAULT = 'Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).';
+// Même icône de portefeuille que les autres pages de commande (order.js).
+const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
 
 const CSS = `
 .nbp-rate{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-radius:14px;background:#0d2a30;border:1px solid #1f5b66;color:#5fe0c8;font-weight:800;font-size:15px}
@@ -95,7 +97,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       <label class="nbo-field"><span>Adresse USDT (BNB Smart Chain · BEP20)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."><p class="nbo-help" id="nbpHelp">${esc(how)}</p></label>
       <div class="nbp-saved" id="nbpSaved" hidden><small>Adresses déjà utilisées</small><div id="nbpSavedList"></div></div>
       <div class="nbp-recap" id="nbpRecap" hidden><div><span>Montant demandé</span><b id="nbpAsk"></b></div><div><span id="nbpFeeLabel">Frais</span><b id="nbpFee"></b></div><div class="tot"><span>Total à payer</span><b><i id="nbpTotU"></i> · <i id="nbpTotal"></i></b></div></div>
-      <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">◈</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
+      <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
       <label class="nbo-conf" id="nboConfBox"><input type="checkbox" id="nboConf"><span>Je confirme que cette adresse BNB Smart Chain (BEP20) est correcte et qu’elle m’appartient.</span></label>
       <div class="nbp-warn">Un envoi sur une mauvaise adresse ou sur un autre réseau (TRON, Ethereum…) est perdu et ne peut pas être annulé.</div>
