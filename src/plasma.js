@@ -1,7 +1,8 @@
 // Page de commande Plasma One, Pocket Option et Binance USDT (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
 // le client choisit un nombre d'USDT, colle son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
 // et confirme l'achat. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
-// Le prix est recalculé par le serveur (USDT × taux × (1 + frais), arrondi à la gourde supérieure) : le montant affiché ici n'est qu'une indication.
+// Le prix est recalculé par le serveur : (USDT + frais) × taux, arrondi à la gourde supérieure ; frais = pourcentage du montant,
+// avec un minimum en USDT si le service en a un (min_fee_usdt). Le montant affiché ici n'est qu'une indication.
 // Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
 // Adresses déjà utilisées : sous le champ, les adresses de tes commandes réussies de ce service (5 au plus, la plus
 // récente d'abord), lues dans « Mes commandes » (nova_my_orders, champ usdt_address). Un toucher remplit le champ.
@@ -113,11 +114,15 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   const qty = () => (USDT_RE.test(usdt) ? Number(usdt) : NaN);
   const inRange = q => cfg && Number.isFinite(q) && q >= Number(cfg.min_usdt) && q <= Number(cfg.max_usdt);
   const feePct = () => Number(cfg?.fee_pct || 0);
-  // Même calcul que le serveur : USDT × taux × (1 + frais), arrondi à la gourde supérieure (total sans centimes).
+  const minFee = () => Number(cfg?.min_fee_usdt || 0);
+  // Le minimum de frais s'applique quand le pourcentage donne moins (calcul en centimes, comme le serveur).
+  const usesMin = () => { const q = Math.round(qty() * 100), m = Math.round(minFee() * 100); return m > 0 && q * Math.round(feePct() * 100) < m * 10000; };
+  // Même calcul que le serveur : (USDT + frais) × taux, arrondi à la gourde supérieure (total sans centimes).
   // Calcul en entiers (centimes d'USDT, centimes de HTG, centièmes de %) pour éviter les erreurs d'arrondi.
   const price = () => {
     if (!cfg || !Number.isFinite(qty())) return NaN;
     const q = Math.round(qty() * 100), r = Math.round(Number(cfg.rate_htg) * 100), f = Math.round(feePct() * 100);
+    if (usesMin()) { const num = (q + Math.round(minFee() * 100)) * r, den = 10000; return Math.floor((num + den - 1) / den); }
     const num = q * r * (10000 + f), den = 100000000;
     return Math.floor((num + den - 1) / den);
   };
@@ -138,9 +143,9 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     const showRecap = Number.isFinite(n) && n > 0;
     $('nbpRecap').hidden = !showRecap;
     if (showRecap) {
-      const fee = Math.round(q * feePct()) / 100;
+      const min = usesMin(), fee = min ? minFee() : Math.round(q * feePct()) / 100;
       $('nbpAsk').textContent = usd(q);
-      $('nbpFeeLabel').textContent = `Frais (${feePct().toLocaleString('fr-FR')} %)`;
+      $('nbpFeeLabel').textContent = min ? 'Frais (minimum)' : `Frais (${feePct().toLocaleString('fr-FR')} %)`;
       $('nbpFee').textContent = usd(fee);
       $('nbpTotU').textContent = usd(Math.round((q + fee) * 100) / 100);
       $('nbpTotal').textContent = whole(n);
