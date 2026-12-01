@@ -29,9 +29,9 @@ export default {
   ...worker,
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
-    // Icônes de l'application (écran d'accueil du téléphone) : /app-icon-192.png et /app-icon-512.png.
-    if (request.method === 'GET' || request.method === 'HEAD') {
-      const icon = handleAppIcon(path);
+    // Icônes de l'application (écran d'accueil du téléphone) : /app-icon-192.png et /app-icon-512.png (src/app-icons.js).
+    if (path.startsWith('/app-icon-')) {
+      const icon = await handleAppIcon(request, env);
       if (icon) return icon;
     }
     // Mode économie : une écriture de client (ou le suivi d'un envoi USDT) signale qu'il peut y avoir du travail.
