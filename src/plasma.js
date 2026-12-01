@@ -2,7 +2,8 @@
 // le client choisit un nombre d'USDT, colle son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
 // et confirme l'achat. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
 // Le prix est recalculé par le serveur : (USDT + frais) × taux, arrondi à la gourde supérieure ; frais = pourcentage du montant,
-// avec un minimum en USDT si le service en a un (min_fee_usdt). Le montant affiché ici n'est qu'une indication.
+// avec un minimum en USDT si le service en a un (min_fee_usdt), et un pourcentage réduit à partir d'un montant
+// (tier_from_usdt, tier_fee_pct) pour les grosses commandes. Le montant affiché ici n'est qu'une indication.
 // Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
 // Adresses déjà utilisées : sous le champ, les adresses de tes commandes réussies de ce service (5 au plus, la plus
 // récente d'abord), lues dans « Mes commandes » (nova_my_orders, champ usdt_address). Un toucher remplit le champ.
@@ -113,7 +114,8 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   const addr = () => $('nbpAddr').value.trim();
   const qty = () => (USDT_RE.test(usdt) ? Number(usdt) : NaN);
   const inRange = q => cfg && Number.isFinite(q) && q >= Number(cfg.min_usdt) && q <= Number(cfg.max_usdt);
-  const feePct = () => Number(cfg?.fee_pct || 0);
+  // Pourcentage de frais pour la quantité saisie : réduit à partir de tier_from_usdt (grosses commandes).
+  const feePct = () => { const t = Number(cfg?.tier_from_usdt || 0); return t > 0 && cfg?.tier_fee_pct != null && qty() >= t ? Number(cfg.tier_fee_pct) : Number(cfg?.fee_pct || 0); };
   const minFee = () => Number(cfg?.min_fee_usdt || 0);
   // Le minimum de frais s'applique quand le pourcentage donne moins (calcul en centimes, comme le serveur).
   const usesMin = () => { const q = Math.round(qty() * 100), m = Math.round(minFee() * 100); return m > 0 && q * Math.round(feePct() * 100) < m * 10000; };
