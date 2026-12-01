@@ -5,6 +5,9 @@ import './forgot-password.js';
 // et sans halo bleu autour. Ces règles passent après celles de assistant.js (sélecteurs plus précis).
 // Hauteur fixe, la même dans Chrome et dans le navigateur de Facebook ; la fenêtre d'aide s'ouvre au-dessus
 // (sauf clavier ouvert, où assistant.js la place lui-même).
+// Bulles de réponse : sur certains téléphones (texte agrandi dans les réglages d'Android), le texte dépassait de
+// sa bulle et passait sous les boutons, en couleur rose. Les bulles prennent maintenant toute la hauteur de leur
+// texte, le navigateur n'agrandit plus le texte après coup, et le texte des réponses reste blanc.
 if (typeof document !== 'undefined' && !document.getElementById('nba-fix-style')) {
   const st = document.createElement('style');
   st.id = 'nba-fix-style';
@@ -14,6 +17,12 @@ if (typeof document !== 'undefined' && !document.getElementById('nba-fix-style')
 #nba #nba-launch{width:42px;height:42px;border:1px solid #2b3a55;box-shadow:none;-webkit-tap-highlight-color:transparent}
 #nba #nba-launch svg{width:22px;height:22px}
 #nba #nba-launch.away{transform:none!important;opacity:1!important;pointer-events:auto!important}
+#nba,#nba *{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#nba #nba-msgs>*{flex:0 0 auto;min-height:min-content}
+#nba #nba-msgs .nba-msg{height:auto!important;max-height:none!important;overflow:visible!important}
+#nba #nba-msgs .nba-msg.bot{color:#e8ecf4!important}
+#nba #nba-msgs .nba-msg.bot p,#nba #nba-msgs .nba-msg.bot ol,#nba #nba-msgs .nba-msg.bot li{color:inherit!important;position:static!important;float:none!important}
+#nba #nba-msgs .nba-msg.bot strong{color:#fff!important}
 `;
   document.head.append(st);
 }
