@@ -1,4 +1,4 @@
-// Page de commande Plasma One et Pocket Option (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
+// Page de commande Plasma One, Pocket Option et Binance USDT (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
 // le client choisit un nombre d'USDT, colle son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
 // et confirme l'achat. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
 // Le prix est recalculé par le serveur (USDT × taux × (1 + frais), arrondi à la gourde supérieure) : le montant affiché ici n'est qu'une indication.
@@ -21,6 +21,12 @@ const MSG = {
   service_unavailable: 'Ce service est indisponible pour le moment.'
 };
 const msgOf = code => MSG[code] || messageFor(code);
+
+// Où trouver l'adresse de réception, selon le service (aide sous le champ d'adresse).
+const HOW = {
+  binance_usdt: 'Dans l’application Binance : Portefeuille › Dépôt › USDT, choisis le réseau BNB Smart Chain (BEP20), puis copie l’adresse.'
+};
+const HOW_DEFAULT = 'Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).';
 
 const CSS = `
 .nbp-rate{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-radius:14px;background:#0d2a30;border:1px solid #1f5b66;color:#5fe0c8;font-weight:800;font-size:15px}
@@ -71,6 +77,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   root.className = 'nbo';
   const leave = openPage(root, service.code);
   let cfg = null, usdt = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
+  const how = HOW[service.code] || HOW_DEFAULT;
   const close = () => { document.removeEventListener('keydown', onKey); window.removeEventListener(BAL_EVENT, onBal); window.removeEventListener(CLOSE_EVENT, close); leave(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
@@ -85,7 +92,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     <div class="nbo-card">
       <div class="nbp-rate"><span>TAUX EN DIRECT</span><span id="nbpRate">Chargement…</span></div>
       <label class="nbo-field"><span>Entrer le nombre d’USDT</span><div class="nbp-qty"><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="Nombre d’USDT"><span class="nbp-badge">USDT</span></div><p class="nbo-help" id="nbpLimits"></p></label>
-      <label class="nbo-field"><span>Adresse USDT (BNB Smart Chain · BEP20)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."><p class="nbo-help" id="nbpHelp">Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).</p></label>
+      <label class="nbo-field"><span>Adresse USDT (BNB Smart Chain · BEP20)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."><p class="nbo-help" id="nbpHelp">${esc(how)}</p></label>
       <div class="nbp-saved" id="nbpSaved" hidden><small>Adresses déjà utilisées</small><div id="nbpSavedList"></div></div>
       <div class="nbp-recap" id="nbpRecap" hidden><div><span>Montant demandé</span><b id="nbpAsk"></b></div><div><span id="nbpFeeLabel">Frais</span><b id="nbpFee"></b></div><div class="tot"><span>Total à payer</span><b><i id="nbpTotU"></i> · <i id="nbpTotal"></i></b></div></div>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">◈</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
@@ -146,7 +153,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     if (a.length > 0 && !ADDR_RE.test(a)) { help.className = 'nbo-help ko'; help.textContent = 'Adresse invalide : 0x suivi de 40 caractères (chiffres et lettres a à f).'; }
     else if (a.length > 0 && !addrOk()) { help.className = 'nbo-help ko'; help.textContent = 'Cette adresse contient une faute de frappe (somme de contrôle incorrecte). Copie-la à nouveau depuis ton wallet.'; }
     else if (addrOk()) { help.className = 'nbo-help ok'; help.textContent = `✓ Adresse valide : ${short(a)}. Vérifie qu’elle correspond bien à ton wallet.`; }
-    else { help.className = 'nbo-help'; help.textContent = 'Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).'; }
+    else { help.className = 'nbo-help'; help.textContent = how; }
     $('nboConfBox').classList.toggle('warn', warn && !conf);
     root.querySelectorAll('#nbpSavedList button').forEach(b => b.classList.toggle('on', b.dataset.addr.toLowerCase() === a.toLowerCase()));
     $('nboPay').disabled = busy || !cfg || !inRange(q) || !addrOk();

@@ -4,6 +4,7 @@ import { AUTH_BASE_URL } from './config.js';
 import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
 import { openOrder, openServiceAfterReload, BAL_EVENT, CLOSE_EVENT } from './order.js';
+import { openPlasma } from './plasma.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
 import { forgotPin } from './pin-reset-ui.js';
@@ -20,7 +21,7 @@ const headerBalance = document.getElementById('headerBalance');
 
 const services = [
   {code:'plasma_one',isActive:false,name:'Plasma One',category:'finance',symbol:'◌',style:'plasma',auto:true},
-  {code:'binance_usdt',isActive:false,name:'Binance USDT',category:'finance',symbol:'◆',style:'binance'},
+  {code:'binance_usdt',isActive:false,name:'Binance USDT',category:'finance',symbol:'◆',style:'binance',auto:true},
   {code:'karta',isActive:false,name:'Karta',category:'finance',symbol:'K',style:'karta'},
   {code:'pocket_option',isActive:false,name:'Pocket Option',category:'finance',symbol:'P',style:'pocket',auto:true},
   {code:'free_fire',isActive:false,name:'Free Fire',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Nord-Amérique'},
@@ -173,13 +174,16 @@ const startPurchase=code=>{
   launchOrder(service);
 };
 // Solde pour la page de commande : undefined = encore en chargement (« … »), null = indisponible.
+// Binance USDT : même page que Plasma One (USDT BEP20 envoyés automatiquement sur l'adresse de dépôt Binance du client).
 function launchOrder(service){
-  openOrder({
+  const options={
     auth,service,
     getBalance:()=>accountState==='ready'&&account?.wallet?Number(account.wallet.balance_usd):accountState==='loading'?undefined:null,
     onPaid:refreshAccount,
     onAddFunds:()=>setTab('wallet')
-  });
+  };
+  if(service.code==='binance_usdt'){openPlasma(options);return;}
+  openOrder(options);
 }
 
 // Résultats de la recherche (cartes par catégorie). Mis à jour seuls pendant la saisie, sans redessiner la barre
