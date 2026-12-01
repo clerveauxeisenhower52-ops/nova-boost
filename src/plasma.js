@@ -3,6 +3,8 @@
 // et confirme l'achat. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
 // Le prix est recalculé par le serveur (USDT × taux × (1 + frais), arrondi à la gourde supérieure) : le montant affiché ici n'est qu'une indication.
 // Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
+// Adresses déjà utilisées : sous le champ, les adresses de tes commandes réussies de ce service (5 au plus, la plus
+// récente d'abord), lues dans « Mes commandes » (nova_my_orders, champ usdt_address). Un toucher remplit le champ.
 import { keccak_256 } from '@noble/hashes/sha3';
 import { api, esc, htg, messageFor } from './live.js';
 import { injectStyle, ensurePin, authorizePurchase, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
@@ -38,6 +40,12 @@ const CSS = `
 .nbp-net{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#2b2410;color:#f3c84b;font-size:12px;font-weight:700;margin:2px 0 10px}
 .nbp-warn{padding:10px 12px;border-radius:12px;background:#2a1a12;border:1px solid #5a3a22;color:#ffcf9d;font-size:13px;line-height:1.45;margin:8px 0}
 .nbp-tx{word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.nbp-saved{margin:10px 0 0}
+.nbp-saved small{display:block;color:#aeb4c2;font-size:12px;margin-bottom:7px}
+.nbp-saved div{display:flex;flex-wrap:wrap;gap:7px}
+.nbp-saved button{display:inline-flex;align-items:center;gap:6px;border:1px solid #304363;border-radius:999px;background:#111a2b;color:#dbeafe;padding:8px 12px;font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nbp-saved button.on{border-color:#19c6e6;background:#0d2a30;color:#5fe0c8}
+.nbp-saved button i{font-style:normal;font-size:11px;font-family:Inter,system-ui,sans-serif;color:#8d96a8}
 `;
 
 // Somme de contrôle EIP-55 : vraie si l'adresse est toute en minuscules / majuscules, ou si sa casse est correcte.
@@ -78,6 +86,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       <div class="nbp-rate"><span>TAUX EN DIRECT</span><span id="nbpRate">Chargement…</span></div>
       <label class="nbo-field"><span>Entrer le nombre d’USDT</span><div class="nbp-qty"><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="Nombre d’USDT"><span class="nbp-badge">USDT</span></div><p class="nbo-help" id="nbpLimits"></p></label>
       <label class="nbo-field"><span>Adresse USDT (BNB Smart Chain · BEP20)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."><p class="nbo-help" id="nbpHelp">Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).</p></label>
+      <div class="nbp-saved" id="nbpSaved" hidden><small>Adresses déjà utilisées</small><div id="nbpSavedList"></div></div>
       <div class="nbp-recap" id="nbpRecap" hidden><div><span>Montant demandé</span><b id="nbpAsk"></b></div><div><span id="nbpFeeLabel">Frais</span><b id="nbpFee"></b></div><div class="tot"><span>Total à payer</span><b><i id="nbpTotU"></i> · <i id="nbpTotal"></i></b></div></div>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">◈</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
       <div class="nbo-hint" id="nboHint" hidden role="status"></div>
@@ -139,6 +148,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     else if (addrOk()) { help.className = 'nbo-help ok'; help.textContent = `✓ Adresse valide : ${short(a)}. Vérifie qu’elle correspond bien à ton wallet.`; }
     else { help.className = 'nbo-help'; help.textContent = 'Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).'; }
     $('nboConfBox').classList.toggle('warn', warn && !conf);
+    root.querySelectorAll('#nbpSavedList button').forEach(b => b.classList.toggle('on', b.dataset.addr.toLowerCase() === a.toLowerCase()));
     $('nboPay').disabled = busy || !cfg || !inRange(q) || !addrOk();
     $('nboPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
   }
@@ -154,6 +164,26 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       return;
     }
     if (root.isConnected) paint();
+  }
+
+  // Adresses des commandes réussies de ce service, sans doublon (même adresse écrite en majuscules ou minuscules).
+  async function loadSaved() {
+    let items = [];
+    try { items = (await api(auth, '/api/orders?limit=100')).data?.items || []; } catch { return; }
+    const seen = new Set(), list = [];
+    for (const o of items) {
+      const a = String(o.usdt_address || '');
+      if (o.service_code !== service.code || !ADDR_RE.test(a) || !addressChecksumOk(a) || seen.has(a.toLowerCase())) continue;
+      seen.add(a.toLowerCase()); list.push({ a, when: o.created_at });
+      if (list.length === 5) break;
+    }
+    const box = $('nbpSaved');
+    if (!box || !list.length) return;
+    const day = d => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); } catch { return ''; } };
+    $('nbpSavedList').innerHTML = list.map(x => `<button type="button" data-addr="${esc(x.a)}" aria-label="Utiliser l’adresse ${esc(x.a)}">${esc(short(x.a))}<i>${esc(day(x.when))}</i></button>`).join('');
+    $('nbpSavedList').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { $('nbpAddr').value = b.dataset.addr; msg(''); paint(); }));
+    box.hidden = false;
+    paint();
   }
 
   function showDelivery(order, orderId) {
@@ -232,4 +262,5 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   $('nboPay').onclick = pay;
   paint();
   loadConfig();
+  loadSaved();
 }
