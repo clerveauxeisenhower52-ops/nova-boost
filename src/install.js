@@ -4,8 +4,8 @@
 //   apparaît une fois (puis il revient au plus tôt 7 jours après une fermeture) et ouvre la vraie fenêtre d'installation.
 // - iPhone (Safari) et autres navigateurs : les étapes à suivre s'affichent (Partager › Sur l'écran d'accueil…).
 // - Ligne « Installer l'application » dans Mon compte, toujours disponible tant que le site n'est pas installé.
-// Les icônes PNG sont celles de l'application Cash Boost (cashboost.site), comme l'image de partage du site.
-const ICON = 'https://cashboost.site/icon-512-maskable.png?v=20261113-apple-full';
+// Les icônes PNG sont celles de l'application Cash Boost, servies par le Worker (src/app-icons.js).
+const ICON = '/app-icon-192.png';
 const DISMISS_KEY = 'nb_install_dismissed';
 const WEEK = 7 * 24 * 3600 * 1000;
 
