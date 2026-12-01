@@ -1,8 +1,8 @@
 -- 0044 Binance USDT : même parcours que Plasma One et Pocket Option. Les USDT (BEP20) partent automatiquement
 -- du wallet partagé vers l'adresse de dépôt Binance du client (réseau BNB Smart Chain).
--- Prix comme Cash Boost : 140 HTG par USDT + 10 % de frais (154 HTG par USDT). De 10 à 500 USDT par commande.
+-- Prix choisi par le propriétaire : 143 HTG par USDT + 10 % de frais (157,30 HTG par USDT). De 10 à 500 USDT par commande.
 INSERT INTO public.crypto_payout_config(service_code, network, rate_htg, fee_pct, min_usdt, max_usdt, daily_max_usdt)
-VALUES ('binance_usdt', 'bsc', 140, 10, 10, 500, 9999999)
+VALUES ('binance_usdt', 'bsc', 143, 10, 10, 500, 9999999)
 ON CONFLICT (service_code) DO UPDATE SET rate_htg = EXCLUDED.rate_htg, fee_pct = EXCLUDED.fee_pct, min_usdt = EXCLUDED.min_usdt,
   max_usdt = EXCLUDED.max_usdt, daily_max_usdt = EXCLUDED.daily_max_usdt, updated_at = now();
 UPDATE public.services SET is_active = true WHERE code = 'binance_usdt';
