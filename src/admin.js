@@ -38,12 +38,24 @@ const CSS = `
 .nba-btn{border:1px solid #304363;background:#15233a;color:inherit;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .nba-btn.ok{border-color:#1f8f6c;background:#123a36;color:#63dfbd}
 .nba-btn.bad{border-color:#8f2f45;background:#3a1c27;color:#ff9db3}
+.nba-btn.main{border-color:#1f8f6c;background:#1f8f6c;color:#fff}
 .nba-btn:disabled{opacity:.5;cursor:not-allowed}
 .nba-empty{padding:14px;border-radius:14px;border:1px dashed #2b3a55;color:#aeb4c2;font-size:13px}
 .nba-msg{min-height:18px;font-size:13px;font-weight:600;color:#ff9db3}
 .nba-msg.good{color:#63dfbd}
 .nba-tag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px;background:#172a4b;color:#8fc0ff;white-space:nowrap}
+.nba-tag.wait{background:#3d2e12;color:#ffc861}
+.nba-tag.run{background:#172a4b;color:#8fc0ff}
 .nba-sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid #2b3a55;background:#10141e}
+.nba-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#aeb4c2;font-size:12px}
+.nba-box{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:#0b0f18;border:1px solid #223049}
+.nba-f{display:grid;gap:3px}
+.nba-f span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7f8aa3}
+.nba-f strong{font-size:15px}
+.nba-v{display:flex;align-items:center;gap:8px}
+.nba-v code{flex:1;min-width:0;font:600 13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:#f8f8fb}
+.nba-copy{flex:none;border:1px solid #304363;background:#15233a;color:#8fc0ff;border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.nba-copy.done{border-color:#1f8f6c;color:#63dfbd}
 `;
 
 function injectStyle() {
@@ -57,12 +69,61 @@ function injectStyle() {
 const who = x => esc(x.email || 'Client');
 const button = (act, id, label, cls = '', extra = '') => `<button type="button" class="nba-btn ${cls}" data-act="${act}" data-id="${esc(id)}" ${extra}>${label}</button>`;
 
-// Transitions de statut autorisées par la fonction SQL nova_admin_order_status.
-const ORDER_NEXT = {
-  pending: [['processing', 'Mettre en cours', 'ok'], ['failed', 'Échec', 'bad'], ['cancelled', 'Annuler', 'bad']],
-  processing: [['completed', 'Terminer', 'ok'], ['failed', 'Échec', 'bad'], ['cancelled', 'Annuler', 'bad']]
+// Libellés français des statuts de commande.
+const ORDER_STATUS = {
+  pending: ['En attente', 'wait'],
+  processing: ['En cours', 'run'],
+  completed: ['Terminée', ''],
+  failed: ['Échec', ''],
+  cancelled: ['Annulée', '']
 };
-const statusButtons = o => (ORDER_NEXT[o.status] || []).map(([s, label, cls]) => button('ord_status', o.id, label, cls, `data-status="${s}"`)).join('');
+const statusTag = s => { const [label, cls] = ORDER_STATUS[s] || [s || '', '']; return `<span class="nba-tag ${cls}">${esc(label)}</span>`; };
+
+// « il y a 12 min » : aide à repérer les commandes qui attendent depuis longtemps.
+function ago(value) {
+  const t = new Date(value).getTime();
+  if (!Number.isFinite(t)) return '';
+  const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (min < 1) return 'à l’instant';
+  if (min < 60) return `il y a ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `il y a ${h} h${min % 60 ? ` ${min % 60} min` : ''}`;
+  return `il y a ${Math.floor(h / 24)} j`;
+}
+
+// Transitions de statut autorisées par la fonction SQL nova_admin_order_status.
+// « Envoyé → Terminer » enchaîne pending → processing → completed en un seul geste.
+const ORDER_NEXT = {
+  pending: [['processing', 'Mettre en cours', ''], ['failed', 'Échec', 'bad'], ['cancelled', 'Annuler', 'bad']],
+  processing: [['completed', 'Terminer', 'main'], ['failed', 'Échec', 'bad'], ['cancelled', 'Annuler', 'bad']]
+};
+const statusButtons = o => (o.status === 'pending' && o.service_category !== 'gift' ? button('ord_finish', o.id, 'Envoyé → Terminer', 'main') : '')
+  + (ORDER_NEXT[o.status] || []).map(([s, label, cls]) => button('ord_status', o.id, label, cls, `data-status="${s}"`)).join('');
+
+// Champ copiable (adresse, identifiant…).
+const copyField = (label, value) => `<div class="nba-f"><span>${esc(label)}</span><div class="nba-v"><code>${esc(value)}</code><button type="button" class="nba-copy" data-act="copy" data-copy="${esc(value)}">Copier</button></div></div>`;
+const plainField = (label, value) => `<div class="nba-f"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
+
+const TARGET_LABELS = {
+  account: 'Compte', player_id: 'ID joueur', playerId: 'ID joueur', uid: 'ID joueur', user_id: 'ID joueur', server: 'Serveur', zone_id: 'Zone',
+  email: 'E-mail', phone: 'Téléphone', username: 'Nom d’utilisateur', name: 'Nom', network: 'Réseau', memo: 'Mémo'
+};
+
+// Transforme le « compte visé » (souvent du JSON) en lignes lisibles.
+function targetBox(raw) {
+  let t = raw;
+  if (typeof t === 'string') { const s = t.trim(); if (s.startsWith('{')) { try { t = JSON.parse(s); } catch { /* texte brut */ } } }
+  if (t == null || t === '') return '';
+  if (typeof t !== 'object') return `<div class="nba-box">${copyField('Compte visé', String(t))}</div>`;
+  const rows = [];
+  if (t.usdt != null) rows.push(plainField('Montant à envoyer', `${t.usdt} USDT`));
+  if (t.address) rows.push(copyField('Adresse USDT', String(t.address)));
+  for (const [k, v] of Object.entries(t)) {
+    if (k === 'usdt' || k === 'address' || v == null || v === '' || typeof v === 'object') continue;
+    rows.push(copyField(TARGET_LABELS[k] || k, String(v)));
+  }
+  return rows.length ? `<div class="nba-box">${rows.join('')}</div>` : '';
+}
 
 function payments(list, permissions = {}) {
   if (!list.length) return '<div class="nba-empty">Aucune demande de dépôt en attente.</div>';
@@ -76,10 +137,7 @@ function withdrawals(list, permissions = {}) {
 
 function orders(list, permissions = {}) {
   if (!list.length) return '<div class="nba-empty">Aucune commande à traiter.</div>';
-  return list.map(o => {
-    const target = o.target && typeof o.target === 'object' ? (o.target.account ?? JSON.stringify(o.target)) : (o.target ?? '');
-    return `<div class="nba-card"><div class="nba-line"><b>${esc(o.service_name || o.service_code || 'Commande')} · ${esc(htg(o.amount_usd))}</b><span class="nba-tag">${esc(o.status)}</span></div><div class="nba-meta">${who(o)} · ${esc(date(o.created_at))}${target ? `<br>Compte visé : ${esc(target)}` : ''}</div><div class="nba-acts">${permissions.can_manage_orders ? statusButtons(o) + (o.service_category === 'gift' ? button('ord_codes', o.id, 'Livrer les codes', 'ok') : '') : ''}${permissions.can_finance_actions ? button('ord_refund', o.id, 'Rembourser', 'bad') : ''}${!permissions.can_manage_orders && !permissions.can_finance_actions ? '<span class="nba-meta">Consultation uniquement</span>' : ''}</div></div>`;
-  }).join('');
+  return list.map(o => `<div class="nba-card"><div class="nba-line"><b>${esc(o.service_name || o.service_code || 'Commande')} · ${esc(htg(o.amount_usd))}</b>${statusTag(o.status)}</div><div class="nba-sub"><span>${who(o)}</span><span>${esc(ago(o.created_at))}</span></div>${targetBox(o.target)}<div class="nba-meta">Passée le ${esc(date(o.created_at))}</div><div class="nba-acts">${permissions.can_manage_orders ? statusButtons(o) + (o.service_category === 'gift' ? button('ord_codes', o.id, 'Livrer les codes', 'ok') : '') : ''}${permissions.can_finance_actions ? button('ord_refund', o.id, 'Rembourser', 'bad') : ''}${!permissions.can_manage_orders && !permissions.can_finance_actions ? '<span class="nba-meta">Consultation uniquement</span>' : ''}</div></div>`).join('');
 }
 
 function services(list, permissions = {}) {
@@ -88,7 +146,7 @@ function services(list, permissions = {}) {
 }
 
 function stats(o) {
-  const by = o.orders_by_status && typeof o.orders_by_status === 'object' ? Object.entries(o.orders_by_status).map(([k, v]) => `${esc(k)} : ${esc(v)}`).join(' · ') : '';
+  const by = o.orders_by_status && typeof o.orders_by_status === 'object' ? Object.entries(o.orders_by_status).map(([k, v]) => `${esc((ORDER_STATUS[k] || [k])[0])} : ${esc(v)}`).join(' · ') : '';
   return `<div class="nba-stats"><div class="nba-stat"><strong>${esc(o.users ?? '—')}</strong><span>Utilisateurs</span></div><div class="nba-stat"><strong>${esc(htg(o.wallet_total_usd))}</strong><span>Total des portefeuilles</span></div><div class="nba-stat"><strong>${esc(o.pending_payment_requests ?? '—')}</strong><span>Dépôts en attente</span></div><div class="nba-stat"><strong>${esc(o.pending_withdrawals ?? '—')}</strong><span>Retraits en attente</span></div><div class="nba-stat"><strong>${esc(o.active_services ?? '—')}</strong><span>Services actifs</span></div></div>${by ? `<p class="nba-meta">Commandes par statut — ${by}</p>` : ''}`;
 }
 
@@ -99,6 +157,16 @@ const STOCK_SERVICES = [
   { id: 'nintendo_eshop_usa', title: 'Stock Nintendo eShop' }
 ];
 const stockCards = () => STOCK_SERVICES.map(s => `<div class="nba-card"><div class="nba-line"><div><b>${esc(s.title)}</b><div class="nba-meta">Actualiser les offres et les stocks depuis FazerCards</div></div>${button('stock_sync', s.id, 'Synchroniser', 'ok')}</div></div>`).join('');
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* repli ci-dessous */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch { return false; }
+}
 
 export async function openAdmin() {
   injectStyle();
@@ -125,7 +193,9 @@ export async function openAdmin() {
       return;
     }
     const d = q.data;
-    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter</h2>${orders(d.orders || [], d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
+    // Les commandes les plus anciennes d'abord : ce sont celles qui attendent depuis le plus longtemps.
+    const orderList = [...(d.orders || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter${orderList.length ? ` (${orderList.length})` : ''}</h2>${orders(orderList, d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
     root.querySelector('#nbaBack').onclick = close;
     root.querySelector('#nbaRefresh').onclick = () => { note = ''; load(); };
   }
@@ -145,8 +215,16 @@ export async function openAdmin() {
 
   root.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
-    if (!b || busy) return;
+    if (!b) return;
     const act = b.dataset.act, id = b.dataset.id;
+    if (act === 'copy') {
+      const ok = await copyText(b.dataset.copy || '');
+      b.textContent = ok ? 'Copié ✓' : 'Échec';
+      b.classList.toggle('done', ok);
+      setTimeout(() => { b.textContent = 'Copier'; b.classList.remove('done'); }, 1800);
+      return;
+    }
+    if (busy) return;
     if (act === 'stock_sync') {
       const isApple = id === 'apple';
       const label = STOCK_SERVICES.find(s => s.id === id)?.title || 'Stock';
@@ -196,10 +274,30 @@ export async function openAdmin() {
       const v = await reasonForm('Retrait en échec'); if (!v) return;
       return send(`/api/admin/withdrawals/${id}/fail`, { reason: v.reason }, 'Retrait marqué en échec.');
     }
+    if (act === 'ord_finish') {
+      if (!window.confirm('As-tu bien envoyé cette commande au client ?\nElle passera directement à « Terminée ».')) return;
+      busy = true;
+      root.querySelectorAll('[data-act]').forEach(x => { if (x.dataset.act !== 'copy') x.disabled = true; });
+      try {
+        const step1 = await api(auth, `/api/admin/orders/${id}/status`, { method: 'POST', body: { status: 'processing' } });
+        if (!step1.data?.ok) { note = msgFor(step1.data?.status); noteGood = false; }
+        else {
+          const step2 = await api(auth, `/api/admin/orders/${id}/status`, { method: 'POST', body: { status: 'completed' } });
+          if (step2.data?.ok) { note = 'Commande terminée.'; noteGood = true; }
+          else { note = `Commande mise « En cours », mais pas terminée : ${msgFor(step2.data?.status)}`; noteGood = false; }
+        }
+      } catch (error) { console.error('Action admin :', error); note = messageFor('server_error'); noteGood = false; }
+      busy = false;
+      await load();
+      return;
+    }
     if (act === 'ord_status') {
       const next = b.dataset.status;
       if (!next) return;
-      if (!window.confirm(`Changer le statut de cette commande : « ${b.textContent.trim()} » ?`)) return;
+      const text = next === 'failed' || next === 'cancelled'
+        ? `« ${b.textContent.trim()} » cette commande ? Le client sera remboursé sur son solde.`
+        : `Changer le statut de cette commande : « ${b.textContent.trim()} » ?`;
+      if (!window.confirm(text)) return;
       return send(`/api/admin/orders/${id}/status`, { status: next }, 'Statut mis à jour.');
     }
     if (act === 'ord_codes') {
