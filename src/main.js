@@ -22,7 +22,7 @@ const headerBalance = document.getElementById('headerBalance');
 const services = [
   {code:'plasma_one',isActive:false,name:'Plasma One',category:'finance',symbol:'◌',style:'plasma',auto:true},
   {code:'binance_usdt',isActive:false,name:'Binance USDT',category:'finance',symbol:'◆',style:'binance',auto:true},
-  {code:'karta',isActive:false,name:'Karta',category:'finance',symbol:'K',style:'karta',auto:true},
+  {code:'karta',isActive:false,name:'Karta',category:'finance',symbol:'K',style:'karta'},
   {code:'pocket_option',isActive:false,name:'Pocket Option',category:'finance',symbol:'P',style:'pocket',auto:true},
   {code:'free_fire',isActive:false,name:'Free Fire',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Nord-Amérique'},
   {code:'pubg_mobile',isActive:false,name:'PUBG Mobile',category:'games',symbol:'PUBG',style:'games',auto:true},
@@ -174,7 +174,8 @@ const startPurchase=code=>{
   launchOrder(service);
 };
 // Solde pour la page de commande : undefined = encore en chargement (« … »), null = indisponible.
-// Binance USDT et Karta : même page que Plasma One (USDT BEP20 envoyés automatiquement sur l'adresse BNB Smart Chain du client).
+// Binance USDT et Karta : même page que Plasma One (adresse BNB Smart Chain du client). Binance : envoi automatique ;
+// Karta : livraison manuelle par l'équipe, comme sur Cash Boost (voir plasma.js, MANUAL).
 function launchOrder(service){
   const options={
     auth,service,
