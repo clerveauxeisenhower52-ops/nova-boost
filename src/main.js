@@ -174,7 +174,8 @@ const startPurchase=code=>{
   launchOrder(service);
 };
 // Solde pour la page de commande : undefined = encore en chargement (« … »), null = indisponible.
-// Binance USDT : même page que Plasma One (USDT BEP20 envoyés automatiquement sur l'adresse de dépôt Binance du client).
+// Binance USDT et Karta : même page que Plasma One (adresse BNB Smart Chain du client). Binance : envoi automatique ;
+// Karta : livraison manuelle par l'équipe, comme sur Cash Boost (voir plasma.js, MANUAL).
 function launchOrder(service){
   const options={
     auth,service,
@@ -182,7 +183,7 @@ function launchOrder(service){
     onPaid:refreshAccount,
     onAddFunds:()=>setTab('wallet')
   };
-  if(service.code==='binance_usdt'){openPlasma(options);return;}
+  if(service.code==='binance_usdt'||service.code==='karta'){openPlasma(options);return;}
   openOrder(options);
 }
 

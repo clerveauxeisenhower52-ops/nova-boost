@@ -1,4 +1,4 @@
-// Page de commande Plasma One, Pocket Option et Binance USDT (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
+// Page de commande Plasma One, Pocket Option, Binance USDT et Karta (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
 // le client choisit un nombre d'USDT, colle son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
 // et confirme l'achat. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
 // Le prix est recalculé par le serveur : (USDT + frais) × taux, arrondi à la gourde supérieure ; frais = pourcentage du montant,
@@ -8,6 +8,8 @@
 // Une adresse en majuscules et minuscules mélangées est contrôlée (somme de contrôle EIP-55) pour repérer une faute de frappe.
 // Adresses déjà utilisées : sous le champ, les adresses de tes commandes réussies de ce service (5 au plus, la plus
 // récente d'abord), lues dans « Mes commandes » (nova_my_orders, champ usdt_address). Un toucher remplit le champ.
+// Karta : même page, mais livraison MANUELLE comme sur Cash Boost (5 min à 2 h) : pas de badge « Auto », pas de suivi
+// de l'envoi ; la commande reste « En attente » jusqu'à ce que l'équipe envoie les USDT (voir migration 0048, auto_send).
 import { keccak_256 } from '@noble/hashes/sha3';
 import { api, esc, htg, messageFor } from './live.js';
 import { injectStyle, ensurePin, authorizePurchase, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
@@ -27,8 +29,11 @@ const msgOf = code => MSG[code] || messageFor(code);
 
 // Où trouver l'adresse de réception, selon le service (aide sous le champ d'adresse).
 const HOW = {
-  binance_usdt: 'Dans l’application Binance : Portefeuille › Dépôt › USDT, choisis le réseau BNB Smart Chain (BEP20), puis copie l’adresse.'
+  binance_usdt: 'Dans l’application Binance : Portefeuille › Dépôt › USDT, choisis le réseau BNB Smart Chain (BEP20), puis copie l’adresse.',
+  karta: 'Dans l’application Karta, ouvre la réception d’USDT, choisis le réseau BNB Smart Chain (BEP20), puis copie l’adresse (elle commence par 0x).'
 };
+// Services livrés à la main par l'équipe (pas d'envoi automatique).
+const MANUAL = new Set(['karta']);
 const HOW_DEFAULT = 'Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).';
 // Même icône de portefeuille que les autres pages de commande (order.js).
 const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
@@ -83,6 +88,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   const leave = openPage(root, service.code);
   let cfg = null, usdt = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
   const how = HOW[service.code] || HOW_DEFAULT;
+  const manual = MANUAL.has(service.code);
   const close = () => { document.removeEventListener('keydown', onKey); window.removeEventListener(BAL_EVENT, onBal); window.removeEventListener(CLOSE_EVENT, close); leave(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
@@ -93,7 +99,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
 
   root.innerHTML = `<div class="nbo-in">
     <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
-    <h1>${esc(service.name)}<span class="nbo-badge">Auto</span></h1>
+    <h1>${esc(service.name)}${manual ? '' : '<span class="nbo-badge">Auto</span>'}</h1>
     <div class="nbo-card">
       <div class="nbp-rate"><span>TAUX EN DIRECT</span><span id="nbpRate">Chargement…</span></div>
       <label class="nbo-field"><span>Entrer le nombre d’USDT</span><div class="nbp-qty"><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="Nombre d’USDT"><span class="nbp-badge">USDT</span></div><p class="nbo-help" id="nbpLimits"></p></label>
@@ -106,7 +112,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       <div class="nbp-warn">Un envoi sur une mauvaise adresse ou sur un autre réseau (TRON, Ethereum…) est perdu et ne peut pas être annulé.</div>
       <button type="button" class="nbo-pay" id="nboPay">Acheter maintenant</button>
       <div class="nbo-msg" id="nboMsg" role="alert"></div>
-      <p class="nbo-note">Ton solde est débité dès que tu touches « Acheter maintenant ». Remboursement automatique si l’envoi échoue.</p>
+      <p class="nbo-note">${manual ? 'Livraison en 5 min à 2 h. Ton solde est débité dès que tu touches « Acheter maintenant ». Si l’envoi est impossible, ton solde est remboursé.' : 'Ton solde est débité dès que tu touches « Acheter maintenant ». Remboursement automatique si l’envoi échoue.'}</p>
     </div>
   </div>`;
 
@@ -222,8 +228,10 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       const again = $('nboAgain');
       if (again) again.onclick = () => { close(); openPlasma({ auth, service, getBalance, onPaid, onAddFunds }); };
     };
-    view('pending');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Livraison manuelle : rien à suivre ici, l'équipe envoie les USDT puis la commande passe en « Terminée ».
+    if (manual) { view('pending', 'Ton portefeuille a été débité. Les USDT seront envoyés sur ton adresse en 5 min à 2 h. Tu peux suivre ta commande dans « Voir mes commandes ».'); return; }
+    view('pending');
     (async () => {
       const started = Date.now();
       while (Date.now() - started < POLL_MAX_MS) {
