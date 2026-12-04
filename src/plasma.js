@@ -1,4 +1,4 @@
-// Page de commande Plasma One, Pocket Option et Binance USDT (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
+// Page de commande Plasma One, Pocket Option, Binance USDT et Karta (même parcours que « Plasma One — Traitement Automatisé » de Cash Boost) :
 // le client choisit un nombre d'USDT, colle son adresse BNB Smart Chain (BEP20, 0x…), paie avec son solde HTG
 // et confirme l'achat. Les USDT partent automatiquement depuis le wallet du site (voir src/payout.js).
 // Le prix est recalculé par le serveur : (USDT + frais) × taux, arrondi à la gourde supérieure ; frais = pourcentage du montant,
@@ -27,7 +27,8 @@ const msgOf = code => MSG[code] || messageFor(code);
 
 // Où trouver l'adresse de réception, selon le service (aide sous le champ d'adresse).
 const HOW = {
-  binance_usdt: 'Dans l’application Binance : Portefeuille › Dépôt › USDT, choisis le réseau BNB Smart Chain (BEP20), puis copie l’adresse.'
+  binance_usdt: 'Dans l’application Binance : Portefeuille › Dépôt › USDT, choisis le réseau BNB Smart Chain (BEP20), puis copie l’adresse.',
+  karta: 'Dans l’application Karta, ouvre la réception d’USDT, choisis le réseau BNB Smart Chain (BEP20), puis copie l’adresse (elle commence par 0x).'
 };
 const HOW_DEFAULT = 'Copie l’adresse de réception USDT depuis ton wallet, réseau BNB Smart Chain (BEP20).';
 // Même icône de portefeuille que les autres pages de commande (order.js).
