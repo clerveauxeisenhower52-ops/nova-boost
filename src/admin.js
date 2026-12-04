@@ -56,6 +56,16 @@ const CSS = `
 .nba-v code{flex:1;min-width:0;font:600 13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:#f8f8fb}
 .nba-copy{flex:none;border:1px solid #304363;background:#15233a;color:#8fc0ff;border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
 .nba-copy.done{border-color:#1f8f6c;color:#63dfbd}
+.nba-wal{display:grid;gap:10px}
+.nba-bal{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.nba-bal div{padding:10px 12px;border-radius:12px;background:#0b0f18;border:1px solid #223049;display:grid;gap:2px}
+.nba-bal strong{font-size:22px;letter-spacing:-.4px}
+.nba-bal span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7f8aa3}
+.nba-bal .low strong{color:#ffc861}
+.nba-bal .crit strong{color:#ff9db3}
+.nba-bal .good strong{color:#63dfbd}
+.nba-warn{font-size:12px;font-weight:700;color:#ffc861}
+.nba-warn.crit{color:#ff9db3}
 `;
 
 function injectStyle() {
@@ -158,6 +168,26 @@ const STOCK_SERVICES = [
 ];
 const stockCards = () => STOCK_SERVICES.map(s => `<div class="nba-card"><div class="nba-line"><div><b>${esc(s.title)}</b><div class="nba-meta">Actualiser les offres et les stocks depuis FazerCards</div></div>${button('stock_sync', s.id, 'Synchroniser', 'ok')}</div></div>`).join('');
 
+// Carte « Portefeuille USDT » : solde du wallet d'envoi (BNB Smart Chain), comme sur Cash Boost.
+const WALLET_MSG = { wallet_not_configured: 'Clé du portefeuille absente dans Cloudflare.', forbidden: 'Accès administrateur refusé.', unauthenticated: 'Session administrateur expirée.' };
+function walletCard(w) {
+  const head = `<div class="nba-line"><div><b>Portefeuille USDT</b><div class="nba-meta">BNB Smart Chain (BEP-20)</div></div>${button('wallet_check', 'wallet', w.loading ? 'Vérification…' : 'Vérifier', 'ok', w.loading ? 'disabled' : '')}</div>`;
+  if (w.loading && !w.data) return `<div class="nba-card nba-wal">${head}<div class="nba-meta">Lecture du solde…</div></div>`;
+  if (w.error) return `<div class="nba-card nba-wal">${head}<div class="nba-msg">${esc(w.error)}</div></div>`;
+  if (!w.data) return `<div class="nba-card nba-wal">${head}</div>`;
+  const rows = (w.data.wallets || []).map(x => {
+    if (x.error) return `<div class="nba-meta"><b>${esc(x.label)}</b> : réseau BNB indisponible, réessaie.</div>`;
+    const cls = x.level === 'critical' ? 'crit' : x.level === 'low' ? 'low' : 'good';
+    const usdt = Number(x.usdt).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const bnb = Number(x.bnb).toLocaleString('fr-FR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+    const warn = x.level === 'critical' ? '<div class="nba-warn crit">Solde USDT critique : recharge le portefeuille, les envois vont se bloquer.</div>'
+      : x.level === 'low' ? '<div class="nba-warn">Solde USDT bas (moins de 20 USDT) : pense à recharger.</div>' : '';
+    const gas = x.gas_low ? '<div class="nba-warn crit">BNB insuffisant pour les frais : ajoute un peu de BNB.</div>' : '';
+    return `${(w.data.wallets || []).length > 1 ? `<div class="nba-meta"><b>${esc(x.label)}</b></div>` : ''}<div class="nba-bal"><div class="${cls}"><span>Solde USDT</span><strong>${esc(usdt)}</strong></div><div class="${x.gas_low ? 'crit' : ''}"><span>BNB (frais)</span><strong>${esc(bnb)}</strong></div></div>${warn}${gas}${copyField('Adresse du portefeuille', x.address)}`;
+  }).join('');
+  return `<div class="nba-card nba-wal">${head}${rows}<div class="nba-meta">Vérifié à ${esc(new Date(w.data.checked_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</div></div>`;
+}
+
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* repli ci-dessous */ }
   try {
@@ -180,6 +210,18 @@ export async function openAdmin() {
   document.addEventListener('keydown', onKey);
 
   let note = '', noteGood = false, busy = false;
+  const wallet = { loading: false, data: null, error: '' };
+  const paintWallet = () => { const el = root.querySelector('#nbaWallet'); if (el) el.innerHTML = walletCard(wallet); };
+  async function checkWallet() {
+    if (wallet.loading) return;
+    wallet.loading = true; wallet.error = ''; paintWallet();
+    try {
+      const r = await api(auth, '/api/admin/wallet');
+      if (r.data?.ok) wallet.data = r.data;
+      else wallet.error = WALLET_MSG[r.data?.status] || 'Impossible de lire le solde pour le moment.';
+    } catch (error) { console.error('Solde wallet :', error); wallet.error = 'Impossible de lire le solde pour le moment.'; }
+    wallet.loading = false; paintWallet();
+  }
 
   async function load() {
     root.innerHTML = '<div class="nba-in"><div class="nba-empty">Chargement…</div></div>';
@@ -195,7 +237,7 @@ export async function openAdmin() {
     const d = q.data;
     // Les commandes les plus anciennes d'abord : ce sont celles qui attendent depuis le plus longtemps.
     const orderList = [...(d.orders || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter${orderList.length ? ` (${orderList.length})` : ''}</h2>${orders(orderList, d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
+    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div id="nbaWallet">${walletCard(wallet)}</div>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter${orderList.length ? ` (${orderList.length})` : ''}</h2>${orders(orderList, d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
     root.querySelector('#nbaBack').onclick = close;
     root.querySelector('#nbaRefresh').onclick = () => { note = ''; load(); };
   }
@@ -224,6 +266,7 @@ export async function openAdmin() {
       setTimeout(() => { b.textContent = 'Copier'; b.classList.remove('done'); }, 1800);
       return;
     }
+    if (act === 'wallet_check') { checkWallet(); return; }
     if (busy) return;
     if (act === 'stock_sync') {
       const isApple = id === 'apple';
@@ -319,6 +362,7 @@ export async function openAdmin() {
   });
 
   await load();
+  checkWallet();
 }
 
 // ---- Entrée : un bouton « Espace admin » dans l'onglet Compte, pour les comptes autorisés seulement ----
