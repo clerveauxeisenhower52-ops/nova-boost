@@ -1,6 +1,7 @@
 // Liens vers la politique de confidentialité et les conditions d'utilisation (pages public/confidentialite.html
 // et public/conditions.html). Google les demande pour valider l'écran « Continuer avec Google » :
 // un lien en bas de la page d'accueil, et une phrase sous le bouton Google de la fenêtre de connexion.
+// La bande verte « Authentification sécurisée par Neon Auth… » de la fenêtre de connexion est masquée (demande du propriétaire).
 if (typeof document !== 'undefined' && !document.getElementById('nb-legal-style')) {
   const st = document.createElement('style');
   st.id = 'nb-legal-style';
@@ -10,6 +11,7 @@ if (typeof document !== 'undefined' && !document.getElementById('nb-legal-style'
 html.nbo-open .nb-legal{display:none}
 .auth-legal{margin:12px 0 0;text-align:center;color:#8d96a8;font-size:12px;line-height:1.5}
 .auth-legal a{color:#aeb4c2;text-decoration:underline}
+#modal #modalIntro{display:none!important}
 `;
   document.head.append(st);
 
