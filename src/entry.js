@@ -20,6 +20,7 @@ import { sweepRefill } from './fazer-refill.js';
 import { handleServiceImages } from './service-images.js';
 import { shouldRunSweep, touchWake, wakesGate } from './wake-gate.js';
 import { handleAppIcon } from './app-icons.js';
+import { handleWalletBalance } from './wallet-balance.js';
 
 export const PAYOUT_CRON = '*/2 * * * *';
 
@@ -62,6 +63,11 @@ export default {
     if (path === '/api/payout/config' || path === '/api/payout/status') {
       try { return await handlePayoutApi(request, env); }
       catch (error) { console.error('Plasma One route échouée :', error?.message || error); return validationError(); }
+    }
+    // Solde du portefeuille d'envoi USDT (espace admin, lecture seule), comme check-wallet sur Cash Boost.
+    if (path === '/api/admin/wallet') {
+      try { return await handleWalletBalance(request, env); }
+      catch (error) { console.error('Solde wallet échoué :', error?.message || error); return validationError(); }
     }
     return worker.fetch(request, env, ctx);
   },
