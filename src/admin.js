@@ -21,7 +21,7 @@ const msgFor = code => ADMIN_MSG[code] || messageFor(code);
 const CSS = `
 .nba{position:fixed;inset:0;z-index:900;overflow:auto;background:var(--nb-bg,#08090d);color:var(--nb-text,#f8f8fb);padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
 .nba-in{max-width:720px;margin:0 auto;display:grid;gap:14px}
-.nba-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nba-top{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-16px;z-index:20;margin:-16px -16px 0;padding:12px 16px;background:rgba(8,9,13,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #1c2638}
 .nba-back,.nba-refresh{border:1px solid #304363;background:#15233a;color:inherit;border-radius:12px;padding:9px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .nba-back{border:0;background:none;color:#9db5d6;padding-left:0}
 .nba h1{margin:0;font-size:clamp(24px,6vw,30px);font-weight:850;letter-spacing:-.8px}
