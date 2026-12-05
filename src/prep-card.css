@@ -42,6 +42,7 @@
    ne doit pas s'appliquer ici, sinon un grand vide apparaît au-dessus du trait et le prix reste visible, gris et centré. */
 .nbo .nbo-selection-block .nbo-clear-wrap,.nbo .nbo-selection-block .nbo-selected-price{padding:0;text-align:left;color:inherit}
 
-/* Fêtes de fin d'année : logo avec bonnet de Père Noël (public/cash-boost-header.svg, 20px de bonnet au-dessus).
-   Le logo garde sa taille. Après les fêtes : remettre l'ancien cash-boost-header.svg et retirer cette règle. */
-.topbar .brand-logo{height:68px}
+/* Fêtes de fin d'année : logo avec bonnet de Père Noël (public/cash-boost-header.svg, bonnet au-dessus).
+   58 px (au lieu de 68) et remonté de 2 px : le texte « CASH BOOST » ne touche plus la guirlande sous la barre du haut
+   (barre de 70 px). Après les fêtes : remettre l'ancien cash-boost-header.svg et retirer cette règle. */
+.topbar .brand-logo{height:58px;transform:translateY(-2px)}
