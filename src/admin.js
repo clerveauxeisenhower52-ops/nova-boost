@@ -79,6 +79,21 @@ const CSS = `
 .nba-sub2{font-size:12px;font-weight:800;color:#aeb4c2;margin-top:2px}
 .nba-chk{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:#c9d3df;line-height:1.4}
 .nba-chk input{width:18px;height:18px;margin:1px 0 0;flex:none}
+.nba-chips{display:flex;flex-wrap:wrap;gap:7px}
+.nba-chip{border:1px solid #304363;background:#111a2b;color:#dbeafe;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.nba-chip.on{border-color:#19c6e6;background:#0d2a30;color:#5fe0c8}
+.nba-pk{display:grid;grid-template-columns:1fr 104px auto;gap:8px;align-items:center;padding:9px 10px;border-radius:12px;background:#0b0f18;border:1px solid #223049}
+.nba-pk.chg{border-color:#c9a227}
+.nba-pk.off .nba-pk-l b{color:#7f8aa3;text-decoration:line-through}
+.nba-pk-l{display:grid;gap:2px;min-width:0}
+.nba-pk-l b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nba-pk-l small{font-size:11px;color:#8d96a8}
+.nba-pk-l small.lo{color:#ff9db3}
+.nba-pk input{width:100%;box-sizing:border-box;padding:8px 9px;border-radius:9px;border:1px solid #304363;background:#10141e;color:#f8f8fb;font:inherit;font-size:16px;font-weight:700;text-align:right}
+.nba-pk input:focus{outline:none;border-color:#19c6e6}
+.nba-btn.sm{padding:7px 9px;font-size:12px}
+.nba-adj{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#c9d3df}
+.nba-adj input{width:84px;box-sizing:border-box;padding:8px 9px;border-radius:9px;border:1px solid #304363;background:#0b0f18;color:#f8f8fb;font:inherit;font-size:16px;font-weight:700;text-align:right}
 `;
 
 function injectStyle() {
@@ -248,6 +263,27 @@ function pricingSection(p) {
   }).join('')}`;
 }
 
+// ---- Prix des packs (jeux et cartes cadeaux), modifiables par owner / admin (migration 0050) ----
+const PACK_MSG = { price_htg: 'Prix invalide (nombre positif, 2 décimales au plus).', pct: 'Pourcentage invalide (entre -50 et +100, sans 0).', required: 'Prix manquant.' };
+const packMsg = r => r?.field === 'below_cost' ? `Prix trop bas${r.pack ? ` pour ${r.pack}` : ''} : au moins ${Number(r.min_htg).toLocaleString('fr-FR')} HTG (vente à perte probable).` : (PACK_MSG[r?.field] || msgFor(r?.status));
+const ratio = (price, cost) => (cost > 0 && Number.isFinite(price) && price > 0 ? price / cost : null);
+function packRow(it, e) {
+  const price = e?.price ?? String(it.price_htg), active = e?.active ?? it.active;
+  const changed = e && (Number(price) !== Number(it.price_htg) || active !== it.active);
+  const cost = Number(it.cost_usd), r = ratio(Number(price), cost);
+  const info = cost > 0 ? `Coût ${fr(cost)} $${r ? ` · ${Math.round(r)} HTG/$` : ''}` : 'Coût fournisseur inconnu';
+  return `<div class="nba-pk${active ? '' : ' off'}${changed ? ' chg' : ''}"><div class="nba-pk-l"><b>${esc(it.label)}</b><small class="${r && r < 120 ? 'lo' : ''}" data-pkinfo="${esc(it.code)}">${esc(info)}</small></div><input data-pk="${esc(it.code)}" inputmode="decimal" autocomplete="off" value="${esc(price)}" aria-label="Prix en HTG de ${esc(it.label)}">${button('pk_toggle', it.code, active ? 'Affiché' : 'Caché', `sm ${active ? 'ok' : 'bad'}`)}</div>`;
+}
+function packsSection(p) {
+  if (p.hidden) return '';
+  const head = '<h2>Prix des packs (jeux et cartes)</h2>';
+  if (!p.services) return `${head}<div class="nba-empty">${esc(p.error || 'Chargement des packs…')}</div>`;
+  const chips = `<div class="nba-chips">${p.services.map(x => `<button type="button" class="nba-chip${x.code === p.service ? ' on' : ''}" data-act="pk_service" data-id="${esc(x.code)}">${esc(x.name)}</button>`).join('')}</div>`;
+  if (!p.items) return `${head}${chips}<div class="nba-empty">${esc(p.error || 'Chargement…')}</div>`;
+  const n = Object.keys(p.edits).filter(k => { const it = p.items.find(x => x.code === k), e = p.edits[k]; return it && (Number(e.price ?? it.price_htg) !== Number(it.price_htg) || (e.active ?? it.active) !== it.active); }).length;
+  return `${head}${chips}<div class="nba-card"><div class="nba-meta">Prix en HTG payés par le client. « Caché » retire le pack de la page de commande.</div>${p.items.map(it => packRow(it, p.edits[it.code])).join('')}<div class="nba-msg" id="nbaPackErr">${esc(p.error || '')}</div><div class="nba-acts">${button('pk_save', p.service, n ? `Enregistrer (${n})` : 'Enregistrer', 'main', n ? '' : 'disabled')}${n ? button('pk_reset', p.service, 'Annuler les changements') : ''}</div></div><div class="nba-card"><b>Changer tous les prix d’un coup</b><div class="nba-adj"><input id="nbaPackPct" inputmode="decimal" placeholder="+5" autocomplete="off"><span>%</span>${button('pk_adjust', p.service, 'Appliquer à tous les packs', 'ok')}</div><div class="nba-meta">Exemple : 5 = +5 %, -10 = -10 %. Les prix sont arrondis aux 5 HTG supérieurs.</div></div>`;
+}
+
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* repli ci-dessous */ }
   try {
@@ -328,6 +364,75 @@ export async function openAdmin() {
     const m = root.querySelector('#nbaMsg'); if (m) { m.textContent = note; m.classList.add('good'); }
     await loadPricing();
   }
+  const packs = { services: null, service: 'free_fire', items: null, edits: {}, error: '', hidden: false };
+  const paintPacks = () => { const el = root.querySelector('#nbaPacks'); if (el) el.innerHTML = packsSection(packs); };
+  async function loadPacks(service = packs.service) {
+    packs.service = service; packs.items = null; packs.edits = {}; packs.error = ''; paintPacks();
+    try {
+      const r = await api(auth, `/api/admin/packs?service=${encodeURIComponent(service)}`);
+      if (r.data?.ok) {
+        packs.services = r.data.services || [];
+        if (!r.data.items?.length && packs.services.length && !packs.services.some(x => x.code === service)) return loadPacks(packs.services[0].code);
+        packs.items = r.data.items || [];
+      } else if (r.data?.status === 'forbidden') packs.hidden = true;
+      else packs.error = 'Impossible de charger les packs pour le moment.';
+    } catch (error) { console.error('Packs :', error); packs.error = 'Impossible de charger les packs pour le moment.'; }
+    paintPacks();
+  }
+  root.addEventListener('input', e => {
+    const code = e.target.dataset?.pk;
+    if (!code || !packs.items) return;
+    const it = packs.items.find(x => x.code === code); if (!it) return;
+    const v = e.target.value.trim().replace(',', '.');
+    packs.edits[code] = { ...(packs.edits[code] || {}), price: v };
+    const row = e.target.closest('.nba-pk'), info = root.querySelector(`[data-pkinfo="${globalThis.CSS.escape(code)}"]`);
+    const cost = Number(it.cost_usd), r = ratio(Number(v), cost);
+    if (info && cost > 0) { info.textContent = `Coût ${fr(cost)} $${r ? ` · ${Math.round(r)} HTG/$` : ''}`; info.classList.toggle('lo', !!(r && r < 120)); }
+    const ed = packs.edits[code];
+    row?.classList.toggle('chg', Number(ed.price ?? it.price_htg) !== Number(it.price_htg) || (ed.active ?? it.active) !== it.active);
+    const n = Object.keys(packs.edits).filter(k => { const x = packs.items.find(i => i.code === k), d = packs.edits[k]; return x && (Number(d.price ?? x.price_htg) !== Number(x.price_htg) || (d.active ?? x.active) !== x.active); }).length;
+    const save = root.querySelector('[data-act="pk_save"]');
+    if (save) { save.textContent = n ? `Enregistrer (${n})` : 'Enregistrer'; save.disabled = !n; }
+  });
+  async function savePacks() {
+    const list = packs.items.map(it => ({ it, e: packs.edits[it.code] })).filter(({ it, e }) => e && (Number(e.price ?? it.price_htg) !== Number(it.price_htg) || (e.active ?? it.active) !== it.active));
+    if (!list.length) return;
+    const bad = list.find(({ e }) => e.price != null && !/^\d{1,6}(\.\d{1,2})?$/.test(e.price));
+    if (bad) { packs.error = `${bad.it.label} : ${PACK_MSG.price_htg}`; paintPacks(); return; }
+    const lines = list.slice(0, 8).map(({ it, e }) => `• ${it.label} : ${Number(it.price_htg).toLocaleString('fr-FR')} → ${Number(e.price ?? it.price_htg).toLocaleString('fr-FR')} HTG${(e.active ?? it.active) !== it.active ? ((e.active ?? it.active) ? ' (affiché)' : ' (caché)') : ''}`);
+    if (!window.confirm(`Enregistrer ${list.length} changement(s) ?\n${lines.join('\n')}${list.length > 8 ? '\n…' : ''}\n\nLes nouvelles commandes utiliseront ces prix tout de suite.`)) return;
+    busy = true; packs.error = ''; const save = root.querySelector('[data-act="pk_save"]'); if (save) { save.disabled = true; save.textContent = 'Enregistrement…'; }
+    let ok = 0;
+    try {
+      for (const { it, e } of list) {
+        const r = await api(auth, `/api/admin/packs/${encodeURIComponent(packs.service)}/${encodeURIComponent(it.code)}`, { method: 'POST', body: { price_htg: String(e.price ?? it.price_htg), active: e.active ?? it.active } });
+        if (!r.data?.ok) { packs.error = `${it.label} : ${packMsg(r.data)}${ok ? ` (${ok} déjà enregistré(s))` : ''}`; break; }
+        ok++;
+      }
+    } catch (error) { console.error('Packs :', error); packs.error = messageFor('server_error'); }
+    busy = false;
+    const err = packs.error;
+    if (ok) { note = `Prix des packs enregistrés : ${ok} changement(s).`; noteGood = true; const m = root.querySelector('#nbaMsg'); if (m) { m.textContent = note; m.classList.add('good'); } }
+    if (ok || !err) await loadPacks();
+    if (err) { packs.error = err; paintPacks(); }
+  }
+  async function adjustPacks() {
+    const pct = (root.querySelector('#nbaPackPct')?.value || '').trim().replace(',', '.').replace(/^\+/, '');
+    if (!/^-?\d{1,3}(\.\d{1,2})?$/.test(pct) || Number(pct) === 0 || Number(pct) < -50 || Number(pct) > 100) { packs.error = PACK_MSG.pct; paintPacks(); return; }
+    const name = packs.services?.find(x => x.code === packs.service)?.name || packs.service;
+    const ex = packs.items?.[0];
+    const exTxt = ex ? `\nExemple : ${ex.label} ${Number(ex.price_htg).toLocaleString('fr-FR')} → ${Math.max(5, Math.ceil(Number(ex.price_htg) * (100 + Number(pct)) / 100 / 5) * 5).toLocaleString('fr-FR')} HTG` : '';
+    if (!window.confirm(`${Number(pct) > 0 ? 'Augmenter' : 'Baisser'} de ${Math.abs(Number(pct))} % tous les packs de ${name} ?${exTxt}`)) return;
+    busy = true; packs.error = '';
+    let r;
+    try { r = await api(auth, `/api/admin/packs/${encodeURIComponent(packs.service)}/adjust`, { method: 'POST', body: { pct } }); }
+    catch (error) { console.error('Packs :', error); r = { data: { ok: false, status: 'server_error' } }; }
+    busy = false;
+    if (!r.data?.ok) { packs.error = packMsg(r.data); paintPacks(); return; }
+    note = `${name} : ${r.data.changed} prix modifiés (${Number(pct) > 0 ? '+' : ''}${pct} %).`; noteGood = true;
+    const m = root.querySelector('#nbaMsg'); if (m) { m.textContent = note; m.classList.add('good'); }
+    await loadPacks();
+  }
   async function checkWallet() {
     if (wallet.loading) return;
     wallet.loading = true; wallet.error = ''; paintWallet();
@@ -353,7 +458,7 @@ export async function openAdmin() {
     const d = q.data;
     // Les commandes les plus anciennes d'abord : ce sont celles qui attendent depuis le plus longtemps.
     const orderList = [...(d.orders || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div id="nbaWallet">${walletCard(wallet)}</div><div id="nbaPricing" class="nba-in" style="gap:14px">${pricingSection(pricing)}</div>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter${orderList.length ? ` (${orderList.length})` : ''}</h2>${orders(orderList, d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
+    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div id="nbaWallet">${walletCard(wallet)}</div><div id="nbaPricing" class="nba-in" style="gap:14px">${pricingSection(pricing)}</div><div id="nbaPacks" class="nba-in" style="gap:14px">${packsSection(packs)}</div>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter${orderList.length ? ` (${orderList.length})` : ''}</h2>${orders(orderList, d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
     root.querySelector('#nbaBack').onclick = close;
     root.querySelector('#nbaRefresh').onclick = () => { note = ''; load(); };
   }
@@ -386,6 +491,16 @@ export async function openAdmin() {
     if (act === 'price_edit') { pricing.editing = id; paintPricing(); root.querySelector('[data-pf="rate_htg"]')?.focus(); return; }
     if (act === 'price_cancel') { pricing.editing = null; paintPricing(); return; }
     if (act === 'price_save') { if (!busy) savePricing(id); return; }
+    if (act === 'pk_service') { if (!busy && id !== packs.service) loadPacks(id); return; }
+    if (act === 'pk_toggle') {
+      const it = packs.items?.find(x => x.code === id); if (!it) return;
+      const e = packs.edits[id] || {};
+      packs.edits[id] = { ...e, price: root.querySelector(`[data-pk="${globalThis.CSS.escape(id)}"]`)?.value.trim().replace(',', '.') ?? e.price, active: !(e.active ?? it.active) };
+      paintPacks(); return;
+    }
+    if (act === 'pk_reset') { packs.edits = {}; packs.error = ''; paintPacks(); return; }
+    if (act === 'pk_save') { if (!busy) savePacks(); return; }
+    if (act === 'pk_adjust') { if (!busy) adjustPacks(); return; }
     if (busy) return;
     if (act === 'stock_sync') {
       const isApple = id === 'apple';
@@ -483,6 +598,7 @@ export async function openAdmin() {
   await load();
   checkWallet();
   loadPricing();
+  loadPacks();
 }
 
 // ---- Entrée : un bouton « Espace admin » dans l'onglet Compte, pour les comptes autorisés seulement ----

@@ -70,8 +70,8 @@ export default {
       try { return await handleWalletBalance(request, env); }
       catch (error) { console.error('Solde wallet échoué :', error?.message || error); return validationError(); }
     }
-    // Prix des services USDT modifiables depuis l'espace admin (src/pricing-api.js, migration 0049).
-    if (path === '/api/admin/pricing' || path.startsWith('/api/admin/pricing/')) {
+    // Prix des services USDT et des packs modifiables depuis l'espace admin (src/pricing-api.js, migrations 0049 et 0050).
+    if (path === '/api/admin/pricing' || path.startsWith('/api/admin/pricing/') || path === '/api/admin/packs' || path.startsWith('/api/admin/packs/')) {
       try { return await handlePricingApi(request, env); }
       catch (error) { console.error('Prix USDT échoué :', error?.message || error); return validationError(); }
     }
