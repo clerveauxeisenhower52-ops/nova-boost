@@ -6,8 +6,14 @@ import { verifyBearer } from './api.js';
 //   POST /api/admin/pricing/<code>   → enregistre les réglages d'un service
 // Le rôle (owner ou admin) et les garde-fous (bornes, 2 décimales, paliers cohérents) sont vérifiés dans les fonctions SQL
 // nova_admin_payout_configs / nova_admin_payout_config_set (migration 0049) ; chaque changement est noté dans audit_logs.
+// Prix des packs (jeux et cartes cadeaux), migration 0050 :
+//   GET  /api/admin/packs?service=<code>          → services qui ont des packs + packs du service (prix, état, coût fournisseur)
+//   POST /api/admin/packs/<service>/<pack>        → { price_htg, active } : prix et affichage d'un pack
+//   POST /api/admin/packs/<service>/adjust        → { pct } : tous les packs du service de +/- pct % (arrondi aux 5 HTG)
 
 const SERVICE_RE = /^[a-z0-9_]{1,40}$/;
+const PACK_RE = /^[a-z0-9_-]{1,64}$/i;
+const PCT_RE = /^-?\d{1,3}(\.\d{1,2})?$/;
 const NUM_RE = /^\d{1,6}(\.\d{1,2})?$/;
 const MAX_BODY = 2048;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -30,7 +36,33 @@ export async function handlePricingApi(request, env) {
   if (!env.API_DATABASE_URL) return reply({ ok: false, status: 'backend_not_configured' }, 503);
 
   let build;
-  if (url.pathname === '/api/admin/pricing' && request.method === 'GET') {
+  const readBody = async () => {
+    const raw = await request.text();
+    if (raw.length > MAX_BODY) return null;
+    try { const b = JSON.parse(raw || '{}'); return b && typeof b === 'object' && !Array.isArray(b) ? b : null; } catch { return null; }
+  };
+  if (url.pathname === '/api/admin/packs' && request.method === 'GET') {
+    const service = url.searchParams.get('service') || '';
+    if (service && !SERVICE_RE.test(service)) return reply({ ok: false, status: 'invalid_input' }, 400);
+    build = sql => sql`SELECT public.nova_admin_packs(${service}::text) AS r`;
+  } else if (url.pathname.startsWith('/api/admin/packs/')) {
+    const m = url.pathname.match(/^\/api\/admin\/packs\/([^/]+)\/([^/]+)$/);
+    if (!m || request.method !== 'POST') return reply({ ok: false, status: 'not_found' }, 404);
+    const [, service, pack] = m;
+    if (!SERVICE_RE.test(service) || !PACK_RE.test(pack)) return reply({ ok: false, status: 'invalid_input' }, 400);
+    const b = await readBody();
+    if (!b) return reply({ ok: false, status: 'invalid_input' }, 400);
+    if (pack === 'adjust') {
+      const pct = String(b.pct ?? '').trim().replace(',', '.');
+      if (!PCT_RE.test(pct)) return reply({ ok: false, status: 'invalid_input', field: 'pct' }, 400);
+      build = sql => sql`SELECT public.nova_admin_packs_adjust(${service}::text, ${pct}::numeric) AS r`;
+    } else {
+      const price = num(b.price_htg, false);
+      if (price === undefined) return reply({ ok: false, status: 'invalid_input', field: 'price_htg' }, 400);
+      if (typeof b.active !== 'boolean') return reply({ ok: false, status: 'invalid_input' }, 400);
+      build = sql => sql`SELECT public.nova_admin_pack_set(${service}::text, ${pack}::text, ${price}::numeric, ${b.active}::boolean) AS r`;
+    }
+  } else if (url.pathname === '/api/admin/pricing' && request.method === 'GET') {
     build = sql => sql`SELECT public.nova_admin_payout_configs() AS r`;
   } else {
     const m = url.pathname.match(/^\/api\/admin\/pricing\/([^/]+)$/);
