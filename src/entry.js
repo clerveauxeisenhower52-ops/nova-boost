@@ -21,6 +21,7 @@ import { handleServiceImages } from './service-images.js';
 import { shouldRunSweep, touchWake, wakesGate } from './wake-gate.js';
 import { handleAppIcon } from './app-icons.js';
 import { handleWalletBalance } from './wallet-balance.js';
+import { handlePricingApi } from './pricing-api.js';
 
 export const PAYOUT_CRON = '*/2 * * * *';
 
@@ -68,6 +69,11 @@ export default {
     if (path === '/api/admin/wallet') {
       try { return await handleWalletBalance(request, env); }
       catch (error) { console.error('Solde wallet échoué :', error?.message || error); return validationError(); }
+    }
+    // Prix des services USDT modifiables depuis l'espace admin (src/pricing-api.js, migration 0049).
+    if (path === '/api/admin/pricing' || path.startsWith('/api/admin/pricing/')) {
+      try { return await handlePricingApi(request, env); }
+      catch (error) { console.error('Prix USDT échoué :', error?.message || error); return validationError(); }
     }
     return worker.fetch(request, env, ctx);
   },
