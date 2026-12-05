@@ -66,6 +66,19 @@ const CSS = `
 .nba-bal .good strong{color:#63dfbd}
 .nba-warn{font-size:12px;font-weight:700;color:#ffc861}
 .nba-warn.crit{color:#ff9db3}
+.nba-pr{display:grid;gap:4px;font-size:13px;color:#c9d3df}
+.nba-pr b{color:#f8f8fb}
+.nba-ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.nba-ex span{padding:4px 9px;border-radius:999px;background:#0b0f18;border:1px solid #223049;font-size:12px;color:#aeb4c2}
+.nba-ex span b{color:#5fe0c8}
+.nba-form{display:grid;gap:10px}
+.nba-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nba-in-f{display:grid;gap:4px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#7f8aa3}
+.nba-in-f input{width:100%;box-sizing:border-box;padding:10px 11px;border-radius:10px;border:1px solid #304363;background:#0b0f18;color:#f8f8fb;font:inherit;font-size:16px;font-weight:600;letter-spacing:0;text-transform:none}
+.nba-in-f input:focus{outline:none;border-color:#19c6e6}
+.nba-sub2{font-size:12px;font-weight:800;color:#aeb4c2;margin-top:2px}
+.nba-chk{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:#c9d3df;line-height:1.4}
+.nba-chk input{width:18px;height:18px;margin:1px 0 0;flex:none}
 `;
 
 function injectStyle() {
@@ -188,6 +201,53 @@ function walletCard(w) {
   return `<div class="nba-card nba-wal">${head}${rows}<div class="nba-meta">Vérifié à ${esc(new Date(w.data.checked_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</div></div>`;
 }
 
+// ---- Prix des services USDT (taux, frais, paliers, minimum, maximum), modifiables par owner / admin ----
+const fr = (v, d = 2) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: 2 });
+const PRICE_FIELDS = ['rate_htg', 'fee_pct', 'min_fee_usdt', 'tier_from_usdt', 'tier_fee_pct', 'tier2_from_usdt', 'tier2_fee_pct', 'min_usdt', 'max_usdt'];
+const PRICE_MSG = {
+  rate_htg: 'Taux invalide (entre 50 et 1 000 HTG).', fee_pct: 'Frais invalides (entre 0 et 50 %).', min_fee_usdt: 'Frais minimum invalides (0 à 50 USDT).',
+  min_usdt: 'Minimum par commande invalide.', max_usdt: 'Le maximum doit être supérieur ou égal au minimum.',
+  tier: 'Palier 1 : remplis « à partir de » et « frais », ou laisse les deux vides.',
+  tier2: 'Palier 2 : il doit commencer après le palier 1 (ou laisse les deux cases vides).',
+  decimals: 'Deux décimales au plus.', required: 'Remplis le taux, les frais, le minimum et le maximum.'
+};
+// Même calcul que le serveur (nova_wallet_purchase) : frais = % du palier, au moins le minimum ; total arrondi à la gourde supérieure.
+function quote(c, q) {
+  const n = k => (c[k] === '' || c[k] == null ? null : Number(c[k]));
+  const t2 = n('tier2_from_usdt'), p2 = n('tier2_fee_pct'), t1 = n('tier_from_usdt'), p1 = n('tier_fee_pct');
+  const pct = t2 != null && p2 != null && q >= t2 ? p2 : t1 != null && p1 != null && q >= t1 ? p1 : n('fee_pct');
+  const fee = Math.max(q * pct / 100, n('min_fee_usdt') || 0);
+  return Math.ceil(Math.round((q + fee) * n('rate_htg') * 1e6) / 1e6);
+}
+const examples = c => {
+  const qs = [Number(c.min_usdt), 10, Number(c.tier_from_usdt) || 0, Number(c.tier2_from_usdt) || 0, 100]
+    .filter((q, i, a) => q > 0 && q >= Number(c.min_usdt) && q <= Number(c.max_usdt) && a.indexOf(q) === i).sort((a, b) => a - b).slice(0, 4);
+  return qs.map(q => { const t = quote(c, q); return Number.isFinite(t) ? `<span>${esc(fr(q, 0))} USDT → <b>${esc(t.toLocaleString('fr-FR'))} HTG</b></span>` : ''; }).join('');
+};
+function priceView(c) {
+  const tiers = [c.tier_from_usdt != null ? `${fr(c.tier_fee_pct, 0)} % dès ${fr(c.tier_from_usdt, 0)} USDT` : '', c.tier2_from_usdt != null ? `${fr(c.tier2_fee_pct, 0)} % dès ${fr(c.tier2_from_usdt, 0)} USDT` : ''].filter(Boolean).join(' · ');
+  return `<div class="nba-pr"><div>Taux : <b>${esc(fr(c.rate_htg))} HTG</b> pour 1 USDT</div><div>Frais : <b>${esc(fr(c.fee_pct, 0))} %</b>${Number(c.min_fee_usdt) > 0 ? ` (minimum ${esc(fr(c.min_fee_usdt))} USDT)` : ''}${tiers ? ` · ${esc(tiers)}` : ''}</div><div>Par commande : <b>${esc(fr(c.min_usdt, 0))} à ${esc(fr(c.max_usdt, 0))} USDT</b></div><div class="nba-ex">${examples(c)}</div></div>`;
+}
+const inp = (name, label, value) => `<label class="nba-in-f">${esc(label)}<input data-pf="${name}" inputmode="decimal" autocomplete="off" value="${esc(value ?? '')}"></label>`;
+function priceForm(c, others) {
+  return `<div class="nba-form">${inp('rate_htg', 'Taux (HTG pour 1 USDT)', c.rate_htg)}<div class="nba-row">${inp('fee_pct', 'Frais (%)', c.fee_pct)}${inp('min_fee_usdt', 'Frais minimum (USDT)', c.min_fee_usdt)}</div>
+<div class="nba-sub2">Palier 1 (frais réduits) — laisser vide pour aucun</div><div class="nba-row">${inp('tier_from_usdt', 'À partir de (USDT)', c.tier_from_usdt)}${inp('tier_fee_pct', 'Frais (%)', c.tier_fee_pct)}</div>
+<div class="nba-sub2">Palier 2 — laisser vide pour aucun</div><div class="nba-row">${inp('tier2_from_usdt', 'À partir de (USDT)', c.tier2_from_usdt)}${inp('tier2_fee_pct', 'Frais (%)', c.tier2_fee_pct)}</div>
+<div class="nba-row">${inp('min_usdt', 'Minimum par commande', c.min_usdt)}${inp('max_usdt', 'Maximum par commande', c.max_usdt)}</div>
+<div class="nba-sub2">Aperçu du prix client</div><div class="nba-ex" id="nbaPriceEx">${examples(c)}</div>
+${others ? `<label class="nba-chk"><input type="checkbox" id="nbaPriceAll"><span>Appliquer aussi le taux, les frais et les paliers aux autres services USDT (${esc(others)}). Leurs minimums et maximums ne changent pas.</span></label>` : ''}
+<div class="nba-msg" id="nbaPriceErr"></div><div class="nba-acts">${button('price_save', c.service_code, 'Enregistrer', 'main')}${button('price_cancel', c.service_code, 'Annuler')}</div></div>`;
+}
+function pricingSection(p) {
+  if (p.hidden) return '';
+  if (!p.items) return `<h2>Prix des services USDT</h2><div class="nba-empty">${esc(p.error || 'Chargement des prix…')}</div>`;
+  return `<h2>Prix des services USDT</h2>${p.items.map(c => {
+    const editing = p.editing === c.service_code;
+    const others = p.items.filter(x => x.service_code !== c.service_code).map(x => x.name).join(', ');
+    return `<div class="nba-card"><div class="nba-line"><div><b>${esc(c.name)}</b><div class="nba-meta">${c.auto_send ? 'Envoi automatique' : 'Envoi manuel'}${c.is_active ? '' : ' · service inactif'}</div></div>${editing ? '' : button('price_edit', c.service_code, 'Modifier', 'ok')}</div>${editing ? priceForm(c, others) : priceView(c)}</div>`;
+  }).join('')}`;
+}
+
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* repli ci-dessous */ }
   try {
@@ -212,6 +272,62 @@ export async function openAdmin() {
   let note = '', noteGood = false, busy = false;
   const wallet = { loading: false, data: null, error: '' };
   const paintWallet = () => { const el = root.querySelector('#nbaWallet'); if (el) el.innerHTML = walletCard(wallet); };
+  const pricing = { items: null, editing: null, error: '', hidden: false };
+  const paintPricing = () => { const el = root.querySelector('#nbaPricing'); if (el) el.innerHTML = pricingSection(pricing); };
+  async function loadPricing() {
+    try {
+      const r = await api(auth, '/api/admin/pricing');
+      if (r.data?.ok) { pricing.items = r.data.items || []; pricing.error = ''; }
+      else if (r.data?.status === 'forbidden') pricing.hidden = true;
+      else pricing.error = 'Impossible de charger les prix pour le moment.';
+    } catch (error) { console.error('Prix USDT :', error); pricing.error = 'Impossible de charger les prix pour le moment.'; }
+    paintPricing();
+  }
+  const formValues = () => Object.fromEntries(PRICE_FIELDS.map(f => [f, (root.querySelector(`[data-pf="${f}"]`)?.value || '').trim().replace(',', '.')]));
+  root.addEventListener('input', e => {
+    if (!e.target.matches('[data-pf]')) return;
+    const c = formValues(), ex = root.querySelector('#nbaPriceEx');
+    const ok = ['rate_htg', 'fee_pct', 'min_usdt', 'max_usdt'].every(f => c[f] !== '' && Number.isFinite(Number(c[f])));
+    if (ex) ex.innerHTML = ok ? examples(c) : '<span>Complète les cases pour voir l’aperçu</span>';
+  });
+  async function savePricing(code) {
+    const v = formValues(), err = root.querySelector('#nbaPriceErr');
+    const say = t => { if (err) err.textContent = t; };
+    const bad = PRICE_FIELDS.find(f => v[f] !== '' && !/^\d{1,6}(\.\d{1,2})?$/.test(v[f]));
+    if (bad) return say('Nombres uniquement, avec 2 décimales au plus.');
+    const all = root.querySelector('#nbaPriceAll')?.checked === true;
+    const cur = pricing.items.find(x => x.service_code === code);
+    const ex = quote(v, 10);
+    const text = `Nouveaux prix pour ${cur?.name || code}${all ? ' et les autres services USDT' : ''} :\nTaux ${v.rate_htg} HTG, frais ${v.fee_pct} %${Number.isFinite(ex) ? `\nExemple : 10 USDT = ${ex.toLocaleString('fr-FR')} HTG` : ''}\n\nLes nouvelles commandes utiliseront ces prix tout de suite. Confirmer ?`;
+    if (!window.confirm(text)) return;
+    const shared = ['rate_htg', 'fee_pct', 'min_fee_usdt', 'tier_from_usdt', 'tier_fee_pct', 'tier2_from_usdt', 'tier2_fee_pct'];
+    const targets = all ? pricing.items : [cur];
+    busy = true; say('Enregistrement…');
+    const done = [];
+    try {
+      for (const t of targets) {
+        const body = t.service_code === code ? v : { ...Object.fromEntries(shared.map(f => [f, v[f]])), min_usdt: String(t.min_usdt), max_usdt: String(t.max_usdt) };
+        const r = await api(auth, `/api/admin/pricing/${encodeURIComponent(t.service_code)}`, { method: 'POST', body });
+        if (!r.data?.ok) {
+          const m = PRICE_MSG[r.data?.field] || msgFor(r.data?.status);
+          busy = false;
+          say(done.length ? `${t.name} : ${m} (déjà enregistré : ${done.join(', ')})` : m);
+          if (done.length) {
+            note = `${t.name} : ${m} Prix déjà enregistrés : ${done.join(', ')}.`; noteGood = false;
+            const top = root.querySelector('#nbaMsg'); if (top) { top.textContent = note; top.classList.remove('good'); }
+            pricing.editing = null; await loadPricing();
+          }
+          return;
+        }
+        done.push(t.name);
+      }
+    } catch (error) { console.error('Prix USDT :', error); busy = false; say(messageFor('server_error')); return; }
+    busy = false;
+    pricing.editing = null;
+    note = `Prix enregistrés : ${done.join(', ')}.`; noteGood = true;
+    const m = root.querySelector('#nbaMsg'); if (m) { m.textContent = note; m.classList.add('good'); }
+    await loadPricing();
+  }
   async function checkWallet() {
     if (wallet.loading) return;
     wallet.loading = true; wallet.error = ''; paintWallet();
@@ -237,7 +353,7 @@ export async function openAdmin() {
     const d = q.data;
     // Les commandes les plus anciennes d'abord : ce sont celles qui attendent depuis le plus longtemps.
     const orderList = [...(d.orders || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div id="nbaWallet">${walletCard(wallet)}</div>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter${orderList.length ? ` (${orderList.length})` : ''}</h2>${orders(orderList, d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
+    root.innerHTML = `<div class="nba-in"><div class="nba-top"><button class="nba-back" type="button" id="nbaBack">← Retour</button><button class="nba-refresh" type="button" id="nbaRefresh">Actualiser</button></div><h1>Espace admin</h1><div id="nbaWallet">${walletCard(wallet)}</div><div id="nbaPricing" class="nba-in" style="gap:14px">${pricingSection(pricing)}</div>${stockCards()}<div class="nba-msg ${noteGood ? 'good' : ''}" id="nbaMsg" role="status">${esc(note)}</div>${stats(o.data)}<h2>Dépôts à vérifier</h2>${payments(d.payment_requests || [], d.permissions || {})}<h2>Retraits</h2>${withdrawals(d.withdrawals || [], d.permissions || {})}<h2>Commandes à traiter${orderList.length ? ` (${orderList.length})` : ''}</h2>${orders(orderList, d.permissions || {})}<h2>Services</h2>${services(d.services || [], d.permissions || {})}</div>`;
     root.querySelector('#nbaBack').onclick = close;
     root.querySelector('#nbaRefresh').onclick = () => { note = ''; load(); };
   }
@@ -267,6 +383,9 @@ export async function openAdmin() {
       return;
     }
     if (act === 'wallet_check') { checkWallet(); return; }
+    if (act === 'price_edit') { pricing.editing = id; paintPricing(); root.querySelector('[data-pf="rate_htg"]')?.focus(); return; }
+    if (act === 'price_cancel') { pricing.editing = null; paintPricing(); return; }
+    if (act === 'price_save') { if (!busy) savePricing(id); return; }
     if (busy) return;
     if (act === 'stock_sync') {
       const isApple = id === 'apple';
@@ -363,6 +482,7 @@ export async function openAdmin() {
 
   await load();
   checkWallet();
+  loadPricing();
 }
 
 // ---- Entrée : un bouton « Espace admin » dans l'onglet Compte, pour les comptes autorisés seulement ----
