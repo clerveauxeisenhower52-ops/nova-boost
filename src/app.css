@@ -289,7 +289,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 /* Page Mon compte — présentation premium */
 .account-page{padding-bottom:28px}
 .account-profile{display:flex;align-items:center;gap:16px;padding:20px;background:linear-gradient(135deg,#172945,#111722);border:1px solid #2b3d5b;border-radius:22px}
-.account-avatar{width:68px;height:68px;flex:0 0 68px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#3986f6,#19c6e6);color:#07101d;font-size:23px;font-weight:900}
+.account-avatar{width:68px;height:68px;flex:0 0 68px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#3986f6,#19c6e6);color:#07101d;font-size:23px;font-weight:900}\n.account-avatar-auto{border-radius:50%;background-image:url('/avatars/nova-avatar-sprite.svg');background-size:1000% 1000%;background-repeat:no-repeat;background-color:#102b55;box-shadow:0 0 0 3px #22c5ef55,0 8px 22px #00152e88;overflow:hidden}
 .account-profile-copy{min-width:0}
 .account-profile-copy h2{margin:0 0 3px;font-size:19px;font-weight:850;overflow-wrap:anywhere}
 .account-profile-copy p{margin:0 0 7px;color:#aebbd0;font-size:13px;overflow-wrap:anywhere}
