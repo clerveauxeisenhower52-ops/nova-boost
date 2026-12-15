@@ -56,6 +56,17 @@ const CSS = `
 .nbp-net{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#2b2410;color:#f3c84b;font-size:12px;font-weight:700;margin:2px 0 10px}
 .nbp-warn{padding:10px 12px;border-radius:12px;background:#2a1a12;border:1px solid #5a3a22;color:#ffcf9d;font-size:13px;line-height:1.45;margin:8px 0}
 .nbp-tx{word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.nbp-scan-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:9px;padding:10px 13px;border:1px solid #355a86;border-radius:11px;background:#14243b;color:#dbeafe;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.nbp-scan-btn:disabled{opacity:.5;cursor:not-allowed}
+.nbp-scan-overlay{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,7,15,.94)}
+.nbp-scan-panel{width:min(100%,440px);padding:16px;border:1px solid #355078;border-radius:18px;background:#101a2b;color:#f5f7fb;box-shadow:0 20px 70px #0009}
+.nbp-scan-panel h2{margin:0 0 8px;font-size:18px}
+.nbp-scan-panel p{margin:0 0 12px;color:#b9c5d6;font-size:13px;line-height:1.45}
+.nbp-scan-video{display:block;width:100%;max-height:55vh;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#05080e}
+.nbp-scan-actions{display:flex;gap:9px;margin-top:12px}
+.nbp-scan-actions button{flex:1;padding:12px;border:1px solid #355078;border-radius:10px;background:#182a43;color:#fff;font-weight:700}
+.nbp-scan-actions button:last-child{background:#26384f}
+.nbp-scan-status{min-height:20px;margin-top:9px!important;color:#79ddc5!important}
 .nbp-saved{margin:10px 0 0}
 .nbp-saved small{display:block;color:#aeb4c2;font-size:12px;margin-bottom:7px}
 .nbp-saved div{display:flex;flex-wrap:wrap;gap:7px}
@@ -89,7 +100,15 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
   let cfg = null, usdt = '', conf = false, warn = false, busy = false, reqId = null, reqKey = '';
   const how = HOW[service.code] || HOW_DEFAULT;
   const manual = MANUAL.has(service.code);
-  const close = () => { document.removeEventListener('keydown', onKey); window.removeEventListener(BAL_EVENT, onBal); window.removeEventListener(CLOSE_EVENT, close); leave(); };
+  let scanStream = null, scanFrame = 0, scanOverlay = null, scanBusy = false;
+  const stopScan = () => {
+    if (scanFrame) cancelAnimationFrame(scanFrame);
+    scanFrame = 0; scanBusy = false;
+    if (scanStream) scanStream.getTracks().forEach(track => track.stop());
+    scanStream = null;
+    scanOverlay?.remove(); scanOverlay = null;
+  };
+  const close = () => { stopScan(); document.removeEventListener('keydown', onKey); window.removeEventListener(BAL_EVENT, onBal); window.removeEventListener(CLOSE_EVENT, close); leave(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
   // Solde chargé (ou rechargé) après l'ouverture de la page : on met l'affichage à jour.
@@ -104,6 +123,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
       <div class="nbp-rate"><span>TAUX EN DIRECT</span><span id="nbpRate">Chargement…</span></div>
       <label class="nbo-field"><span>Entrer le nombre d’USDT</span><div class="nbp-qty"><input id="nbpUsdt" inputmode="decimal" autocomplete="off" placeholder="Nombre d’USDT"><span class="nbp-badge">USDT</span></div><p class="nbo-help" id="nbpLimits"></p></label>
       <label class="nbo-field"><span>Adresse USDT (BNB Smart Chain · BEP20)</span><input id="nbpAddr" class="nbp-addr" type="text" maxlength="42" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x..."><p class="nbo-help" id="nbpHelp">${esc(how)}</p></label>
+      <button type="button" class="nbp-scan-btn" id="nbpScan" aria-label="Scanner le QR Code du portefeuille">▦ Scanner un QR Code</button>
       <div class="nbp-saved" id="nbpSaved" hidden><small>Adresses déjà utilisées</small><div id="nbpSavedList"></div></div>
       <div class="nbp-recap" id="nbpRecap" hidden><div><span>Montant demandé</span><b id="nbpAsk"></b></div><div><span id="nbpFeeLabel">Frais</span><b id="nbpFee"></b></div><div class="tot"><span>Total à payer</span><b><i id="nbpTotU"></i> · <i id="nbpTotal"></i></b></div></div>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
@@ -179,6 +199,87 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     root.querySelectorAll('#nbpSavedList button').forEach(b => b.classList.toggle('on', b.dataset.addr.toLowerCase() === a.toLowerCase()));
     $('nboPay').disabled = busy || !cfg || !inRange(q) || !addrOk();
     $('nboPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
+  }
+
+  function qrAddress(value) {
+    const raw = String(value || '').trim();
+    const plain = raw.match(/^0x[0-9a-fA-F]{40}$/);
+    if (plain) return { address: plain[0], chain: 56 };
+    // Format EIP-681 couramment utilisé par les wallets : ethereum:0x...@56
+    const uri = raw.match(/^ethereum:(0x[0-9a-fA-F]{40})(?:@(\\d+))?(?:\\?.*)?$/i);
+    if (uri) return { address: uri[1], chain: uri[2] ? Number(uri[2]) : 56 };
+    return null;
+  }
+
+  async function startScan() {
+    if (scanStream) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      msg('La caméra nécessite un navigateur compatible et une connexion HTTPS.');
+      return;
+    }
+    if (!('BarcodeDetector' in window)) {
+      msg('Le scanner QR natif n’est pas disponible dans ce navigateur. Utilise Chrome à jour ou colle ton adresse manuellement.');
+      return;
+    }
+    try {
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      scanOverlay = document.createElement('div');
+      scanOverlay.className = 'nbp-scan-overlay';
+      scanOverlay.innerHTML = `<section class="nbp-scan-panel" role="dialog" aria-modal="true" aria-label="Scanner une adresse USDT">
+        <h2>Scanner ton portefeuille</h2>
+        <p>Place le QR Code de réception USDT devant la caméra. Vérifie que le réseau est BNB Smart Chain (BEP20).</p>
+        <video class="nbp-scan-video" id="nbpScanVideo" autoplay muted playsinline></video>
+        <p class="nbp-scan-status" id="nbpScanStatus" role="status">Demande d’accès à la caméra…</p>
+        <div class="nbp-scan-actions"><button type="button" id="nbpScanClose">Fermer</button></div>
+      </section>`;
+      root.append(scanOverlay);
+      scanOverlay.querySelector('#nbpScanClose').onclick = stopScan;
+      scanStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
+      const video = scanOverlay.querySelector('#nbpScanVideo');
+      video.srcObject = scanStream;
+      await video.play();
+      scanOverlay.querySelector('#nbpScanStatus').textContent = 'Caméra active. Aligne le QR Code dans le cadre.';
+      const scan = async () => {
+        if (!scanStream || !video.isConnected || scanBusy) return;
+        scanBusy = true;
+        try {
+          const codes = await detector.detect(video);
+          for (const code of codes) {
+            const decoded = qrAddress(code.rawValue);
+            if (!decoded) {
+              scanOverlay.querySelector('#nbpScanStatus').textContent = 'QR Code non reconnu. Scanne une adresse de wallet compatible.';
+              continue;
+            }
+            if (decoded.chain !== 56) {
+              scanOverlay.querySelector('#nbpScanStatus').textContent = 'Mauvais réseau : ce QR Code ne précise pas BNB Smart Chain (chain ID 56).';
+              continue;
+            }
+            if (!addressChecksumOk(decoded.address) || /^0x0{40}$/i.test(decoded.address)) {
+              scanOverlay.querySelector('#nbpScanStatus').textContent = 'Adresse invalide. Essaie un autre QR Code.';
+              continue;
+            }
+            $('nbpAddr').value = decoded.address;
+            msg('');
+            stopScan();
+            paint();
+            $('nbpAddr').focus();
+            return;
+          }
+        } catch (error) {
+          console.warn('Lecture du QR Code impossible :', error);
+        } finally {
+          scanBusy = false;
+        }
+        if (scanStream) scanFrame = requestAnimationFrame(scan);
+      };
+      scanFrame = requestAnimationFrame(scan);
+    } catch (error) {
+      stopScan();
+      console.warn('Accès caméra refusé ou indisponible :', error);
+      msg(error?.name === 'NotAllowedError'
+        ? 'Autorise l’accès à la caméra dans ton navigateur pour scanner le QR Code.'
+        : 'Impossible d’ouvrir la caméra. Vérifie ses autorisations puis réessaie.');
+    }
   }
 
   async function loadConfig() {
@@ -284,6 +385,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     }
   }
 
+  $('nbpScan').onclick = startScan;
   $('nboBack').onclick = close;
   $('nboAdd').onclick = () => { close(); onAddFunds(); };
   $('nbpUsdt').addEventListener('input', e => { usdt = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
