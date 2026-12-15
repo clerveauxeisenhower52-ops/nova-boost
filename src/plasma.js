@@ -206,7 +206,7 @@ export function openPlasma({ auth, service, getBalance, onPaid, onAddFunds }) {
     const plain = raw.match(/^0x[0-9a-fA-F]{40}$/);
     if (plain) return { address: plain[0], chain: 56 };
     // Format EIP-681 couramment utilisé par les wallets : ethereum:0x...@56
-    const uri = raw.match(/^ethereum:(0x[0-9a-fA-F]{40})(?:@(\\d+))?(?:\\?.*)?$/i);
+    const uri = raw.match(/^ethereum:(0x[0-9a-fA-F]{40})(?:@(\d+))?(?:\?.*)?$/i);
     if (uri) return { address: uri[1], chain: uri[2] ? Number(uri[2]) : 56 };
     return null;
   }
