@@ -1,6 +1,8 @@
 // Point d'entrée du Worker : worker.js tel quel + balayages (cron chaque minute) :
 // livraisons (cartes cadeaux Apple, Netflix, Nintendo, Free Fire, PUBG Mobile, Poppo Live), alertes admin sur téléphone,
 // notifications push des clients + routes de vérification de l'ID joueur et clé publique des notifications.
+// Poppo Live : pseudo du joueur affiché pendant la saisie de l'ID (essai GamesDrop, ne bloque pas l'achat), route
+// /api/poppo/validate (src/poppo-validate.js).
 // Plasma One : envoi automatique des USDT sur un cron à part (toutes les 2 minutes), pour que la signature
 // de la transaction ait sa propre limite de temps de calcul ; routes de taux et de suivi (/api/payout/…).
 // Même cron : recharge automatique du compte FazerCards (src/fazer-refill.js, port de fazercards-refill de Cash Boost).
@@ -12,6 +14,7 @@ import { sweepGiftCards } from './giftcards.js';
 import { sweepFreeFire, handleFreeFireValidate } from './freefire.js';
 import { sweepPubg, handlePubgValidate } from './pubg.js';
 import { sweepPoppo } from './poppo.js';
+import { handlePoppoValidate } from './poppo-validate.js';
 import { sweepAdminAlerts } from './alerts.js';
 import { sweepPush, vapidKey } from './webpush.js';
 import { sweepPayouts } from './payout.js';
@@ -55,6 +58,11 @@ export default {
     if (path === '/api/pubg/validate') {
       try { return await handlePubgValidate(request, env); }
       catch (error) { console.error('PUBG vérification échouée :', error?.message || error); return validationError(); }
+    }
+    // Pseudo du joueur Poppo Live (GamesDrop, essai) : informatif, jamais bloquant.
+    if (path === '/api/poppo/validate') {
+      try { return await handlePoppoValidate(request, env); }
+      catch (error) { console.error('Poppo pseudo échoué :', error?.message || error); return validationError(); }
     }
     // Clé publique VAPID (pas secrète) : le navigateur en a besoin pour s'abonner aux notifications.
     if (path === '/api/push/key' && request.method === 'GET') {
