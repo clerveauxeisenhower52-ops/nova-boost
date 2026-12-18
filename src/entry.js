@@ -12,6 +12,7 @@ import { sweepGiftCards } from './giftcards.js';
 import { sweepFreeFire, handleFreeFireValidate } from './freefire.js';
 import { sweepPubg, handlePubgValidate } from './pubg.js';
 import { sweepPoppo } from './poppo.js';
+import { handlePoppoValidate } from './poppo-check.js';
 import { sweepAdminAlerts } from './alerts.js';
 import { sweepPush, vapidKey } from './webpush.js';
 import { sweepPayouts } from './payout.js';
@@ -55,6 +56,11 @@ export default {
     if (path === '/api/pubg/validate') {
       try { return await handlePubgValidate(request, env); }
       catch (error) { console.error('PUBG vérification échouée :', error?.message || error); return validationError(); }
+    }
+    // Poppo Live : affichage du pseudo du joueur (GamesDrop, lecture seule). Ne bloque jamais l'achat.
+    if (path === '/api/poppo/validate') {
+      try { return await handlePoppoValidate(request, env); }
+      catch (error) { console.error('Poppo pseudo échoué :', error?.message || error); return Response.json({ ok: false, status: 'unavailable' }, { headers: { 'Cache-Control': 'no-store' } }); }
     }
     // Clé publique VAPID (pas secrète) : le navigateur en a besoin pour s'abonner aux notifications.
     if (path === '/api/push/key' && request.method === 'GET') {
