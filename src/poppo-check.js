@@ -2,7 +2,8 @@ import { apiAuto } from './live.js';
 
 // Poppo Live (essai) : quand les deux ID saisis sont identiques et valides, le site demande le pseudo du joueur à
 // /api/poppo/validate (GamesDrop, voir src/poppo-validate.js) et l'affiche sous le deuxième champ.
-// Informatif seulement : l'achat n'est jamais bloqué, et si la vérification est indisponible, rien n'est affiché.
+// Informatif seulement : l'achat n'est jamais bloqué. Si la vérification est indisponible, un court message de
+// diagnostic (raison + code) est affiché au lieu de disparaître en silence (à retirer une fois la cause réglée).
 // Le contrôle « les deux ID sont identiques » (src/order.js et serveur) reste en place.
 // Module autonome : il observe la page de commande (div.nbo) et s'y accroche quand c'est celle de Poppo Live.
 // Il est chargé par src/pin-reset-ui.js, comme avatar.js et noel.js.
@@ -53,11 +54,16 @@ function attach(root) {
     show('load', 'Recherche du pseudo…');
     let d = {};
     try { d = (await apiAuto('/api/poppo/validate', { method: 'POST', body: { player_id: id } })).data || {}; }
-    catch { d = { ok: false, status: 'unavailable' }; }
+    catch (e) { d = { ok: false, status: 'unavailable', reason: 'requete_echouee', http: e?.status, detail: String(e?.message || e?.code || '').slice(0, 80) }; }
     if (my !== seq || !root.isConnected || ids() !== id) return; // la saisie a changé entre-temps
     if (d.ok && d.status === 'valid' && d.player_name) show('ok', '✓ Joueur trouvé : ' + d.player_name, 'Vérifie que c’est bien ton pseudo avant d’acheter.');
     else if (d.status === 'player_not_found') show('err', 'ID non reconnu', 'Nous n’avons pas trouvé ce compte. Vérifie ton ID dans ton profil Poppo Live avant d’acheter.');
-    else hide();
+    else if (d.status === 'rate_limited') show('err', 'Trop de vérifications', 'Réessaie dans quelques minutes. Tu peux quand même commander.');
+    else {
+      // Diagnostic temporaire : raison + code HTTP + détail court, sans aucun secret.
+      const parts = [d.reason || d.status || 'inconnu', d.http ? 'HTTP ' + d.http : '', d.detail || ''].filter(Boolean);
+      show('err', 'Vérification du pseudo indisponible', parts.join(' · '));
+    }
   }
 
   const onInput = () => {
