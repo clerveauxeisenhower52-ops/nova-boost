@@ -70,7 +70,12 @@ async function getJwt(auth, force = false) {
   return token;
 }
 
+// Dernier client d'authentification passé à api() : permet à un petit module autonome (src/poppo-check.js) d'appeler
+// l'API du site sans qu'on lui passe le client. Rien d'autre n'en dépend.
+let lastAuth = null;
+
 export async function api(auth, path, { method = 'GET', body } = {}) {
+  lastAuth = auth;
   const send = async force => {
     const token = await getJwt(auth, force);
     const res = await fetch(path, {
@@ -90,6 +95,12 @@ export async function api(auth, path, { method = 'GET', body } = {}) {
     if (error?.message === 'no_jwt') return { status: 401, data: { ok: false, status: 'no_jwt' } };
     throw error;
   }
+}
+
+// Même chose que api(), avec le dernier client d'authentification utilisé (401 sans session).
+export function apiAuto(path, options) {
+  if (!lastAuth) return Promise.resolve({ status: 401, data: { ok: false, status: 'no_jwt' } });
+  return api(lastAuth, path, options);
 }
 
 const codeOf = r => [r.data?.status || 'server_error', r.data?.reason, r.status].filter(Boolean).join(':');
