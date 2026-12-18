@@ -2,7 +2,8 @@ import { apiAuto } from './live.js';
 
 // Poppo Live (essai) : quand les deux ID saisis sont identiques et valides, le site demande le pseudo du joueur à
 // /api/poppo/validate (GamesDrop, voir src/poppo-validate.js) et l'affiche sous le deuxième champ.
-// Informatif seulement : l'achat n'est jamais bloqué, et si la vérification est indisponible, rien n'est affiché.
+// Informatif seulement : l'achat n'est jamais bloqué. Si la vérification est indisponible, une note discrète
+// « Pseudo indisponible » s'affiche avec un court code technique (pour retrouver la cause).
 // Le contrôle « les deux ID sont identiques » (src/order.js et serveur) reste en place.
 // Module autonome : il observe la page de commande (div.nbo) et s'y accroche quand c'est celle de Poppo Live.
 // Il est chargé par src/pin-reset-ui.js, comme avatar.js et noel.js.
@@ -53,11 +54,12 @@ function attach(root) {
     show('load', 'Recherche du pseudo…');
     let d = {};
     try { d = (await apiAuto('/api/poppo/validate', { method: 'POST', body: { player_id: id } })).data || {}; }
-    catch { d = { ok: false, status: 'unavailable' }; }
+    catch { d = { ok: false, status: 'unavailable', reason: 'client_error' }; }
     if (my !== seq || !root.isConnected || ids() !== id) return; // la saisie a changé entre-temps
     if (d.ok && d.status === 'valid' && d.player_name) show('ok', '✓ Joueur trouvé : ' + d.player_name, 'Vérifie que c’est bien ton pseudo avant d’acheter.');
     else if (d.status === 'player_not_found') show('err', 'ID non reconnu', 'Nous n’avons pas trouvé ce compte. Vérifie ton ID dans ton profil Poppo Live avant d’acheter.');
-    else hide();
+    else if (d.status === 'rate_limited') show('', 'Trop de vérifications', 'Réessaie dans quelques minutes. Tu peux quand même acheter.');
+    else show('', 'Pseudo indisponible', 'Tu peux quand même acheter, mais vérifie bien ton ID.' + (d.reason ? ' (code : ' + String(d.reason).slice(0, 40) + ')' : d.status ? ' (code : ' + String(d.status).slice(0, 40) + ')' : ''));
   }
 
   const onInput = () => {
