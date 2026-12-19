@@ -1,52 +1,48 @@
 import { neon } from '@neondatabase/serverless';
 import { verifyBearer } from './api.js';
 
-// Poppo Live (essai) : affichage du pseudo du joueur grâce à GamesDrop, pendant la saisie de l'ID.
+// Poppo Live : affichage du pseudo du joueur pendant la saisie de l'ID, via l'API publique de G2Bulk
+// (POST /v1/games/checkPlayerId, sans clé API, limitée à 120 appels par minute et par IP). Remplace GamesDrop.
 // Informatif seulement : cette vérification ne bloque jamais l'achat et n'est pas exigée par nova_wallet_purchase_pack.
-// La livraison reste faite par FazerCards (src/poppo.js). Si GamesDrop est injoignable, refuse la requête ou n'est pas
-// configuré, la route répond « unavailable » avec une raison courte (reason / http / detail) pour le diagnostic.
+// La livraison reste faite par FazerCards (src/poppo.js). Si G2Bulk est injoignable, refuse la requête ou répond autre
+// chose que valid / invalid, la route répond « unavailable » avec une raison courte (reason / http / detail) pour le diagnostic.
 // Route : POST /api/poppo/validate (utilisateur connecté, branchée dans entry.js). Limite de requêtes par compte :
 // nova_game_validate_allow('poppo') (10 vérifications par 10 minutes).
-// Secrets / variables du Worker : GAMESDROP_TOKEN (obligatoire), GAMESDROP_POPPO_OFFER_ID (facultatif, 2425 par défaut).
+// Variables facultatives du Worker : G2BULK_POPPO_GAME_CODE (défaut « poppolive »), G2BULK_API_BASE (défaut https://api.g2bulk.com).
 
-const GD_BASE = 'https://partner.gamesdrop.io';
-const DEFAULT_OFFER_ID = 2425; // groupe d'offres « poppolive 1000 » (Product ID 48) chez GamesDrop
+const G2_BASE = 'https://api.g2bulk.com';
+const DEFAULT_GAME = 'poppolive';
 const PLAYER_RE = /^[0-9]{5,20}$/;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-const cleanName = v => (typeof v === 'string' ? v.replace(/[\r\n]+/g, ' ').trim().slice(0, 40) : null);
-// Texte court pour le diagnostic : jamais le jeton, jamais plus de 120 caractères.
+// Nom reçu d'un tiers : une seule ligne, 40 caractères, sans caractères de contrôle (affiché côté écran avec textContent).
+const cleanName = v => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : '');
+// Texte court pour le diagnostic : jamais plus de 120 caractères.
 const brief = v => (v == null ? '' : String(typeof v === 'object' ? (v.message || v.error || JSON.stringify(v)) : v)).replace(/[\r\n]+/g, ' ').slice(0, 120);
 export const cleanPlayerId = v => String(v ?? '').replace(/\s/g, '');
 export const isPlayerId = v => PLAYER_RE.test(v);
 
 // Retourne { status, player_name } avec status : valid | invalid | unavailable (+ reason, http, detail si unavailable).
-// GamesDrop peut répondre INVALID quand son propre fournisseur est indisponible : le site reste donc prudent (voir poppo-check.js).
+// « valid » exige le nom du joueur ; « invalid » seulement si G2Bulk répond explicitement invalid.
 export async function checkPoppoPlayer(env, playerId, fetchImpl = fetch) {
-  const token = env.GAMESDROP_TOKEN || '';
-  if (!token) return { status: 'unavailable', reason: 'no_token' };
-  const offerId = Number(env.GAMESDROP_POPPO_OFFER_ID || DEFAULT_OFFER_ID);
-  if (!Number.isInteger(offerId) || offerId <= 0) return { status: 'unavailable', reason: 'bad_offer_id' };
+  const base = String(env.G2BULK_API_BASE || G2_BASE).replace(/\/+$/, '');
+  const game = String(env.G2BULK_POPPO_GAME_CODE || DEFAULT_GAME).trim();
+  if (!/^[a-z0-9_]{1,40}$/i.test(game)) return { status: 'unavailable', reason: 'bad_game_code' };
   try {
-    const response = await fetchImpl(GD_BASE + '/api/v1/offers/check-game-data', {
+    const response = await fetchImpl(base + '/v1/games/checkPlayerId', {
       method: 'POST',
       signal: AbortSignal.timeout(12000),
-      headers: { Authorization: token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ offerId, gameUserId: playerId })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ game, user_id: playerId })
     });
     let data = null;
     try { data = await response.json(); } catch { /* réponse vide */ }
-    if (!data || data.error) { // jeton refusé, offre introuvable, service indisponible…
-      const denied = response.status === 401 || response.status === 403;
-      return { status: 'unavailable', reason: denied ? 'token_refused' : (data ? 'gd_error' : 'gd_empty'), http: response.status, detail: brief(data?.error ?? data?.message) };
-    }
-    const state = String(data.status || '').toUpperCase();
-    if (state === 'VALID' && response.ok) {
-      const name = cleanName(data.gameUserLogin);
+    if (response.ok && data?.valid === 'valid') {
+      const name = cleanName(data?.name);
       return name ? { status: 'valid', player_name: name } : { status: 'unavailable', reason: 'no_name', http: response.status };
     }
-    if (state === 'INVALID') return { status: 'invalid' };
-    return { status: 'unavailable', reason: 'unexpected_status', http: response.status, detail: brief(state || data.message) };
+    if (response.ok && data?.valid === 'invalid') return { status: 'invalid' };
+    return { status: 'unavailable', reason: data ? 'g2_unexpected' : 'g2_empty', http: response.status, detail: brief(data?.message ?? data?.detail ?? data?.error ?? data?.valid) };
   } catch (error) {
     return { status: 'unavailable', reason: 'network', detail: brief(error?.name || error) };
   }
@@ -81,9 +77,6 @@ export async function handlePoppoValidate(request, env, fetchImpl = fetch, runAs
 
   const playerId = await readPlayerId(request);
   if (!isPlayerId(playerId)) return Response.json({ ok: false, status: 'invalid_format' }, { headers: NO_STORE });
-
-  // Pas de jeton GamesDrop : inutile de consommer la limite de l'utilisateur.
-  if (!env.GAMESDROP_TOKEN) return unavailable('no_token');
 
   let gate;
   try {
