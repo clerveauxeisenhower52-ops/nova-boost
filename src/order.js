@@ -9,6 +9,8 @@
 // PUBG Mobile (version Global) : même parcours avec /api/pubg/validate (ID de 5 à 20 chiffres).
 // Poppo Live : FazerCards ne permet pas de vérifier l'ID. Comme sur Cash Boost, l'ID utilisateur est saisi deux fois
 //   (les deux doivent être identiques, le serveur le contrôle aussi) et une case de confirmation est obligatoire.
+//   En plus, dès que les deux ID sont identiques, /api/poppo/validate (G2Bulk) affiche le nom du joueur ; un ID introuvable
+//   bloque l'achat. Si la vérification est indisponible ou désactivée (POPPO_ID_CHECK), la double saisie reste la seule règle.
 // Cartes cadeaux (Apple, Netflix, Nintendo) : aucun e-mail ni identifiant demandé, comme sur Cash Boost.
 // Après l'achat : « Ta carte est en préparation… », puis le code s'affiche dès que la commande est livrée.
 // Plasma One : page à part (src/plasma.js), qui réutilise le style et le parcours de paiement d'ici.
@@ -265,7 +267,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   let bsChecked = ''; // ID joueur vérifié (Blood Strike, Free Fire ou PUBG) ; le serveur l'impose aussi à l'achat
   // Free Fire, Blood Strike et PUBG : état de la vérification automatique ('', 'load', 'ok', 'err')
   let ffState = '', ffMsg = '', ffName = '', ffRetry = false, ffTimer = null, ffSeq = 0;
-  const close = () => { clearTimeout(ffTimer); document.removeEventListener('keydown', onKey); window.removeEventListener(BAL_EVENT, onBal); window.removeEventListener(CLOSE_EVENT, close); leave(); };
+  // Poppo Live : vérification du nom du joueur ('', 'load', 'ok', 'err'). Elle s'ajoute à la double saisie, sans la remplacer.
+  let ppState = '', ppName = '', ppChecked = '', ppBad = '', ppTimer = null, ppSeq = 0;
+  const close = () => { clearTimeout(ffTimer); clearTimeout(ppTimer); document.removeEventListener('keydown', onKey); window.removeEventListener(BAL_EVENT, onBal); window.removeEventListener(CLOSE_EVENT, close); leave(); };
   const onKey = e => { if (e.key === 'Escape' && !document.querySelector('form')) close(); };
   document.addEventListener('keydown', onKey);
   // Solde chargé (ou rechargé) après l'ouverture de la page : on met l'affichage à jour.
@@ -281,7 +285,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     : needsId ? 'Je confirme que cet ID joueur est correct et que ce compte est le mien.'
     : isPoppo ? 'Je confirme que cet ID utilisateur Poppo Live est correct. Une recharge envoyée sur un mauvais ID ne peut pas être annulée.'
     : 'Je confirme que ces informations sont correctes';
-  const poppoFields = `<label class="nbo-field"><span>ID utilisateur Poppo Live</span><input id="nboTarget" type="text" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Entre ton ID utilisateur"></label><label class="nbo-field"><span>Confirme ton ID utilisateur</span><input id="nboTarget2" type="text" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Saisis-le une deuxième fois"><p class="nbo-help" id="nboPoppoHelp">Ton ID se trouve dans ton profil Poppo Live. Saisis-le deux fois à l’identique.</p></label>`;
+  const poppoFields = `<label class="nbo-field"><span>ID utilisateur Poppo Live</span><input id="nboTarget" type="text" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Entre ton ID utilisateur"></label><label class="nbo-field"><span>Confirme ton ID utilisateur</span><input id="nboTarget2" type="text" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Saisis-le une deuxième fois"><p class="nbo-help" id="nboPoppoHelp">Ton ID se trouve dans ton profil Poppo Live. Saisis-le deux fois à l’identique.</p></label><div id="nboPPV"></div>`;
 
   root.innerHTML = `<div class="nbo-in">
     <button class="nbo-back" type="button" id="nboBack">← Retour aux services</button>
@@ -367,13 +371,19 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     else if (typed && same && !valid) { help.className = 'nbo-help ko'; help.textContent = 'ID invalide : 5 à 20 chiffres.'; }
     else if (typed && same) { help.className = 'nbo-help ok'; help.textContent = '✓ Les deux ID sont identiques.'; }
     else { help.className = 'nbo-help'; help.textContent = 'Ton ID se trouve dans ton profil Poppo Live. Saisis-le deux fois à l’identique.'; }
+    // Fiche de vérification du compte (nom du joueur) : n'apparaît que si la vérification a répondu.
+    const pv = $('nboPPV');
+    if (ppState === 'load') pv.innerHTML = '<div class="nbo-ffcard load">Vérification du compte en cours…</div>';
+    else if (ppState === 'ok' && ppChecked === a) pv.innerHTML = `<div class="nbo-ffcard ok"><b>✓ Compte Poppo Live confirmé</b><small>Nom du joueur</small><b>${esc(ppName || '—')}</b><small>ID utilisateur</small>${esc(ppChecked)}</div>`;
+    else if (ppState === 'err' && ppBad === a) pv.innerHTML = '<div class="nbo-ffcard err">Aucun compte Poppo Live trouvé avec cet ID.</div>';
+    else pv.innerHTML = '';
   }
 
   function paint() {
     const n = price(), bal = getBalance();
     if (hasRange) {
       const prices = (packs || []).map(p => Number(p.price_htg)).filter(v => Number.isFinite(v) && v > 0);
-      $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
+      $('nboRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
       // Le dernier prix reste écrit pendant le repli, pour qu'il disparaisse en glissant (et non en devenant « — »).
       if (curPack()) $('nboPrice').textContent = htg(n);
       $('nboClearWrap').classList.toggle('empty', !curPack());
@@ -389,8 +399,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     if (isPoppo) paintPoppo();
     $('nboConfBox').classList.toggle('warn', warn && !conf);
     // Jeux à ID vérifié : bouton actif seulement quand un pack est choisi et que le compte est vérifié.
-    // Poppo : bouton actif quand un pack est choisi et que les deux ID sont identiques.
-    $('nboPay').disabled = busy || packs === null || (needsId && (!curPack() || !ffVerified())) || (isPoppo && (!curPack() || !poppoOk()));
+    // Poppo : bouton actif quand un pack est choisi et que les deux ID sont identiques (sauf ID introuvable chez G2Bulk).
+    $('nboPay').disabled = busy || packs === null || (needsId && (!curPack() || !ffVerified())) || (isPoppo && (!curPack() || !poppoOk() || (ppState === 'err' && ppBad === cleanId())));
     $('nboPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
   }
 
@@ -442,6 +452,31 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     paint();
   }
 
+  // Poppo Live : vérification du nom du joueur (G2Bulk), lecture seule, aucun débit.
+  // Seul « ID introuvable » bloque l'achat. Vérification indisponible, désactivée ou limitée : on ne bloque rien,
+  // la double saisie reste la règle (le serveur impose lui aussi un refus si un ID introuvable a été enregistré).
+  async function ppCheck() {
+    const id = cleanId(), my = ++ppSeq;
+    if (!poppoOk()) return;
+    ppState = 'load'; ppBad = ''; paint();
+    let d = {};
+    try { d = (await api(auth, '/api/poppo/validate', { method: 'POST', body: { player_id: id } })).data || {}; }
+    catch (error) { console.warn('Vérification ID Poppo Live :', error); }
+    if (my !== ppSeq || cleanId() !== id) return;
+    ppState = ''; ppName = ''; ppChecked = ''; ppBad = '';
+    if (d.ok && d.status === 'valid') { ppState = 'ok'; ppChecked = id; ppName = d.player_name || ''; }
+    else if (d.status === 'player_not_found') { ppState = 'err'; ppBad = id; }
+    paint();
+  }
+
+  // Nouvelle saisie Poppo : annule la vérification précédente, relance dès que les deux ID sont identiques et valides.
+  function poppoInput() {
+    clearTimeout(ppTimer); ppSeq++;
+    ppState = ''; ppName = ''; ppChecked = ''; ppBad = '';
+    if (poppoOk()) ppTimer = setTimeout(ppCheck, 600);
+    paint();
+  }
+
   const recapHtml = order => `<div class="nbo-recap"><small>Service</small><b>${esc(service.name)}</b>${order.pack ? `<small>Pack</small><b>${esc(order.pack)}</b>` : ''}<small>Montant</small><b>${esc(htg(order.amount))}</b>${order.target ? `<small>${esc(cfg.label)}</small><b>${esc(order.target)}</b>` : ''}<small>Nouveau solde</small><b>${esc(htg(order.balance))}</b></div>`;
 
   function showDone(order) {
@@ -456,7 +491,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     root.querySelectorAll('.nbo-in > :not(.nbo-back):not(h1):not(.nbo-card)').forEach(el => { el.hidden = true; });
     const card = $('nboPay').closest('.nbo-card');
     const ref = String(orderId || '').replace(/-/g, '').slice(0, 8).toUpperCase() || '—';
-    const who = isPoppo ? `<small>ID utilisateur</small><b>${esc(order.target || '—')}</b>` : `<small>Pseudo du joueur</small><b>${esc(ffName || 'Non disponible')}</b>`;
+    const ppNm = isPoppo && ppState === 'ok' && ppChecked === order.target ? ppName : '';
+    const who = isPoppo ? `${ppNm ? `<small>Pseudo du joueur</small><b>${esc(ppNm)}</b>` : ''}<small>ID utilisateur</small><b>${esc(order.target || '—')}</b>` : `<small>Pseudo du joueur</small><b>${esc(ffName || 'Non disponible')}</b>`;
     const fiche = (cls, packTitle) => `<div class="nbo-ffcard ${cls}" style="text-align:left">${who}<small>${packTitle}</small><b>${esc(order.pack || '—')}</b><small>Numéro de commande</small><b>${esc(ref)}</b></div>`;
     const bought = isPUBG ? 'UC achetés' : isPoppo ? 'Coins achetés' : 'Diamants achetés';
     const view = (kind, text) => {
@@ -565,6 +601,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     if (!isGift && !target) return msg(isPoppo ? 'ID utilisateur Poppo Live requis.' : `${cfg.label} requis.`);
     if (isPoppo && !BS_ID_RE.test(target)) return msg('ID utilisateur invalide : 5 à 20 chiffres.');
     if (isPoppo && target !== cleanId2()) return msg(msgOf('id_mismatch'));
+    if (isPoppo && ppState === 'load') return msg('Vérification du compte en cours. Patiente un instant.');
+    if (isPoppo && ppState === 'err' && ppBad === target) return msg(msgOf('player_not_found'));
     if (needsId && ffState === 'load') return msg('Vérification du compte en cours. Patiente un instant.');
     if (needsId && bsChecked !== target) return msg('Vérifie ton ID joueur avant de payer.');
     const bal = getBalance();
@@ -625,9 +663,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       if ((isFF ? FF_ID_RE : BS_ID_RE).test(cleanId())) ffTimer = setTimeout(ffCheck, 600);
       paint();
     }
-    if (isPoppo) paint();
+    if (isPoppo) poppoInput();
   });
-  if (isPoppo) $('nboTarget2').addEventListener('input', () => { msg(''); paint(); });
+  if (isPoppo) $('nboTarget2').addEventListener('input', () => { msg(''); poppoInput(); });
   if (needsId) $('nboConfBox').hidden = true;
   $('nboPay').onclick = pay;
   paint();
