@@ -1,11 +1,14 @@
 import { neon } from '@neondatabase/serverless';
 import { verifyBearer } from './api.js';
 
-// Poppo Live : affichage du pseudo du joueur pendant la saisie de l'ID, via l'API publique de G2Bulk
+// Poppo Live : vérification de l'ID utilisateur pendant la saisie, via l'API publique de G2Bulk
 // (POST /v1/games/checkPlayerId, sans clé API, limitée à 120 appels par minute et par IP). Remplace GamesDrop.
-// Informatif seulement : cette vérification ne bloque jamais l'achat et n'est pas exigée par nova_wallet_purchase_pack.
-// La livraison reste faite par FazerCards (src/poppo.js). Si G2Bulk est injoignable, refuse la requête ou répond autre
-// chose que valid / invalid, la route répond « unavailable » avec une raison courte (reason / http / detail) pour le diagnostic.
+// Comme sur Free Fire : un ID que G2Bulk déclare explicitement « invalid » est enregistré (nova_poppo_record_check)
+// et nova_wallet_purchase_pack refuse alors l'achat (player_not_found) pendant 30 minutes. Un ID reconnu est enregistré
+// aussi (pseudo). Si G2Bulk est injoignable ou répond autre chose que valid / invalid, rien n'est enregistré et l'achat
+// reste possible : une panne du fournisseur ne doit pas faire perdre de ventes.
+// La livraison reste faite par FazerCards (src/poppo.js). Quand la vérification est indisponible, la route répond
+// « unavailable » avec une raison courte (reason / http / detail) pour le diagnostic.
 // Route : POST /api/poppo/validate (utilisateur connecté, branchée dans entry.js). Limite de requêtes par compte :
 // nova_game_validate_allow('poppo') (10 vérifications par 10 minutes).
 // Variables facultatives du Worker : G2BULK_POPPO_GAME_CODE (défaut « poppolive »), G2BULK_API_BASE (défaut https://api.g2bulk.com).
@@ -68,7 +71,16 @@ async function readPlayerId(request) {
 
 const unavailable = (reason, extra = {}) => Response.json({ ok: false, status: 'unavailable', reason, ...extra }, { headers: NO_STORE });
 
-// Vérification du pseudo (ne déplace pas d'argent, n'enregistre rien). Limite par compte.
+// Enregistre le résultat (valid | invalid) : c'est la trace lue par nova_wallet_purchase_pack à l'achat.
+// Un échec d'enregistrement ne casse pas la vérification affichée ; l'achat reste alors simplement possible.
+async function recordCheck(env, userId, playerId, status, name, runAsImpl) {
+  try {
+    const rows = await runAsImpl(env, userId, sql => sql`SELECT public.nova_poppo_record_check(${userId}::uuid, ${playerId}::text, ${status}::text, ${name}::text) AS r`);
+    return rows?.[0]?.r === true;
+  } catch { return false; }
+}
+
+// Vérification du pseudo (ne déplace pas d'argent). Limite par compte.
 export async function handlePoppoValidate(request, env, fetchImpl = fetch, runAsImpl = runAs) {
   if (request.method !== 'POST') return Response.json({ ok: false, status: 'method_not_allowed' }, { status: 405, headers: NO_STORE });
   let userId;
@@ -91,7 +103,13 @@ export async function handlePoppoValidate(request, env, fetchImpl = fetch, runAs
   }
 
   const check = await checkPoppoPlayer(env, playerId, fetchImpl);
-  if (check.status === 'valid') return Response.json({ ok: true, status: 'valid', player_name: check.player_name }, { headers: NO_STORE });
-  if (check.status === 'invalid') return Response.json({ ok: false, status: 'player_not_found' }, { headers: NO_STORE });
+  if (check.status === 'valid') {
+    await recordCheck(env, userId, playerId, 'valid', check.player_name, runAsImpl);
+    return Response.json({ ok: true, status: 'valid', player_name: check.player_name }, { headers: NO_STORE });
+  }
+  if (check.status === 'invalid') {
+    await recordCheck(env, userId, playerId, 'invalid', null, runAsImpl);
+    return Response.json({ ok: false, status: 'player_not_found' }, { headers: NO_STORE });
+  }
   return unavailable(check.reason || 'unknown', { http: check.http, detail: check.detail });
 }
