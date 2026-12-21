@@ -1,3 +1,5 @@
+// Les annonces (bannière + pastille de la cloche) se chargent avec les réglages : même écran de notifications.
+import './announcement.js';
 import { api, askForm } from './live.js';
 
 const SETTINGS = [
