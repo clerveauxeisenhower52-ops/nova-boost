@@ -1,0 +1,50 @@
+name: Patch Meru (temporaire)
+
+on:
+  push:
+    branches: [service-meru]
+    paths: ['.github/workflows/patch-meru-temp.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ajouter Meru dans main.js
+        run: |
+          python3 - <<'PY'
+          p = 'src/main.js'
+          s = open(p, encoding='utf-8', newline='').read()
+          nl = '\r\n' if '\r\n' in s else '\n'
+
+          def after(anchor, line):
+              global s
+              assert s.count(anchor) == 1, 'repère introuvable : ' + anchor
+              i = s.index(anchor)
+              j = s.index('\n', i) + 1
+              s = s[:j] + line + nl + s[j:]
+
+          assert 'openMeru' not in s, 'Meru est déjà présent'
+          after("import { openPlasma } from './plasma.js';", "import { openMeru } from './meru.js';")
+          after("{code:'karta',isActive:false", "  {code:'meru',isActive:false,name:'Meru',category:'finance',symbol:'M',style:'karta'},")
+          after("{openPlasma(options);return;}", "  if(service.code==='meru'){openMeru(options);return;}")
+          open(p, 'w', encoding='utf-8', newline='').write(s)
+          PY
+      - name: Vérifier que le site se construit
+        run: |
+          npm install --no-audit --no-fund
+          npm run check
+          npm run build:prod
+      - name: Enregistrer
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/main.js
+          git commit -m "Affiche le service Meru dans le site"
+          git push
