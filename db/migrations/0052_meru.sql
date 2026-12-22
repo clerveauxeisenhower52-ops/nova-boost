@@ -16,6 +16,7 @@ FROM public.crypto_payout_config WHERE service_code = 'plasma_one'
 ON CONFLICT (service_code) DO NOTHING;
 
 -- Pour Meru, la destination est un e-mail au lieu d'une adresse 0x.
+-- Les parenthèses autour du CASE sont obligatoires : sinon PL/pgSQL coupe la condition au premier THEN.
 DO $do$
 DECLARE d text; n text;
 BEGIN
@@ -23,8 +24,8 @@ BEGIN
   IF position('v_cfg.network = ''meru''' IN d) > 0 THEN RETURN; END IF;
   n := replace(d,
     $a$IF v_addr !~ '^0x[0-9a-fA-F]{40}$' OR lower(v_addr) = '0x0000000000000000000000000000000000000000' THEN$a$,
-    $b$IF CASE WHEN v_cfg.network = 'meru' THEN length(v_addr) > 120 OR v_addr !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
-     ELSE v_addr !~ '^0x[0-9a-fA-F]{40}$' OR lower(v_addr) = '0x0000000000000000000000000000000000000000' END THEN$b$);
+    $b$IF (CASE WHEN v_cfg.network = 'meru' THEN length(v_addr) > 120 OR v_addr !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+     ELSE v_addr !~ '^0x[0-9a-fA-F]{40}$' OR lower(v_addr) = '0x0000000000000000000000000000000000000000' END) THEN$b$);
   IF n = d THEN RAISE EXCEPTION 'nova_wallet_purchase a changé : migration Meru annulée'; END IF;
   EXECUTE n;
 END $do$;
