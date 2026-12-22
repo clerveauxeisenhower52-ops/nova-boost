@@ -154,8 +154,8 @@ function targetBox(raw) {
   if (t == null || t === '') return '';
   if (typeof t !== 'object') return `<div class="nba-box">${copyField('Compte visé', String(t))}</div>`;
   const rows = [];
-  if (t.usdt != null) rows.push(plainField('Montant à envoyer', `${t.usdt} USDT`));
-  if (t.address) rows.push(copyField('Adresse USDT', String(t.address)));
+  if (t.usdt != null) rows.push(plainField('Montant à envoyer', `${t.usdt} ${String(t.address || '').includes('@') ? '$' : 'USDT'}`));
+  if (t.address) rows.push(copyField(String(t.address).includes('@') ? 'E-mail Meru' : 'Adresse USDT', String(t.address)));
   for (const [k, v] of Object.entries(t)) {
     if (k === 'usdt' || k === 'address' || v == null || v === '' || typeof v === 'object') continue;
     rows.push(copyField(TARGET_LABELS[k] || k, String(v)));
