@@ -5,6 +5,7 @@ import * as live from './live.js';
 import { homePage as homeView, serviceRow } from './home.js';
 import { openOrder, openServiceAfterReload, BAL_EVENT, CLOSE_EVENT } from './order.js';
 import { openPlasma } from './plasma.js';
+import { openMeru } from './meru.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
 import { forgotPin } from './pin-reset-ui.js';
@@ -23,6 +24,7 @@ const services = [
   {code:'plasma_one',isActive:false,name:'Plasma One',category:'finance',symbol:'◌',style:'plasma',auto:true},
   {code:'binance_usdt',isActive:false,name:'Binance USDT',category:'finance',symbol:'◆',style:'binance',auto:true},
   {code:'karta',isActive:false,name:'Karta',category:'finance',symbol:'K',style:'karta'},
+  {code:'meru',isActive:false,name:'Meru',category:'finance',symbol:'M',style:'pocket'},
   {code:'pocket_option',isActive:false,name:'Pocket Option',category:'finance',symbol:'P',style:'pocket',auto:true},
   {code:'free_fire',isActive:false,name:'Free Fire',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Nord-Amérique'},
   {code:'pubg_mobile',isActive:false,name:'PUBG Mobile',category:'games',symbol:'PUBG',style:'games',auto:true},
@@ -184,6 +186,7 @@ function launchOrder(service){
     onAddFunds:()=>setTab('wallet')
   };
   if(service.code==='binance_usdt'||service.code==='karta'){openPlasma(options);return;}
+  if(service.code==='meru'){openMeru(options);return;}
   openOrder(options);
 }
 
