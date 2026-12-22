@@ -18,6 +18,7 @@ import { handlePoppoValidate } from './poppo-validate.js';
 import { sweepAdminAlerts } from './alerts.js';
 import { sweepPush, vapidKey } from './webpush.js';
 import { sweepPayouts } from './payout.js';
+import { sweepNowPayments } from './nowpayments-payout.js';
 import { handlePayoutApi } from './payout-api.js';
 import { sweepRefill } from './fazer-refill.js';
 import { handleServiceImages } from './service-images.js';
@@ -99,6 +100,11 @@ export default {
           signed = Object.keys(r?.sent || {}).some(k => k !== 'held' && k !== 'refunded');
         } catch (e) { console.error('Envoi USDT échoué :', e?.message || e); }
         if (signed) return;
+        // NOWPayments : ne fait rien tant que NOWPAYMENTS_PAYOUT n'est pas "true".
+        try {
+          const r = await sweepNowPayments(env);
+          if (r && !r.skipped) console.log('NOWPayments :', JSON.stringify(r));
+        } catch (e) { console.error('NOWPayments échoué :', e?.message || e); }
         try {
           const r = await sweepRefill(env);
           if (r && !r.skipped && !r.idle) console.log('Recharge FazerCards :', JSON.stringify(r));
