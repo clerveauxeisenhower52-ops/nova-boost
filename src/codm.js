@@ -6,8 +6,8 @@ import { injectStyle, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
 
 const TYPES = [['callofduty', 'Call of Duty (recommandé)'], ['google', 'Google'], ['facebook', 'Facebook']];
 const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
-// Indicatifs proposés pour WhatsApp (Haïti par défaut) : drapeau, indicatif, pays.
-const DIALS = [['🇭🇹', '+509', 'Haïti'], ['🇩🇴', '+1', 'Rép. dominicaine'], ['🇺🇸', '+1', 'États-Unis'], ['🇨🇦', '+1', 'Canada'], ['🇫🇷', '+33', 'France'], ['🇨🇱', '+56', 'Chili'], ['🇧🇷', '+55', 'Brésil'], ['🇲🇽', '+52', 'Mexique']];
+// Indicatifs proposés pour WhatsApp (Haïti par défaut) : drapeau, indicatif, pays, exemple de numéro.
+const DIALS = [['🇭🇹', '+509', 'Haïti', '3712 3456'], ['🇩🇴', '+1', 'Rép. dominicaine', '809 555 1234'], ['🇺🇸', '+1', 'États-Unis', '212 555 1234'], ['🇨🇦', '+1', 'Canada', '416 555 1234'], ['🇫🇷', '+33', 'France', '6 12 34 56 78'], ['🇨🇱', '+56', 'Chili', '9 1234 5678'], ['🇧🇷', '+55', 'Brésil', '11 91234 5678'], ['🇲🇽', '+52', 'Mexique', '55 1234 5678']];
 const PHONE_CSS = '.nbo .cphone{display:flex;align-items:stretch;border:1px solid #304363;border-radius:12px;background:#0d1320}.nbo .cphone:focus-within{border-color:#3986f6}.nbo .cdial{position:relative;display:flex;align-items:center;gap:8px;padding:0 12px;border-right:1px solid #304363;color:#fff;font-size:16px;font-weight:800;white-space:nowrap}.nbo .cdial i{width:7px;height:7px;margin-top:-4px;border:solid #aeb4c2;border-width:0 2px 2px 0;transform:rotate(45deg)}.nbo .cdial select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.nbo .cphone input{flex:1;min-width:0;border:0;background:none;outline:none}';
 
 // Déroule ou replie le prix du pack (même animation que order.js).
@@ -39,7 +39,7 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
     <label class="nbo-field"><span>Type de compte</span><select id="cType">${TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
     <label class="nbo-field"><span>E-mail ou identifiant du compte</span><input id="cLogin" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="nbo-field"><span>Mot de passe du compte</span><input id="cPass" type="password" maxlength="128" autocomplete="new-password"></label>
-    <div class="nbo-field"><span>Numéro WhatsApp</span><div class="cphone"><div class="cdial"><span id="cDialShow">🇭🇹 +509</span><i aria-hidden="true"></i><select id="cDial" aria-label="Indicatif du pays">${DIALS.map(([f, d, n], i) => `<option value="${i}">${f} ${n} (${d})</option>`).join('')}</select></div><input id="cPhone" type="tel" inputmode="tel" maxlength="20" placeholder="3712 3456" aria-label="Numéro WhatsApp"></div><p class="nbo-help">Pour te demander le code de vérification si le jeu en envoie un.</p></div>
+    <div class="nbo-field"><span>Numéro WhatsApp</span><div class="cphone"><div class="cdial"><span id="cDialShow">🇭🇹 +509</span><i aria-hidden="true"></i><select id="cDial" aria-label="Indicatif du pays">${DIALS.map(([f, d, n], i) => `<option value="${i}">${f} ${n} (${d})</option>`).join('')}</select></div><input id="cPhone" type="tel" inputmode="tel" maxlength="20" placeholder="${DIALS[0][3]}" aria-label="Numéro WhatsApp"></div><p class="nbo-help">Pour te demander le code de vérification si le jeu en envoie un.</p></div>
     <p class="nbo-help">Ton mot de passe est chiffré, lu seulement par l’équipe pour livrer, puis effacé. Il reste un risque : le partage de compte est à tes risques, et un mot de passe Google ouvre aussi ta boîte Gmail.</p>
     <label class="nbo-conf"><input type="checkbox" id="cOk"> <span>J’accepte de confier l’accès à mon compte pour cette recharge.</span></label>
     <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="cBal">Solde : …</small></div><button type="button" class="nbo-add" id="cAdd">+ Fonds</button></div>
@@ -55,20 +55,24 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
     let n = $('cPhone').value.replace(/[\s().-]/g, '');
     if (n.startsWith(code)) n = n.slice(code.length);
     else if (code === '+509' && n.length === 11 && n.startsWith(digits)) n = n.slice(3);
-    const ok = code === '+509' ? /^[0-9]{8}$/.test(n) : /^[0-9]{7,12}$/.test(n);
+    else if (code === '+1' && n.length === 11 && n.startsWith(digits)) n = n.slice(1);
+    // En France, le 0 du début ne se compose pas après +33.
+    if (code === '+33') n = n.replace(/^0/, '');
+    const ok = code === '+509' ? /^[0-9]{8}$/.test(n) : code === '+1' ? /^[0-9]{10}$/.test(n) : /^[0-9]{7,12}$/.test(n);
     return ok ? code + n : '';
   };
   const paint = () => {
     if (!$('cPay')) return;
     const p = pack(), b = getBalance();
     const prices = (packs || []).map(x => Number(x.price_htg)).filter(v => Number.isFinite(v) && v > 0);
-    $('cRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
+    $('cRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? '\u00a0' : '—';
     // Le dernier prix reste écrit pendant le repli.
     if (p) $('cPrice').textContent = htg(p.price_htg);
     $('cClearWrap').classList.toggle('empty', !p);
     slidePrice($('cSelected'), !!p);
     root.querySelectorAll('[data-pack]').forEach(el => el.classList.toggle('sel', el.dataset.pack === packCode));
     $('cDialShow').textContent = `${dial()[0]} ${dial()[1]}`;
+    $('cPhone').placeholder = dial()[3];
     $('cBal').textContent = b == null ? 'Solde : …' : `Solde : ${htg(b)}`;
     $('cPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
     $('cPay').disabled = busy || !p || !$('cOk').checked;
