@@ -26,7 +26,9 @@ const CARD_CSS = `
 .nbh-card-name{position:absolute;left:0;right:0;bottom:0;display:grid;gap:2px;padding:34px 12px 12px;background:linear-gradient(to bottom,transparent,rgba(0,0,0,.82));font-size:15px;font-weight:800;line-height:1.2;color:#fff}
 .nbh-card-name small{font-size:12px;font-weight:600;color:#d5dae4}
 .nbh-card-badge{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:999px;background:#2ee6a0;color:#04281b;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-.nbh-card-badge.new{background:#e5234a;color:#fff}
+.nbh-card-badge.new{z-index:2;background:#e5234a;color:#fff;animation:nbh-pulse 1.4s ease-in-out infinite}
+@keyframes nbh-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(229,35,74,.7)}50%{transform:scale(1.1);box-shadow:0 0 0 7px rgba(229,35,74,0)}}
+@media(prefers-reduced-motion:reduce){.nbh-card-badge.new{animation:none}}
 .nbh-card-badge.off{background:#2c303b;color:#d0d4dd}
 .nbh-card.service-art:disabled{cursor:not-allowed}
 .nbh-card.service-art:disabled .art-symbol{opacity:.4}
