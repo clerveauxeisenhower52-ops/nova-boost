@@ -4,7 +4,8 @@
 import { api, esc, htg, messageFor } from './live.js';
 import { injectStyle, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
 
-const TYPES = [['callofduty', 'Compte COD'], ['google', 'Google'], ['facebook', 'Facebook']];
+// La première entrée est vide : le client doit choisir lui-même son type de compte.
+const TYPES = [['', '-- Choisir --'], ['callofduty', 'Compte COD'], ['google', 'Google'], ['facebook', 'Facebook']];
 const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
 // Indicatifs proposés pour WhatsApp (Haïti par défaut) : drapeau, indicatif, pays, exemple de numéro.
 const DIALS = [['🇭🇹', '+509', 'Haïti', '3712 3456'], ['🇩🇴', '+1', 'Rép. dominicaine', '809 555 1234'], ['🇺🇸', '+1', 'États-Unis', '212 555 1234'], ['🇨🇦', '+1', 'Canada', '416 555 1234'], ['🇫🇷', '+33', 'France', '6 12 34 56 78'], ['🇨🇱', '+56', 'Chili', '9 1234 5678'], ['🇧🇷', '+55', 'Brésil', '11 91234 5678'], ['🇲🇽', '+52', 'Mexique', '55 1234 5678']];
@@ -113,6 +114,7 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
     const p = pack(), type = $('cType').value;
     const login = $('cLogin').value.trim(), password = $('cPass').value, whatsapp = phone();
     if (busy || !p || !$('cOk').checked) return;
+    if (!type) return msg('Choisis le type de compte.');
     if (login.length < 3) return msg('Entre l’e-mail ou l’identifiant du compte.');
     if (!password) return msg('Entre le mot de passe du compte.');
     if (!whatsapp) return msg(dial()[1] === '+509' ? 'Numéro WhatsApp incomplet : 8 chiffres.' : 'Numéro WhatsApp incomplet.');
