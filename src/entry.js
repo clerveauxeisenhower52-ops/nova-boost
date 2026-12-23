@@ -25,6 +25,7 @@ import { shouldRunSweep, touchWake, wakesGate } from './wake-gate.js';
 import { handleAppIcon } from './app-icons.js';
 import { handleWalletBalance } from './wallet-balance.js';
 import { handlePricingApi } from './pricing-api.js';
+import { handleCodmApi } from './codm-api.js';
 
 export const PAYOUT_CRON = '*/2 * * * *';
 
@@ -82,6 +83,11 @@ export default {
     if (path === '/api/admin/pricing' || path.startsWith('/api/admin/pricing/') || path === '/api/admin/packs' || path.startsWith('/api/admin/packs/')) {
       try { return await handlePricingApi(request, env); }
       catch (error) { console.error('Prix USDT échoué :', error?.message || error); return validationError(); }
+    }
+    // Call of Duty Mobile : commande (identifiants chiffrés) et lecture par l'administrateur (src/codm-api.js).
+    if (path === '/api/codm/order' || path.startsWith('/api/admin/codm/')) {
+      try { return await handleCodmApi(request, env); }
+      catch (error) { console.error('COD Mobile route échouée :', error?.message || error); return validationError(); }
     }
     return worker.fetch(request, env, ctx);
   },
