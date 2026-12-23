@@ -6,6 +6,9 @@ import { injectStyle, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
 
 const TYPES = [['callofduty', 'Call of Duty (recommandé)'], ['google', 'Google'], ['facebook', 'Facebook']];
 const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
+// Indicatifs proposés pour WhatsApp (Haïti par défaut) : drapeau, indicatif, pays.
+const DIALS = [['🇭🇹', '+509', 'Haïti'], ['🇩🇴', '+1', 'Rép. dominicaine'], ['🇺🇸', '+1', 'États-Unis'], ['🇨🇦', '+1', 'Canada'], ['🇫🇷', '+33', 'France'], ['🇨🇱', '+56', 'Chili'], ['🇧🇷', '+55', 'Brésil'], ['🇲🇽', '+52', 'Mexique']];
+const PHONE_CSS = '.nbo .cphone{display:flex;align-items:stretch;border:1px solid #304363;border-radius:12px;background:#0d1320}.nbo .cphone:focus-within{border-color:#3986f6}.nbo .cdial{position:relative;display:flex;align-items:center;gap:8px;padding:0 12px;border-right:1px solid #304363;color:#fff;font-size:16px;font-weight:800;white-space:nowrap}.nbo .cdial i{width:7px;height:7px;margin-top:-4px;border:solid #aeb4c2;border-width:0 2px 2px 0;transform:rotate(45deg)}.nbo .cdial select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.nbo .cphone input{flex:1;min-width:0;border:0;background:none;outline:none}';
 
 // Déroule ou replie le prix du pack (même animation que order.js).
 function slidePrice(el, show) {
@@ -28,7 +31,7 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
   root.className = 'nbo';
   const leave = openPage(root, service.code);
   let packs = null, packCode = '', busy = false, reqId = null, reqKey = '';
-  root.innerHTML = `<style>.nbo .nbo-field select{padding:13px;border-radius:12px;border:1px solid #304363;background:#0d1320;color:#fff;font-size:16px}</style><div class="nbo-in"><button class="nbo-back" type="button" id="cBack">← Retour aux services</button><h1>${esc(service.name)}</h1>
+  root.innerHTML = `<style>.nbo .nbo-field select{padding:13px;border-radius:12px;border:1px solid #304363;background:#0d1320;color:#fff;font-size:16px}${PHONE_CSS}</style><div class="nbo-in"><button class="nbo-back" type="button" id="cBack">← Retour aux services</button><h1>${esc(service.name)}</h1>
     <div class="nbo-range" id="cRange">&nbsp;</div>
     <div class="nbo-packs" id="cPacks"><span class="nbo-loading">Chargement des packs…</span></div>
     <div class="nbo-selection-block"><div class="nbo-clear-wrap empty" id="cClearWrap"><div class="nbo-clear-inner"><button type="button" class="nbo-clear" id="cClear" aria-label="Effacer le pack sélectionné">EFFACER</button></div></div><hr class="nbo-sep"><div class="nbo-selected-price empty" id="cSelected"><div class="nbo-price-inner"><div class="nbo-price" id="cPrice">—</div></div></div></div>
@@ -36,7 +39,7 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
     <label class="nbo-field"><span>Type de compte</span><select id="cType">${TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
     <label class="nbo-field"><span>E-mail ou identifiant du compte</span><input id="cLogin" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="nbo-field"><span>Mot de passe du compte</span><input id="cPass" type="password" maxlength="128" autocomplete="new-password"></label>
-    <label class="nbo-field"><span>Numéro WhatsApp</span><input id="cPhone" type="tel" maxlength="20" value="+509"><p class="nbo-help">Pour te demander le code de vérification si le jeu en envoie un.</p></label>
+    <div class="nbo-field"><span>Numéro WhatsApp</span><div class="cphone"><div class="cdial"><span id="cDialShow">🇭🇹 +509</span><i aria-hidden="true"></i><select id="cDial" aria-label="Indicatif du pays">${DIALS.map(([f, d, n], i) => `<option value="${i}">${f} ${n} (${d})</option>`).join('')}</select></div><input id="cPhone" type="tel" inputmode="tel" maxlength="20" placeholder="3712 3456" aria-label="Numéro WhatsApp"></div><p class="nbo-help">Pour te demander le code de vérification si le jeu en envoie un.</p></div>
     <p class="nbo-help">Ton mot de passe est chiffré, lu seulement par l’équipe pour livrer, puis effacé. Il reste un risque : le partage de compte est à tes risques, et un mot de passe Google ouvre aussi ta boîte Gmail.</p>
     <label class="nbo-conf"><input type="checkbox" id="cOk"> <span>J’accepte de confier l’accès à mon compte pour cette recharge.</span></label>
     <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="cBal">Solde : …</small></div><button type="button" class="nbo-add" id="cAdd">+ Fonds</button></div>
@@ -45,6 +48,16 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
   const $ = id => root.querySelector('#' + id);
   const msg = t => { if ($('cMsg')) $('cMsg').textContent = t || ''; };
   const pack = () => (packs || []).find(p => p.code === packCode);
+  const dial = () => DIALS[Number($('cDial').value)] || DIALS[0];
+  // Numéro complet avec indicatif ; accepte aussi un numéro collé avec son indicatif. Renvoie '' s'il est incomplet.
+  const phone = () => {
+    const code = dial()[1], digits = code.slice(1);
+    let n = $('cPhone').value.replace(/[\s().-]/g, '');
+    if (n.startsWith(code)) n = n.slice(code.length);
+    else if (code === '+509' && n.length === 11 && n.startsWith(digits)) n = n.slice(3);
+    const ok = code === '+509' ? /^[0-9]{8}$/.test(n) : /^[0-9]{7,12}$/.test(n);
+    return ok ? code + n : '';
+  };
   const paint = () => {
     if (!$('cPay')) return;
     const p = pack(), b = getBalance();
@@ -55,6 +68,7 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
     $('cClearWrap').classList.toggle('empty', !p);
     slidePrice($('cSelected'), !!p);
     root.querySelectorAll('[data-pack]').forEach(el => el.classList.toggle('sel', el.dataset.pack === packCode));
+    $('cDialShow').textContent = `${dial()[0]} ${dial()[1]}`;
     $('cBal').textContent = b == null ? 'Solde : …' : `Solde : ${htg(b)}`;
     $('cPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
     $('cPay').disabled = busy || !p || !$('cOk').checked;
@@ -73,11 +87,11 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
   $('cAdd').onclick = () => { close(); onAddFunds(); };
   $('cPay').onclick = async () => {
     const p = pack(), type = $('cType').value;
-    const login = $('cLogin').value.trim(), password = $('cPass').value, whatsapp = $('cPhone').value.replace(/[\s()-]/g, '');
+    const login = $('cLogin').value.trim(), password = $('cPass').value, whatsapp = phone();
     if (busy || !p || !$('cOk').checked) return;
     if (login.length < 3) return msg('Entre l’e-mail ou l’identifiant du compte.');
     if (!password) return msg('Entre le mot de passe du compte.');
-    if (!/^\+?[0-9]{11,15}$/.test(whatsapp)) return msg('Numéro WhatsApp incomplet (avec l’indicatif, ex. +509…).');
+    if (!whatsapp) return msg(dial()[1] === '+509' ? 'Numéro WhatsApp incomplet : 8 chiffres.' : 'Numéro WhatsApp incomplet.');
     const b = getBalance();
     if (b != null && Number(p.price_htg) > b) return msg('Solde insuffisant. Ajoute des fonds.');
     busy = true; msg(''); paint();
