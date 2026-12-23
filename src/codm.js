@@ -9,6 +9,8 @@ const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
 // Indicatifs proposés pour WhatsApp (Haïti par défaut) : drapeau, indicatif, pays, exemple de numéro.
 const DIALS = [['🇭🇹', '+509', 'Haïti', '3712 3456'], ['🇩🇴', '+1', 'Rép. dominicaine', '809 555 1234'], ['🇺🇸', '+1', 'États-Unis', '212 555 1234'], ['🇨🇦', '+1', 'Canada', '416 555 1234'], ['🇫🇷', '+33', 'France', '6 12 34 56 78'], ['🇨🇱', '+56', 'Chili', '9 1234 5678'], ['🇧🇷', '+55', 'Brésil', '11 91234 5678'], ['🇲🇽', '+52', 'Mexique', '55 1234 5678']];
 const PHONE_CSS = '.nbo .cphone{display:flex;align-items:stretch;border:1px solid #304363;border-radius:12px;background:#0d1320}.nbo .cphone:focus-within{border-color:#3986f6}.nbo .cdial{position:relative;display:flex;align-items:center;gap:8px;padding:0 12px;border-right:1px solid #304363;color:#fff;font-size:16px;font-weight:800;white-space:nowrap}.nbo .cdial i{width:7px;height:7px;margin-top:-4px;border:solid #aeb4c2;border-width:0 2px 2px 0;transform:rotate(45deg)}.nbo .cdial select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.nbo .cphone input{flex:1;min-width:0;border:0;background:none;outline:none}';
+// Menu « Type de compte » : le menu natif du téléphone ne se referme pas toujours au deuxième appui.
+const MENU_CSS = '.nbo .csel{position:relative}.nbo .csel-btn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:13px;border:1px solid #304363;border-radius:12px;background:#0d1320;color:#fff;font:inherit;font-size:16px;text-align:left;cursor:pointer}.nbo .csel-btn::after{content:"";width:7px;height:7px;margin:0 4px;border:solid #aeb4c2;border-width:0 2px 2px 0;transform:rotate(45deg)}.nbo .csel-btn[aria-expanded="true"]{border-color:#3986f6}.nbo .csel-btn[aria-expanded="true"]::after{transform:rotate(225deg)}.nbo .csel-list{position:absolute;z-index:5;top:calc(100% + 4px);left:0;right:0;overflow:hidden;border:1px solid #304363;border-radius:12px;background:#252527}.nbo .csel-list[hidden]{display:none}.nbo .csel-list button{display:block;width:100%;padding:14px;border:0;border-bottom:1px solid #555;background:none;color:#fff;font:inherit;font-size:16px;text-align:left;cursor:pointer}.nbo .csel-list button:last-child{border-bottom:0}.nbo .csel-list button[aria-selected="true"]{background:#16294a}';
 
 // Déroule ou replie le prix du pack (même animation que order.js).
 function slidePrice(el, show) {
@@ -31,12 +33,12 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
   root.className = 'nbo';
   const leave = openPage(root, service.code);
   let packs = null, packCode = '', busy = false, reqId = null, reqKey = '';
-  root.innerHTML = `<style>.nbo .nbo-field select{padding:13px;border-radius:12px;border:1px solid #304363;background:#0d1320;color:#fff;font-size:16px}${PHONE_CSS}</style><div class="nbo-in"><button class="nbo-back" type="button" id="cBack">← Retour aux services</button><h1>${esc(service.name)}</h1>
+  root.innerHTML = `<style>${MENU_CSS}${PHONE_CSS}</style><div class="nbo-in"><button class="nbo-back" type="button" id="cBack">← Retour aux services</button><h1>${esc(service.name)}</h1>
     <div class="nbo-range" id="cRange">&nbsp;</div>
     <div class="nbo-packs" id="cPacks"><span class="nbo-loading">Chargement des packs…</span></div>
     <div class="nbo-selection-block"><div class="nbo-clear-wrap empty" id="cClearWrap"><div class="nbo-clear-inner"><button type="button" class="nbo-clear" id="cClear" aria-label="Effacer le pack sélectionné">EFFACER</button></div></div><hr class="nbo-sep"><div class="nbo-selected-price empty" id="cSelected"><div class="nbo-price-inner"><div class="nbo-price" id="cPrice">—</div></div></div></div>
     <div class="nbo-card">
-    <label class="nbo-field"><span>Type de compte</span><select id="cType">${TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+    <div class="nbo-field"><span>Type de compte</span><div class="csel"><button type="button" class="csel-btn" id="cTypeBtn" aria-haspopup="listbox" aria-expanded="false">${TYPES[0][1]}</button><div class="csel-list" id="cTypeList" role="listbox" aria-label="Type de compte" hidden>${TYPES.map(([v, l], i) => `<button type="button" role="option" data-type="${v}" aria-selected="${i === 0}">${l}</button>`).join('')}</div></div><input type="hidden" id="cType" value="${TYPES[0][0]}"></div>
     <label class="nbo-field"><span>E-mail ou identifiant du compte</span><input id="cLogin" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="nbo-field"><span>Mot de passe du compte</span><input id="cPass" type="password" maxlength="128" autocomplete="new-password"></label>
     <div class="nbo-field"><span>Numéro WhatsApp</span><div class="cphone"><div class="cdial"><span id="cDialShow">🇭🇹 +509</span><i aria-hidden="true"></i><select id="cDial" aria-label="Indicatif du pays">${DIALS.map(([f, d, n], i) => `<option value="${i}">${f} ${n} (${d})</option>`).join('')}</select></div><input id="cPhone" type="tel" inputmode="tel" maxlength="20" placeholder="${DIALS[0][3]}" aria-label="Numéro WhatsApp"></div><p class="nbo-help">Pour te demander le code de vérification si le jeu en envoie un.</p></div>
@@ -49,6 +51,24 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
   const msg = t => { if ($('cMsg')) $('cMsg').textContent = t || ''; };
   const pack = () => (packs || []).find(p => p.code === packCode);
   const dial = () => DIALS[Number($('cDial').value)] || DIALS[0];
+  // Ouvre ou ferme le menu « Type de compte ».
+  const menu = open => {
+    if (!$('cTypeList')) return;
+    $('cTypeList').hidden = !open;
+    $('cTypeBtn').setAttribute('aria-expanded', String(open));
+  };
+  // Un appui sur le bouton ouvre puis referme ; un appui ailleurs referme aussi.
+  root.addEventListener('click', e => {
+    if (e.target.closest('#cTypeBtn')) return menu($('cTypeList').hidden);
+    const option = e.target.closest('[data-type]');
+    if (option) {
+      $('cType').value = option.dataset.type;
+      $('cTypeBtn').textContent = option.textContent;
+      root.querySelectorAll('[data-type]').forEach(el => el.setAttribute('aria-selected', String(el === option)));
+      msg('');
+    }
+    menu(false);
+  });
   // Numéro complet avec indicatif ; accepte aussi un numéro collé avec son indicatif. Renvoie '' s'il est incomplet.
   const phone = () => {
     const code = dial()[1], digits = code.slice(1);
