@@ -3,9 +3,15 @@
 // Le mot de passe n'est gardé nulle part côté navigateur ; le serveur le chiffre (src/codm-api.js).
 import { api, esc, htg, messageFor } from './live.js';
 import { injectStyle, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
+import { CP_COIN } from './cp-coin.js';
 
 // La première entrée est vide : le client doit choisir lui-même son type de compte.
 const TYPES = [['', '-- Choisir --'], ['callofduty', 'Compte COD'], ['google', 'Google'], ['facebook', 'Facebook']];
+// « 80 CP » s'affiche avec la pièce à la place de « CP » (comme le diamant de Free Fire) ; les autres libellés restent tels quels.
+const cpLabel = l => {
+  const m = /^\s*(\d+)\s*CP\s*$/i.exec(String(l ?? ''));
+  return m ? `<img src="${CP_COIN}" alt="" width="27" height="18" style="vertical-align:-3px;margin-right:5px;pointer-events:none">${esc(m[1])}` : esc(l);
+};
 const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
 // Indicatifs proposés pour WhatsApp (Haïti par défaut) : drapeau, indicatif, pays, exemple de numéro.
 const DIALS = [['🇭🇹', '+509', 'Haïti', '3712 3456'], ['🇩🇴', '+1', 'Rép. dominicaine', '809 555 1234'], ['🇺🇸', '+1', 'États-Unis', '212 555 1234'], ['🇨🇦', '+1', 'Canada', '416 555 1234'], ['🇫🇷', '+33', 'France', '6 12 34 56 78'], ['🇨🇱', '+56', 'Chili', '9 1234 5678'], ['🇧🇷', '+55', 'Brésil', '11 91234 5678'], ['🇲🇽', '+52', 'Mexique', '55 1234 5678']];
@@ -144,7 +150,7 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
     packs = r.data.packs || [];
     if (!$('cPacks')) return;
     $('cPacks').className = 'nbo-packs grid';
-    $('cPacks').innerHTML = packs.map(p => `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}"><span>${esc(p.label)}</span></button></div>`).join('');
+    $('cPacks').innerHTML = packs.map(p => `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}"><span>${cpLabel(p.label)}</span></button></div>`).join('');
     paint();
   }).catch(() => msg(messageFor('server_error')));
 }
