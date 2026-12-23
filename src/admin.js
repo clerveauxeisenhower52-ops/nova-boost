@@ -173,9 +173,13 @@ function withdrawals(list, permissions = {}) {
   return list.map(w => `<div class="nba-card"><div class="nba-line"><b>${esc(htg(w.amount_usd))}</b><span class="nba-tag">${esc(w.network || '')} · ${w.status === 'processing' ? 'En cours' : 'En attente'}</span></div><div class="nba-meta">${who(w)} · ${esc(date(w.created_at))}<br>Destination : ${esc(w.destination || '')}</div><div class="nba-acts">${permissions.can_finance_actions ? (w.status === 'pending' ? button('wd_lock', w.id, 'Verrouiller', 'ok') : button('wd_complete', w.id, 'Marquer payé', 'ok', w.payout_nonce ? '' : 'disabled')) + button('wd_fail', w.id, 'Échec + remboursement', 'bad') : '<span class="nba-meta">Consultation uniquement</span>'}</div></div>`).join('');
 }
 
+// COD Mobile : identifiants chiffrés, déchiffrés seulement à la demande (chaque consultation est notée).
+const codmBox = (o, permissions) => o.service_code === 'codm_cp' && permissions.can_manage_orders
+  ? `<div class="nba-acts">${button('codm_show', o.id, 'Afficher les identifiants')}</div>` : '';
+
 function orders(list, permissions = {}) {
   if (!list.length) return '<div class="nba-empty">Aucune commande à traiter.</div>';
-  return list.map(o => `<div class="nba-card"><div class="nba-line"><b>${esc(o.service_name || o.service_code || 'Commande')} · ${esc(htg(o.amount_usd))}</b>${statusTag(o.status)}</div><div class="nba-sub"><span>${who(o)}</span><span>${esc(ago(o.created_at))}</span></div>${targetBox(o.target)}<div class="nba-meta">Passée le ${esc(date(o.created_at))}</div><div class="nba-acts">${permissions.can_manage_orders ? statusButtons(o) + (o.service_category === 'gift' ? button('ord_codes', o.id, 'Livrer les codes', 'ok') : '') : ''}${permissions.can_finance_actions ? button('ord_refund', o.id, 'Rembourser', 'bad') : ''}${!permissions.can_manage_orders && !permissions.can_finance_actions ? '<span class="nba-meta">Consultation uniquement</span>' : ''}</div></div>`).join('');
+  return list.map(o => `<div class="nba-card"><div class="nba-line"><b>${esc(o.service_name || o.service_code || 'Commande')} · ${esc(htg(o.amount_usd))}</b>${statusTag(o.status)}</div><div class="nba-sub"><span>${who(o)}</span><span>${esc(ago(o.created_at))}</span></div>${targetBox(o.target)}${codmBox(o, permissions)}<div class="nba-meta">Passée le ${esc(date(o.created_at))}</div><div class="nba-acts">${permissions.can_manage_orders ? statusButtons(o) + (o.service_category === 'gift' ? button('ord_codes', o.id, 'Livrer les codes', 'ok') : '') : ''}${permissions.can_finance_actions ? button('ord_refund', o.id, 'Rembourser', 'bad') : ''}${!permissions.can_manage_orders && !permissions.can_finance_actions ? '<span class="nba-meta">Consultation uniquement</span>' : ''}</div></div>`).join('');
 }
 
 function services(list, permissions = {}) {
@@ -485,6 +489,16 @@ export async function openAdmin() {
       b.textContent = ok ? 'Copié ✓' : 'Échec';
       b.classList.toggle('done', ok);
       setTimeout(() => { b.textContent = 'Copier'; b.classList.remove('done'); }, 1800);
+      return;
+    }
+    if (act === 'codm_show') {
+      b.disabled = true;
+      try {
+        const r = await api(auth, `/api/admin/codm/${encodeURIComponent(id)}`);
+        if (!r.data?.ok) { note = msgFor(r.data?.status); noteGood = false; const m = root.querySelector('#nbaMsg'); if (m) { m.textContent = note; m.classList.remove('good'); } b.disabled = false; return; }
+        const d = r.data;
+        b.parentElement.innerHTML = `<div class="nba-box">${plainField('Type de compte', d.account_type || '')}${plainField('Pack', d.pack || '')}${copyField('Identifiant', d.login)}${copyField('Mot de passe', d.password)}${copyField('WhatsApp', d.whatsapp || '')}</div>`;
+      } catch (error) { console.error('Identifiants COD :', error?.message || error); b.disabled = false; }
       return;
     }
     if (act === 'wallet_check') { checkWallet(); return; }
