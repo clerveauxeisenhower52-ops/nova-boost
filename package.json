@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "check": "node --check src/worker.js && node --check src/api.js && node --check src/main.js && node --check src/live.js && node --check src/order.js && node --check src/bloodstrike.js && node --check src/sms.js && node --check src/auth-config.js && node --check src/config.js",
-    "build": "node scripts/rename-brand.mjs && node scripts/codes-cash.mjs && node scripts/app-icons.mjs && node scripts/splash-image.mjs && vite build",
-    "build:prod": "node scripts/rename-brand.mjs && node scripts/codes-cash.mjs && node scripts/app-icons.mjs && node scripts/splash-image.mjs && vite build --mode prod"
+    "check": "node --check src/worker.js && node --check src/api.js && node --check src/main.js && node --check src/live.js && node --check src/order.js && node --check src/bloodstrike.js && node --check src/sms.js && node --check src/auth-config.js && node --check src/config.js && node --check src/codm.js && node --check src/codm-api.js",
+    "build": "node scripts/codm-cp.mjs && node scripts/rename-brand.mjs && node scripts/codes-cash.mjs && node scripts/app-icons.mjs && node scripts/splash-image.mjs && vite build",
+    "build:prod": "node scripts/codm-cp.mjs && node scripts/rename-brand.mjs && node scripts/codes-cash.mjs && node scripts/app-icons.mjs && node scripts/splash-image.mjs && vite build --mode prod"
   },
   "dependencies": {
     "@neon/neon-js": "^0.10.2",
