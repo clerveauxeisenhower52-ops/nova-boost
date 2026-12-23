@@ -1,35 +1,62 @@
 // Page de commande Call of Duty Mobile : pack de CP + connexion au compte du joueur. Livraison manuelle par l'équipe.
+// Les packs sont disposés comme sur Free Fire (order.js) : fourchette de prix, boutons, « EFFACER », prix du pack choisi.
 // Le mot de passe n'est gardé nulle part côté navigateur ; le serveur le chiffre (src/codm-api.js).
 import { api, esc, htg, messageFor } from './live.js';
 import { injectStyle, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
 
 const TYPES = [['callofduty', 'Call of Duty (recommandé)'], ['google', 'Google'], ['facebook', 'Facebook']];
+const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
+
+// Déroule ou replie le prix du pack (même animation que order.js).
+function slidePrice(el, show) {
+  const want = show ? 'open' : 'closed';
+  if (el.dataset.slide === want) return;
+  const first = !el.dataset.slide;
+  el.dataset.slide = want;
+  const from = el.getBoundingClientRect().height;
+  el.getAnimations?.().forEach(a => a.cancel());
+  el.classList.toggle('empty', !show);
+  el.style.height = show ? 'auto' : '0px';
+  const to = show ? el.getBoundingClientRect().height : 0;
+  if (first || from === to || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 200, easing: 'cubic-bezier(.02,.01,.47,1)' });
+}
 
 export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
   injectStyle();
   const root = document.createElement('div');
   root.className = 'nbo';
   const leave = openPage(root, service.code);
-  let packs = [], busy = false, reqId = null, reqKey = '';
-  root.innerHTML = `<style>.nbo .nbo-field select{padding:13px;border-radius:12px;border:1px solid #304363;background:#0d1320;color:#fff;font-size:16px}</style><div class="nbo-in"><button class="nbo-back" type="button" id="cBack">← Retour aux services</button><h1>${esc(service.name)}</h1><div class="nbo-card">
-    <label class="nbo-field"><span>Pack de CP (version mondiale)</span><select id="cPack"><option value="">Chargement…</option></select></label>
+  let packs = null, packCode = '', busy = false, reqId = null, reqKey = '';
+  root.innerHTML = `<style>.nbo .nbo-field select{padding:13px;border-radius:12px;border:1px solid #304363;background:#0d1320;color:#fff;font-size:16px}</style><div class="nbo-in"><button class="nbo-back" type="button" id="cBack">← Retour aux services</button><h1>${esc(service.name)}</h1>
+    <div class="nbo-range" id="cRange">&nbsp;</div>
+    <div class="nbo-packs" id="cPacks"><span class="nbo-loading">Chargement des packs…</span></div>
+    <div class="nbo-selection-block"><div class="nbo-clear-wrap empty" id="cClearWrap"><div class="nbo-clear-inner"><button type="button" class="nbo-clear" id="cClear" aria-label="Effacer le pack sélectionné">EFFACER</button></div></div><hr class="nbo-sep"><div class="nbo-selected-price empty" id="cSelected"><div class="nbo-price-inner"><div class="nbo-price" id="cPrice">—</div></div></div></div>
+    <div class="nbo-card">
     <label class="nbo-field"><span>Type de compte</span><select id="cType">${TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
     <label class="nbo-field"><span>E-mail ou identifiant du compte</span><input id="cLogin" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="nbo-field"><span>Mot de passe du compte</span><input id="cPass" type="password" maxlength="128" autocomplete="new-password"></label>
     <label class="nbo-field"><span>Numéro WhatsApp</span><input id="cPhone" type="tel" maxlength="20" value="+509"><p class="nbo-help">Pour te demander le code de vérification si le jeu en envoie un.</p></label>
     <p class="nbo-help">Ton mot de passe est chiffré, lu seulement par l’équipe pour livrer, puis effacé. Il reste un risque : le partage de compte est à tes risques, et un mot de passe Google ouvre aussi ta boîte Gmail.</p>
     <label class="nbo-conf"><input type="checkbox" id="cOk"> <span>J’accepte de confier l’accès à mon compte pour cette recharge.</span></label>
-    <p class="nbo-help" id="cBal"></p><button type="button" class="nbo-add" id="cAdd">+ Fonds</button>
+    <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="cBal">Solde : …</small></div><button type="button" class="nbo-add" id="cAdd">+ Fonds</button></div>
     <button type="button" class="nbo-pay" id="cPay" disabled>Acheter maintenant</button><div class="nbo-msg" id="cMsg" role="alert"></div>
     <p class="nbo-note">Livraison manuelle. Ton solde est débité dès l’achat ; il est remboursé si la recharge est impossible.</p></div></div>`;
   const $ = id => root.querySelector('#' + id);
   const msg = t => { if ($('cMsg')) $('cMsg').textContent = t || ''; };
-  const pack = () => packs.find(p => p.code === $('cPack').value);
+  const pack = () => (packs || []).find(p => p.code === packCode);
   const paint = () => {
     if (!$('cPay')) return;
     const p = pack(), b = getBalance();
+    const prices = (packs || []).map(x => Number(x.price_htg)).filter(v => Number.isFinite(v) && v > 0);
+    $('cRange').textContent = prices.length ? `${htg(Math.min(...prices))} – ${htg(Math.max(...prices))}` : packs === null ? ' ' : '—';
+    // Le dernier prix reste écrit pendant le repli.
+    if (p) $('cPrice').textContent = htg(p.price_htg);
+    $('cClearWrap').classList.toggle('empty', !p);
+    slidePrice($('cSelected'), !!p);
+    root.querySelectorAll('[data-pack]').forEach(el => el.classList.toggle('sel', el.dataset.pack === packCode));
     $('cBal').textContent = b == null ? 'Solde : …' : `Solde : ${htg(b)}`;
-    $('cPay').textContent = p ? `Acheter · ${htg(p.price_htg)}` : 'Acheter maintenant';
+    $('cPay').textContent = busy ? 'Paiement en cours…' : 'Acheter maintenant';
     $('cPay').disabled = busy || !p || !$('cOk').checked;
   };
   const close = () => { window.removeEventListener(BAL_EVENT, paint); window.removeEventListener(CLOSE_EVENT, close); leave(); };
@@ -38,6 +65,11 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
   root.addEventListener('input', () => { msg(''); paint(); });
   root.addEventListener('change', paint);
   $('cBack').onclick = close;
+  $('cClear').onclick = () => { packCode = ''; msg(''); paint(); };
+  $('cPacks').onclick = e => {
+    const el = e.target.closest('[data-pack]');
+    if (el) { packCode = el.dataset.pack; msg(''); paint(); }
+  };
   $('cAdd').onclick = () => { close(); onAddFunds(); };
   $('cPay').onclick = async () => {
     const p = pack(), type = $('cType').value;
@@ -55,6 +87,7 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
       const buy = await api(auth, '/api/codm/order', { method: 'POST', body: { request_id: reqId, pack_code: p.code, account_type: type, login, password, whatsapp } });
       if (!buy.data?.ok) return msg(messageFor(buy.data?.status));
       reqId = null;
+      root.querySelectorAll('.nbo-in > :not(.nbo-back):not(h1):not(.nbo-card)').forEach(el => { el.hidden = true; });
       root.querySelector('.nbo-card').innerHTML = '<h2>Commande confirmée</h2><p>L’équipe va recharger ton compte et peut t’écrire sur WhatsApp pour un code. Suis la commande dans « Commandes ».</p>';
       await onPaid();
     } catch (error) {
@@ -69,8 +102,9 @@ export function openCodm({ auth, service, getBalance, onPaid, onAddFunds }) {
   api(auth, '/api/packs?service=codm_cp').then(r => {
     if (!r.data?.ok) return msg(messageFor(r.data?.status));
     packs = r.data.packs || [];
-    if (!$('cPack')) return;
-    $('cPack').innerHTML = '<option value="">Choisis un pack</option>' + packs.map(p => `<option value="${esc(p.code)}">${esc(p.label)} · ${esc(htg(p.price_htg))}</option>`).join('');
+    if (!$('cPacks')) return;
+    $('cPacks').className = 'nbo-packs grid';
+    $('cPacks').innerHTML = packs.map(p => `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}"><span>${esc(p.label)}</span></button></div>`).join('');
     paint();
   }).catch(() => msg(messageFor('server_error')));
 }
