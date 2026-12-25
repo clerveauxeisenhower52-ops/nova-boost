@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Production Nova Boost. Build : npm run build:prod (vise Neon Auth de la branche principale).
   "name": "nova-boost",
-  "main": "src/entry.js",
+  "main": "src/entry-fow.js",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -23,6 +23,10 @@
     "BLOODSTRIKE_AUTOFULFIL_APPROVED": "true",
     "FREEFIRE_AUTOFULFIL": "true",
     "FREEFIRE_AUTOFULFIL_APPROVED": "true",
+    // Free Fire livré par Fowgame (src/entry-fow.js). Retirer FREEFIRE_PROVIDER pour revenir à FazerCards.
+    // Seul le pack 110 diamants est configuré : les autres packs restent en attente.
+    "FREEFIRE_PROVIDER": "fowgame",
+    "FOWGAME_FF_ITEMS": "{\"110\":\"gNnRdPjThtgl6rSk\"}",
     // Cartes cadeaux (Netflix, Apple, Nintendo) : achat automatique chez FazerCards (demande du propriétaire).
     "GIFTCARDS_AUTOFULFIL": "true",
     "GIFTCARDS_AUTOFULFIL_APPROVED": "true",
