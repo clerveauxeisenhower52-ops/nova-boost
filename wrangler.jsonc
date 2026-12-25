@@ -30,6 +30,10 @@
     // Recharge automatique du solde FowGame (src/fowgame-refill.js) : LIVE = envoi réel des USDT
     // (demande du propriétaire). "DRY_RUN" pour revenir au mode test.
     "FOW_REFILL_MODE": "LIVE",
+    // Plafonds levés (demande du propriétaire). 500 $ par envoi est le maximum accepté par la base ;
+    // un manque plus grand part en plusieurs fois. Pas de limite journalière en pratique.
+    "FOW_REFILL_MAX_USD": "500",
+    "FOW_REFILL_DAILY_MAX_USD": "1000000",
     // Cartes cadeaux (Netflix, Apple, Nintendo) : achat automatique chez FazerCards (demande du propriétaire).
     "GIFTCARDS_AUTOFULFIL": "true",
     "GIFTCARDS_AUTOFULFIL_APPROVED": "true",
