@@ -27,6 +27,9 @@
     // Les packs absents de FOWGAME_FF_ITEMS (210) restent en attente.
     "FREEFIRE_PROVIDER": "fowgame",
     "FOWGAME_FF_ITEMS": "{\"110\":\"gNnRdPjThtgl6rSk\",\"341\":\"KUBkX6lqLuzFzN3W\",\"572\":\"oCmkyKDFgJ_C9HBQ\",\"1166\":\"S-jemCuJQwnsI7Xk\",\"2398\":\"vorjjJQ5xleAv0Ty\",\"6160\":\"ceu-THteXi84qZKg\",\"ff-booyah\":\"1Ynvp-b7UbGscwN9\",\"ff-weekly\":\"ce35WCnXq5Vw3O_4\",\"ff-monthly\":\"HjMaTK5OJZcPIBl3\"}",
+    // Recharge automatique du solde FowGame (src/fowgame-refill.js) : LIVE = envoi réel des USDT
+    // (demande du propriétaire). "DRY_RUN" pour revenir au mode test.
+    "FOW_REFILL_MODE": "LIVE",
     // Cartes cadeaux (Netflix, Apple, Nintendo) : achat automatique chez FazerCards (demande du propriétaire).
     "GIFTCARDS_AUTOFULFIL": "true",
     "GIFTCARDS_AUTOFULFIL_APPROVED": "true",
