@@ -7,6 +7,7 @@ import entry, { PAYOUT_CRON } from './entry.js';
 import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
 import { sweepFreeFireFowgame } from './fowgame.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
+import { sweepFowRefill } from './fowgame-refill.js';
 import { g2bulkAsFazer } from './g2-ff.js';
 import { shouldRunSweep, touchWake } from './wake-gate.js';
 
@@ -49,8 +50,16 @@ export default {
     ctx.waitUntil(syncFowgameCosts(env)
       .then(r => { if (!r.skipped) console.log('Coûts FowGame :', JSON.stringify(r)); })
       .catch(e => console.error('Coûts FowGame échoué :', e?.message || e)));
+    const autoFF = env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true';
+    // Recharge FowGame aux minutes impaires seulement, pour ne pas signer en même temps que le cron USDT.
+    // La parité est testée avant le mode économie, qui garde pour elle son propre balayage de secours.
+    if (autoFF && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
+      ctx.waitUntil(sweepFowRefill(env)
+        .then(r => { if (!r.skipped && !r.idle) console.log('Recharge FowGame :', JSON.stringify(r)); })
+        .catch(e => console.error('Recharge FowGame échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]'))));
+    }
     if (!(await shouldRunSweep(env, 'main'))) return;
-    if (env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true') {
+    if (autoFF) {
       ctx.waitUntil(sweep(env).catch(e => console.error('Free Fire Fowgame échoué :', e?.message || e)));
     }
     return entry.scheduled(event, { ...off, ECONOMY_MODE: 'false' }, ctx);
