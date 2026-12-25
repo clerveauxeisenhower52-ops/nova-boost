@@ -24,9 +24,9 @@
     "FREEFIRE_AUTOFULFIL": "true",
     "FREEFIRE_AUTOFULFIL_APPROVED": "true",
     // Free Fire livré par Fowgame (src/entry-fow.js). Retirer FREEFIRE_PROVIDER pour revenir à FazerCards.
-    // Seul le pack 110 diamants est configuré : les autres packs restent en attente.
+    // Les packs absents de FOWGAME_FF_ITEMS (210, weekly, monthly) restent en attente.
     "FREEFIRE_PROVIDER": "fowgame",
-    "FOWGAME_FF_ITEMS": "{\"110\":\"gNnRdPjThtgl6rSk\"}",
+    "FOWGAME_FF_ITEMS": "{\"110\":\"gNnRdPjThtgl6rSk\",\"341\":\"KUBkX6lqLuzFzN3W\",\"572\":\"oCmkyKDFgJ_C9HBQ\",\"1166\":\"S-jemCuJQwnsI7Xk\",\"2398\":\"vorjjJQ5xleAv0Ty\",\"6160\":\"ceu-THteXi84qZKg\",\"ff-booyah\":\"1Ynvp-b7UbGscwN9\"}",
     // Cartes cadeaux (Netflix, Apple, Nintendo) : achat automatique chez FazerCards (demande du propriétaire).
     "GIFTCARDS_AUTOFULFIL": "true",
     "GIFTCARDS_AUTOFULFIL_APPROVED": "true",
