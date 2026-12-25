@@ -5,7 +5,7 @@ import { ntfyTopic } from './alerts.js';
 // Recharge automatique du solde FowGame en USDT BEP20, sur le modèle de src/fazer-refill.js (même wallet).
 // Appelée par entry-fow.js aux minutes impaires (le cron USDT / FazerCards passe aux minutes paires).
 // FOW_REFILL_MODE = "DRY_RUN" (défaut : calcule, n'envoie rien) ou "LIVE".
-// FOW_REFILL_MAX_USD (90) et FOW_REFILL_DAILY_MAX_USD (200).
+// FOW_REFILL_MAX_USD (90, par envoi : un manque plus grand part en plusieurs fois) et FOW_REFILL_DAILY_MAX_USD (200).
 // Secrets : FOWGAME_API_KEY (droit « Purchases ») et FAZERCARDS_WALLET_KEY.
 // La transaction est signée et enregistrée AVANT l'envoi. Un échec après envoi bloque tout jusqu'à vérification :
 //   UPDATE public.fowgame_refills SET reviewed = true WHERE id = '<id>';
@@ -110,8 +110,8 @@ export async function sweepFowRefill(env, deps = {}) {
   }
 
   async function create(shortfall, spent) {
-    const amount = Math.max(1, Math.ceil((shortfall + 0.02) * 100 - 1e-9) / 100);
-    if (amount > maxOne) { await alert('plafond', 'FOWGAME : plafond dépassé', `Il manque ${amount} $, plafond ${maxOne} $. Recharge à la main.`); return { error: 'plafond', amount }; }
+    // Au-delà du plafond par envoi, on envoie le plafond ; le reste part à la recharge suivante.
+    const amount = Math.min(maxOne, Math.max(1, Math.ceil((shortfall + 0.02) * 100 - 1e-9) / 100));
     if (spent + amount > maxDay) { await alert('jour', 'FOWGAME : plafond journalier', `${spent} $ déjà envoyés sur 24 h, plafond ${maxDay} $.`); return { error: 'plafond_journalier', amount }; }
     if (mode !== 'LIVE') return { dry_run: true, would_refill_usd: amount };
 
