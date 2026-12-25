@@ -38,3 +38,16 @@ if (typeof document !== 'undefined' && !window.__nbaCloseFix) {
     if (e.target && e.target.closest && e.target.closest('#nba-close')) e.preventDefault();
   }, true));
 }
+
+// Bouton « Support » de la barre du bas : ouvre directement WhatsApp, sans passer par la page Support.
+// Écoute en phase de capture sur window, pour passer avant le changement d'onglet de main.js.
+if (typeof window !== 'undefined' && !window.__nbSupportWa) {
+  window.__nbSupportWa = true;
+  const SUPPORT_WA = 'https://wa.me/50942931424?text=' + encodeURIComponent('Bonjour Cash Boost, j’ai besoin d’aide.');
+  window.addEventListener('click', e => {
+    if (!e.target?.closest?.('.navitem[data-tab="support"]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!window.open(SUPPORT_WA, '_blank')) window.location.href = SUPPORT_WA;
+  }, true);
+}
