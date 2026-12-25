@@ -323,6 +323,7 @@ function accountPage(){
 // « Connexion rapide », « Réglages » et l'encadré « Sécurité du compte » retirés de Mon compte (demande du propriétaire, novembre 2026).
 // Texte de la ligne « Notifications sur ce téléphone » selon l'état réel de ce navigateur.
 function refreshPushRow(){pushState().then(state=>{const el=document.querySelector('#pushBtn .account-row-copy small');if(el)el.textContent=PUSH_LABEL[state]||PUSH_LABEL.off;});}
+function supportPage(){return `<div class="page-shell"><div class="eyebrow">Assistance</div><h1 class="page-title">Support Nova Boost</h1><p class="sub">Besoin d’aide avec un dépôt, une commande ou un service ? Notre équipe peut t’accompagner.</p><section class="panel"><h2>Contacter notre équipe</h2><p class="muted">Écris-nous sur WhatsApp en indiquant le numéro de commande ou la référence concernée, ainsi que le problème rencontré.</p><a class="wide-btn primary" href="https://wa.me/50942931424?text=Bonjour%20Nova%20Boost%2C%20j%E2%80%99ai%20besoin%20d%E2%80%99aide." target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Écrire au support sur WhatsApp</a><p class="account-note">WhatsApp : +509 4293 1424</p></section><section class="panel dark"><h2>Avant de nous écrire</h2><p class="muted">Prépare le numéro de commande, le montant et l’heure de l’opération si nécessaire. Ne communique jamais ton mot de passe ni tes codes de sécurité.</p></section></div>`;}
 function ordersPage(){return `<div class="page-shell"><div class="eyebrow">Historique</div><h1 class="page-title">Mes commandes</h1><p class="sub">Consulte le statut et le suivi de tes commandes.</p><div class="nb-filter"><button class="${orderFilter==='all'?'active':''}" data-order="all">Toutes</button><button class="${orderFilter==='pending'?'active':''}" data-order="pending">En attente</button><button class="${orderFilter==='done'?'active':''}" data-order="done">Terminées</button><button class="${orderFilter==='cancelled'?'active':''}" data-order="cancelled">Annulées</button></div><div class="nb-list">${orderList()}</div></div>`;}
 function giftsPage(){return `<div class="page-shell"><div class="eyebrow">Cartes cadeaux</div><h1 class="page-title">Mes Gift Codes</h1><p class="sub">Retrouve tes codes cadeaux et les informations associées à tes commandes.</p><div class="nb-list">${giftList()}</div></div>`;}
 async function changePin(){
@@ -363,7 +364,7 @@ async function submitSmsDeposit(){
   finally{depositBusy=false;render();}
 }
 function render(){
-  const pages={home:homePage,services:servicesPage,orders:ordersPage,gifts:giftsPage,wallet:walletPage,deposit:depositPage,account:accountPage,referral:()=>growth.referralPage(escapeHtml)};
+  const pages={home:homePage,services:servicesPage,orders:ordersPage,gifts:giftsPage,wallet:walletPage,deposit:depositPage,account:accountPage,support:supportPage,referral:()=>growth.referralPage(escapeHtml)};
   app.innerHTML=(pages[activeTab]||homePage)();
   if(activeTab==='account'){
     const seenAccountRows=new Set();
