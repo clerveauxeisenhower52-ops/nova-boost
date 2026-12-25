@@ -6,6 +6,7 @@ import { neon } from '@neondatabase/serverless';
 import entry, { PAYOUT_CRON } from './entry.js';
 import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
 import { sweepFreeFireFowgame } from './fowgame.js';
+import { syncFowgameCosts } from './fowgame-costs.js';
 import { g2bulkAsFazer } from './g2-ff.js';
 import { shouldRunSweep, touchWake } from './wake-gate.js';
 
@@ -44,6 +45,10 @@ export default {
     // FREEFIRE_AUTOFULFIL coupé ici : ni livraison FazerCards, ni recharge FazerCards pour Free Fire.
     const off = { ...env, FREEFIRE_AUTOFULFIL: 'false' };
     if (event.cron === PAYOUT_CRON) return entry.scheduled(event, off, ctx);
+    // Coûts FowGame : une fois par heure, même quand le mode économie saute le balayage.
+    ctx.waitUntil(syncFowgameCosts(env)
+      .then(r => { if (!r.skipped) console.log('Coûts FowGame :', JSON.stringify(r)); })
+      .catch(e => console.error('Coûts FowGame échoué :', e?.message || e)));
     if (!(await shouldRunSweep(env, 'main'))) return;
     if (env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true') {
       ctx.waitUntil(sweep(env).catch(e => console.error('Free Fire Fowgame échoué :', e?.message || e)));
