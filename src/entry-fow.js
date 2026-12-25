@@ -1,0 +1,53 @@
+// Enveloppe d'entry.js pour livrer Free Fire par Fowgame.
+// Activation (wrangler.jsonc) : "main": "src/entry-fow.js", FREEFIRE_PROVIDER = "fowgame", FOWGAME_FF_ITEMS.
+// À activer seulement quand aucune commande Free Fire n'est en cours chez FazerCards.
+// Le joueur est vérifié par Shop2Topup (src/s2t-ff.js).
+import { neon } from '@neondatabase/serverless';
+import entry, { PAYOUT_CRON } from './entry.js';
+import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
+import { sweepFreeFireFowgame } from './fowgame.js';
+import { shop2topupAsFazer } from './s2t-ff.js';
+import { shouldRunSweep, touchWake } from './wake-gate.js';
+
+// freefire.js exige une clé FazerCards non vide ; elle n'est envoyée nulle part ici.
+const viaShop2Topup = env => ({ ...env, FAZERCARDS_API_KEY: 'shop2topup' });
+
+async function sweep(env) {
+  const url = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
+  if (!url || !env.FOWGAME_API_KEY) return;
+  const validate = async job => {
+    const v = await checkPlayerWithProvider(viaShop2Topup(env), job.player_id, shop2topupAsFazer(env));
+    if (v.status === 'valid') return {};
+    if (v.status === 'invalid') return { invalid: 'Player ID introuvable chez Free Fire' };
+    if (v.status === 'wrong_region') return { invalid: 'Compte hors serveur NA' };
+    return { wait: 'Vérification du compte impossible' };
+  };
+  const r = await sweepFreeFireFowgame(env, neon(url), validate);
+  console.log('Free Fire Fowgame :', JSON.stringify(r));
+}
+
+export default {
+  ...entry,
+  async fetch(request, env, ctx) {
+    if (env.FREEFIRE_PROVIDER === 'fowgame' && new URL(request.url).pathname === '/api/freefire/validate') {
+      ctx.waitUntil(touchWake(env));
+      try { return await handleFreeFireValidate(request, viaShop2Topup(env), shop2topupAsFazer(env)); }
+      catch (error) {
+        console.error('Free Fire vérification échouée :', error?.message || error);
+        return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+      }
+    }
+    return entry.fetch(request, env, ctx);
+  },
+  async scheduled(event, env, ctx) {
+    if (env.FREEFIRE_PROVIDER !== 'fowgame') return entry.scheduled(event, env, ctx);
+    // FREEFIRE_AUTOFULFIL coupé ici : ni livraison FazerCards, ni recharge FazerCards pour Free Fire.
+    const off = { ...env, FREEFIRE_AUTOFULFIL: 'false' };
+    if (event.cron === PAYOUT_CRON) return entry.scheduled(event, off, ctx);
+    if (!(await shouldRunSweep(env, 'main'))) return;
+    if (env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true') {
+      ctx.waitUntil(sweep(env).catch(e => console.error('Free Fire Fowgame échoué :', e?.message || e)));
+    }
+    return entry.scheduled(event, { ...off, ECONOMY_MODE: 'false' }, ctx);
+  }
+};
