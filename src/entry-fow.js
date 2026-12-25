@@ -1,18 +1,22 @@
 // Enveloppe d'entry.js pour livrer Free Fire par Fowgame.
 // Activation (wrangler.jsonc) : "main": "src/entry-fow.js", FREEFIRE_PROVIDER = "fowgame", FOWGAME_FF_ITEMS.
 // À activer seulement quand aucune commande Free Fire n'est en cours chez FazerCards.
-// Le joueur et son serveur (NA) sont vérifiés par FazerCards (freefire.js) ; la livraison est faite par Fowgame.
+// Le joueur et son serveur (NA) sont vérifiés par G2Bulk (src/g2-ff.js) ; la livraison est faite par Fowgame.
 import { neon } from '@neondatabase/serverless';
 import entry, { PAYOUT_CRON } from './entry.js';
 import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
 import { sweepFreeFireFowgame } from './fowgame.js';
+import { g2bulkAsFazer } from './g2-ff.js';
 import { shouldRunSweep, touchWake } from './wake-gate.js';
+
+// freefire.js exige une clé FazerCards non vide ; elle n'est envoyée nulle part ici.
+const viaG2Bulk = env => ({ ...env, FAZERCARDS_API_KEY: 'g2bulk' });
 
 async function sweep(env) {
   const url = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
   if (!url || !env.FOWGAME_API_KEY) return;
   const validate = async job => {
-    const v = await checkPlayerWithProvider(env, job.player_id);
+    const v = await checkPlayerWithProvider(viaG2Bulk(env), job.player_id, g2bulkAsFazer(env));
     if (v.status === 'valid') return {};
     if (v.status === 'invalid') return { invalid: 'Player ID introuvable chez Free Fire' };
     if (v.status === 'wrong_region' && v.region) return { invalid: 'Compte hors serveur NA (serveur : ' + v.region + ')' };
@@ -27,7 +31,7 @@ export default {
   async fetch(request, env, ctx) {
     if (env.FREEFIRE_PROVIDER === 'fowgame' && new URL(request.url).pathname === '/api/freefire/validate') {
       ctx.waitUntil(touchWake(env));
-      try { return await handleFreeFireValidate(request, env); }
+      try { return await handleFreeFireValidate(request, viaG2Bulk(env), g2bulkAsFazer(env)); }
       catch (error) {
         console.error('Free Fire vérification échouée :', error?.message || error);
         return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
