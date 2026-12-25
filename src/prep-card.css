@@ -46,3 +46,8 @@
    58 px (au lieu de 68) et remonté de 2 px : le texte « CASH BOOST » ne touche plus la guirlande sous la barre du haut
    (barre de 70 px). Après les fêtes : remettre l'ancien cash-boost-header.svg et retirer cette règle. */
 .topbar .brand-logo{height:58px;transform:translateY(-2px)}
+
+/* Barre de navigation : 7 boutons (avec « Support ») sur une seule ligne. app.css en prévoit encore 6,
+   le sélecteur « nav.bottomnav » passe devant. */
+nav.bottomnav{grid-template-columns:repeat(7,minmax(0,1fr))}
+nav.bottomnav .navitem{letter-spacing:-.2px}
