@@ -2,14 +2,17 @@
 // Activation (wrangler.jsonc) : "main": "src/entry-fow.js", FREEFIRE_PROVIDER = "fowgame", FOWGAME_FF_ITEMS.
 // À activer seulement quand aucune commande Free Fire n'est en cours chez FazerCards.
 // Le joueur et son serveur (NA) sont vérifiés par G2Bulk (src/g2-ff.js) ; la livraison est faite par Fowgame.
+// Le joueur PUBG est aussi vérifié par G2Bulk (src/g2-pubg.js).
 import { neon } from '@neondatabase/serverless';
 import entry, { PAYOUT_CRON } from './entry.js';
 import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
+import { handlePubgValidate } from './pubg.js';
 import { sweepFreeFireFowgame } from './fowgame.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
 import { sweepFowRefill } from './fowgame-refill.js';
 import { pubgOnFowgame, sweepPubgFowgame, refillSqlWithPubg } from './fowgame-pubg.js';
 import { g2bulkAsFazer } from './g2-ff.js';
+import { g2bulkPubg, pubgViaG2Bulk } from './g2-pubg.js';
 import { shouldRunSweep, touchWake } from './wake-gate.js';
 
 // freefire.js exige une clé FazerCards non vide ; elle n'est envoyée nulle part ici.
@@ -32,11 +35,20 @@ async function sweep(env) {
 export default {
   ...entry,
   async fetch(request, env, ctx) {
-    if (env.FREEFIRE_PROVIDER === 'fowgame' && new URL(request.url).pathname === '/api/freefire/validate') {
+    const path = new URL(request.url).pathname;
+    if (env.FREEFIRE_PROVIDER === 'fowgame' && path === '/api/freefire/validate') {
       ctx.waitUntil(touchWake(env));
       try { return await handleFreeFireValidate(request, viaG2Bulk(env), g2bulkAsFazer(env)); }
       catch (error) {
         console.error('Free Fire vérification échouée :', error?.message || error);
+        return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+      }
+    }
+    if (path === '/api/pubg/validate') {
+      ctx.waitUntil(touchWake(env));
+      try { return await handlePubgValidate(request, pubgViaG2Bulk(env), g2bulkPubg(env)); }
+      catch (error) {
+        console.error('PUBG vérification échouée :', error?.message || error);
         return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
       }
     }

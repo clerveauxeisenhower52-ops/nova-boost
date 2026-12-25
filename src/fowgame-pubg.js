@@ -1,8 +1,9 @@
-// PUBG Mobile livré par FowGame. L'ID joueur reste vérifié par FazerCards (src/pubg.js).
-// Retour à FazerCards : PUBG_PROVIDER = "fazercards" dans wrangler.jsonc.
+// PUBG Mobile livré par FowGame. L'ID joueur est vérifié par G2Bulk (src/g2-pubg.js).
+// Retour à FazerCards pour la livraison : PUBG_PROVIDER = "fazercards" dans wrangler.jsonc.
 import { neon } from '@neondatabase/serverless';
 import { checkPlayerWithProvider, sweepPubg } from './pubg.js';
 import { fulfilFowgame, sweepFreeFireFowgame, REF } from './fowgame.js';
+import { g2bulkPubg, pubgViaG2Bulk } from './g2-pubg.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const MIN_RATIO = 0.9; // prix trop bas = probablement le mauvais article
@@ -23,7 +24,7 @@ export const pubgOnFowgame = env => env.PUBG_PROVIDER !== 'fazercards' && !!env.
 const dbUrl = env => env.BACKEND_DATABASE_URL || env.DATABASE_URL;
 
 async function validate(env, fetchImpl, job) {
-  const v = await checkPlayerWithProvider(env, job.player_id, fetchImpl);
+  const v = await checkPlayerWithProvider(pubgViaG2Bulk(env), job.player_id, g2bulkPubg(env, fetchImpl));
   if (v.status === 'invalid') return { invalid: 'ID joueur introuvable chez PUBG Mobile' };
   if (v.status === 'wrong_region') return { invalid: 'Compte PUBG hors version Global' };
   if (v.status !== 'valid') return { wait: 'Vérification du compte impossible' };
