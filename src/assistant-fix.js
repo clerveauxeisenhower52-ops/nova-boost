@@ -41,13 +41,23 @@ if (typeof document !== 'undefined' && !window.__nbaCloseFix) {
 
 // Bouton « Support » de la barre du bas : ouvre directement WhatsApp, sans passer par la page Support.
 // Écoute en phase de capture sur window, pour passer avant le changement d'onglet de main.js.
+// L'application est appelée par whatsapp:// (aucun nouvel onglet, donc pas d'écran noir). Si elle ne s'ouvre pas
+// (WhatsApp absent, ordinateur), on passe par wa.me au bout d'une seconde et demie.
 if (typeof window !== 'undefined' && !window.__nbSupportWa) {
   window.__nbSupportWa = true;
-  const SUPPORT_WA = 'https://wa.me/50942931424?text=' + encodeURIComponent('Bonjour Cash Boost, j’ai besoin d’aide.');
+  const PHONE = '50942931424';
+  const TEXT = encodeURIComponent('Bonjour Cash Boost, j’ai besoin d’aide.');
   window.addEventListener('click', e => {
     if (!e.target?.closest?.('.navitem[data-tab="support"]')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (!window.open(SUPPORT_WA, '_blank')) window.location.href = SUPPORT_WA;
+    const fallback = setTimeout(() => {
+      if (!document.hidden) window.location.href = `https://wa.me/${PHONE}?text=${TEXT}`;
+    }, 1500);
+    const cancel = () => clearTimeout(fallback);
+    window.addEventListener('blur', cancel, { once: true });
+    window.addEventListener('pagehide', cancel, { once: true });
+    document.addEventListener('visibilitychange', cancel, { once: true });
+    window.location.href = `whatsapp://send?phone=${PHONE}&text=${TEXT}`;
   }, true);
 }
