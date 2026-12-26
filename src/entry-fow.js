@@ -12,6 +12,7 @@ import { syncFowgameCosts } from './fowgame-costs.js';
 import { poppoOnFowgame, sweepPoppoFowgame, refillSqlWithPoppo } from './fowgame-poppo.js';
 import { giftOnFowgame, sweepGiftCardsFowgame, refillSqlWithGiftCards } from './fowgame-giftcards.js';
 import { payoutCronWithAppleRefill } from './apple-refill.js';
+import { lvlSqlWithNetflix75 } from './lvlkey-netflix.js';
 import { sweepFowRefill } from './fowgame-refill.js';
 import { sweepLvlkeyRefill } from './lvlkey-refill.js';
 import { pubgOnFowgame, sweepPubgFowgame, refillSqlWithPubg } from './fowgame-pubg.js';
@@ -90,7 +91,7 @@ export default {
       ctx.waitUntil(sweepFowRefill(env, refillSql ? { sql: refillSql } : {})
         .then(r => { if (!r.skipped && !r.idle) console.log('Recharge FowGame :', JSON.stringify(r)); })
         .catch(e => console.error('Recharge FowGame échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]')))
-        .then(() => bsFow ? sweepLvlkeyRefill(env) : null)
+        .then(() => bsFow || giftFow ? sweepLvlkeyRefill(env, giftFow ? { sql: lvlSqlWithNetflix75(env) } : {}) : null)
         .then(r => { if (r && !r.skipped && !r.enough) console.log('Recharge lvlkey :', JSON.stringify(r)); })
         .catch(e => console.error('Recharge lvlkey échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]'))));
     }
