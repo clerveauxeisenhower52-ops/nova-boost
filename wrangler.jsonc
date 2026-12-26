@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Production Nova Boost. Build : npm run build:prod (vise Neon Auth de la branche principale).
   "name": "nova-boost",
-  "main": "src/entry-fow.js",
+  "main": "src/entry-stars.js",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -30,6 +30,7 @@
     // Recharge automatique du solde FowGame (src/fowgame-refill.js) : LIVE = envoi réel des USDT
     // (demande du propriétaire). "DRY_RUN" pour revenir au mode test.
     "FOW_REFILL_MODE": "LIVE",
+    "STARS_AUTOFULFIL": "true",
     // Cartes cadeaux (Netflix, Apple, Nintendo) : achat automatique chez FazerCards (demande du propriétaire).
     "GIFTCARDS_AUTOFULFIL": "true",
     "GIFTCARDS_AUTOFULFIL_APPROVED": "true",
