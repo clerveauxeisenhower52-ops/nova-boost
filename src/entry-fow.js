@@ -10,6 +10,7 @@ import { handlePubgValidate } from './pubg.js';
 import { sweepFreeFireFowgame } from './fowgame.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
 import { sweepFowRefill } from './fowgame-refill.js';
+import { sweepLvlkeyRefill } from './lvlkey-refill.js';
 import { pubgOnFowgame, sweepPubgFowgame, refillSqlWithPubg } from './fowgame-pubg.js';
 import { bloodStrikeOnFowgame, sweepBloodStrikeFowgame, refillSqlWithBloodStrike } from './fowgame-bloodstrike.js';
 import { g2bulkAsFazer } from './g2-ff.js';
@@ -73,9 +74,13 @@ export default {
     if ((autoFF || pubgFow || bsFow) && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
       let refillSql = pubgFow ? refillSqlWithPubg(env) : null;
       if (bsFow) refillSql = refillSqlWithBloodStrike(env, refillSql);
+      // La recharge lvlkey passe après celle de FowGame (même wallet).
       ctx.waitUntil(sweepFowRefill(env, refillSql ? { sql: refillSql } : {})
         .then(r => { if (!r.skipped && !r.idle) console.log('Recharge FowGame :', JSON.stringify(r)); })
-        .catch(e => console.error('Recharge FowGame échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]'))));
+        .catch(e => console.error('Recharge FowGame échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]')))
+        .then(() => bsFow ? sweepLvlkeyRefill(env) : null)
+        .then(r => { if (r && !r.skipped && !r.enough) console.log('Recharge lvlkey :', JSON.stringify(r)); })
+        .catch(e => console.error('Recharge lvlkey échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]'))));
     }
     if (!(await shouldRunSweep(env, 'main'))) return;
     if (autoFF) {
