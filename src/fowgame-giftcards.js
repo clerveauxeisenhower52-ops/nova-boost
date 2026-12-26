@@ -6,8 +6,8 @@ import { fulfilLvlkeyNetflix, isLvlNetflix, isLvlRef } from './lvlkey-netflix.js
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const REF = 'fow:';
-const BRANDS = { netflix_card_usd: /netflix/i, nintendo_eshop_usa: /nintendo/i, playstation_usa: /playstation|psn/i };
-const SEARCH = { netflix_card_usd: ['Netflix'], nintendo_eshop_usa: ['Nintendo'], playstation_usa: ['PSN', 'PlayStation'] };
+const BRANDS = { netflix_card_usd: /netflix/i, nintendo_eshop_usa: /nintendo/i, playstation_usa: /playstation|psn/i, xbox_usa: /^(?!.*game ?pass).*xbox/i };
+const SEARCH = { netflix_card_usd: ['Netflix'], nintendo_eshop_usa: ['Nintendo'], playstation_usa: ['PSN', 'PlayStation'], xbox_usa: ['Xbox'] };
 const REFILL_MARGIN = 1.08;
 const STOCK_WAIT_MS = 10 * 60 * 1000;
 
