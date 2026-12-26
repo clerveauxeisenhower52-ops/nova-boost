@@ -11,6 +11,7 @@ import { sweepFreeFireFowgame } from './fowgame.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
 import { poppoOnFowgame, sweepPoppoFowgame, refillSqlWithPoppo } from './fowgame-poppo.js';
 import { giftOnFowgame, sweepGiftCardsFowgame, refillSqlWithGiftCards } from './fowgame-giftcards.js';
+import { payoutCronWithAppleRefill } from './apple-refill.js';
 import { sweepFowRefill } from './fowgame-refill.js';
 import { sweepLvlkeyRefill } from './lvlkey-refill.js';
 import { pubgOnFowgame, sweepPubgFowgame, refillSqlWithPubg } from './fowgame-pubg.js';
@@ -67,7 +68,12 @@ export default {
     const poppoFow = poppoOnFowgame(env);
     const giftFow = giftOnFowgame(env);
     const off = { ...env, FREEFIRE_AUTOFULFIL: 'false', ...(pubgFow ? { PUBG_AUTOFULFIL: 'false' } : {}), ...(bsFow ? { BLOODSTRIKE_AUTOFULFIL: 'false' } : {}), ...(poppoFow ? { POPPO_AUTOFULFIL: 'false' } : {}), ...(giftFow ? { GIFTCARDS_AUTOFULFIL: 'false' } : {}) };
-    if (event.cron === PAYOUT_CRON) return entry.scheduled(event, off, ctx);
+    if (event.cron === PAYOUT_CRON) {
+      if (!giftFow) return entry.scheduled(event, off, ctx);
+      // Apple reste chez FazerCards : sa recharge automatique doit continuer (src/apple-refill.js).
+      ctx.waitUntil(payoutCronWithAppleRefill({ ...off, GIFTCARDS_AUTOFULFIL: env.GIFTCARDS_AUTOFULFIL }));
+      return;
+    }
     // Coûts FowGame : une fois par heure, même quand le mode économie saute le balayage.
     ctx.waitUntil(syncFowgameCosts(env)
       .then(r => { if (!r.skipped) console.log('Coûts FowGame :', JSON.stringify(r)); })
