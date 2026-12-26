@@ -2,7 +2,7 @@
 // Seule une carte de région US est achetée ; au moindre doute la commande reste en attente.
 import { neon } from '@neondatabase/serverless';
 import { sweepGiftCards } from './giftcards.js';
-import { fulfilLvlkeyNetflix, isLvlNetflix, isLvlRef } from './lvlkey-netflix.js';
+import { fulfilLvlkeyCard, isLvlCard, isLvlRef } from './lvlkey-netflix.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const REF = 'fow:';
@@ -120,7 +120,7 @@ export async function sweepGiftCardsFowgame(env, fetchImpl = fetch, sqlImpl = nu
   }
   const out = [];
   for (const job of (work.new || []).filter(j => BRANDS[j.service_code])) {
-    const buy = isLvlNetflix(env, job) ? fulfilLvlkeyNetflix : fulfil;
+    const buy = isLvlCard(env, job) ? fulfilLvlkeyCard : fulfil;
     out.push({ id: job.order_id, ...(await buy(env, sql, fetchImpl, job)) });
   }
   for (const job of (work.track || []).filter(isFow)) {
@@ -142,7 +142,7 @@ export function refillSqlWithGiftCards(env, base = null) {
       const [current, cards, lvl] = await Promise.all([
         sql(strings, ...values),
         db`SELECT public.nova_refill_state(${Object.keys(BRANDS)}::text[]) AS r`,
-        // Les Netflix 75 achetés chez lvlkey ne comptent pas pour FowGame.
+        // Les cartes achetées chez lvlkey ne comptent pas pour FowGame.
         env.LVLKEY_API_KEY ? db`SELECT public.nova_lvl_netflix_needed() AS r`.catch(() => []) : []
       ]);
       const state = current[0]?.r || {};
