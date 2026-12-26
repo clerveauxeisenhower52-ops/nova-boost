@@ -6,6 +6,7 @@ import { homePage as homeView, serviceRow } from './home.js';
 import { openOrder, openServiceAfterReload, BAL_EVENT, CLOSE_EVENT } from './order.js';
 import { openPlasma } from './plasma.js';
 import { openMeru } from './meru.js';
+import { openStars } from './telegram-stars-page.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
 import { forgotPin } from './pin-reset-ui.js';
@@ -30,6 +31,7 @@ const services = [
   {code:'pubg_mobile',isActive:false,name:'PUBG Mobile',category:'games',symbol:'PUBG',style:'games',auto:true},
   {code:'blood_strike',isActive:false,name:'Blood Strike',category:'games',symbol:'BS',style:'games',auto:true},
   {code:'poppo_live',isActive:false,name:'Poppo Live (User)',category:'games',symbol:'POP',style:'games'},
+  {code:'telegram_stars',isActive:false,name:'Telegram Stars',category:'games',symbol:'★',style:'games',auto:true},
   {code:'netflix_card_usd',isActive:false,name:'Netflix Card USD',category:'gift',symbol:'N',style:'gift'},
   {code:'apple_gift_card',isActive:false,name:'Apple Gift Card',category:'gift',symbol:'A',style:'gift'},
   {code:'nintendo_eshop_usa',isActive:false,name:'Nintendo eShop USA',category:'gift',symbol:'N',style:'gift'}
@@ -187,6 +189,7 @@ function launchOrder(service){
   };
   if(service.code==='binance_usdt'||service.code==='karta'){openPlasma(options);return;}
   if(service.code==='meru'){openMeru(options);return;}
+  if(service.code==='telegram_stars'){openStars(options);return;}
   openOrder(options);
 }
 
