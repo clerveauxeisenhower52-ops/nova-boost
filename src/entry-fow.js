@@ -1,4 +1,4 @@
-// Enveloppe d'entry.js pour livrer Free Fire et PUBG par Fowgame.
+// Enveloppe d'entry.js pour livrer Free Fire, PUBG et Blood Strike par Fowgame.
 // Activation (wrangler.jsonc) : "main": "src/entry-fow.js", FREEFIRE_PROVIDER = "fowgame", FOWGAME_FF_ITEMS.
 // À activer seulement quand aucune commande Free Fire n'est en cours chez FazerCards.
 // Le joueur et son serveur (NA) sont vérifiés par G2Bulk (src/g2-ff.js) ; la livraison est faite par Fowgame.
@@ -11,6 +11,7 @@ import { sweepFreeFireFowgame } from './fowgame.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
 import { sweepFowRefill } from './fowgame-refill.js';
 import { pubgOnFowgame, sweepPubgFowgame, refillSqlWithPubg } from './fowgame-pubg.js';
+import { bloodStrikeOnFowgame, sweepBloodStrikeFowgame, refillSqlWithBloodStrike } from './fowgame-bloodstrike.js';
 import { g2bulkAsFazer } from './g2-ff.js';
 import { g2bulkPubg, pubgViaG2Bulk } from './g2-pubg.js';
 import { shouldRunSweep, touchWake } from './wake-gate.js';
@@ -57,9 +58,10 @@ export default {
   async scheduled(event, env, ctx) {
     if (env.FREEFIRE_PROVIDER !== 'fowgame') return entry.scheduled(event, env, ctx);
     // FREEFIRE_AUTOFULFIL coupé ici : ni livraison FazerCards, ni recharge FazerCards pour Free Fire.
-    // Même chose pour PUBG quand il passe par FowGame.
+    // Même chose pour PUBG et Blood Strike quand ils passent par FowGame.
     const pubgFow = pubgOnFowgame(env);
-    const off = { ...env, FREEFIRE_AUTOFULFIL: 'false', ...(pubgFow ? { PUBG_AUTOFULFIL: 'false' } : {}) };
+    const bsFow = bloodStrikeOnFowgame(env);
+    const off = { ...env, FREEFIRE_AUTOFULFIL: 'false', ...(pubgFow ? { PUBG_AUTOFULFIL: 'false' } : {}), ...(bsFow ? { BLOODSTRIKE_AUTOFULFIL: 'false' } : {}) };
     if (event.cron === PAYOUT_CRON) return entry.scheduled(event, off, ctx);
     // Coûts FowGame : une fois par heure, même quand le mode économie saute le balayage.
     ctx.waitUntil(syncFowgameCosts(env)
@@ -68,8 +70,10 @@ export default {
     const autoFF = env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true';
     // Recharge FowGame aux minutes impaires seulement, pour ne pas signer en même temps que le cron USDT.
     // La parité est testée avant le mode économie, qui garde pour elle son propre balayage de secours.
-    if ((autoFF || pubgFow) && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
-      ctx.waitUntil(sweepFowRefill(env, pubgFow ? { sql: refillSqlWithPubg(env) } : {})
+    if ((autoFF || pubgFow || bsFow) && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
+      let refillSql = pubgFow ? refillSqlWithPubg(env) : null;
+      if (bsFow) refillSql = refillSqlWithBloodStrike(env, refillSql);
+      ctx.waitUntil(sweepFowRefill(env, refillSql ? { sql: refillSql } : {})
         .then(r => { if (!r.skipped && !r.idle) console.log('Recharge FowGame :', JSON.stringify(r)); })
         .catch(e => console.error('Recharge FowGame échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]'))));
     }
@@ -81,6 +85,11 @@ export default {
       ctx.waitUntil(sweepPubgFowgame(env)
         .then(r => { if (r.processed) console.log('PUBG Fowgame :', JSON.stringify(r)); })
         .catch(e => console.error('PUBG Fowgame échoué :', e?.message || e)));
+    }
+    if (bsFow) {
+      ctx.waitUntil(sweepBloodStrikeFowgame(env)
+        .then(r => { if (r.processed) console.log('Blood Strike Fowgame :', JSON.stringify(r)); })
+        .catch(e => console.error('Blood Strike Fowgame échoué :', e?.message || e)));
     }
     return entry.scheduled(event, { ...off, ECONOMY_MODE: 'false' }, ctx);
   }
