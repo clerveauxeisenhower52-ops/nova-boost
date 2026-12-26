@@ -9,7 +9,7 @@ const svg = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" st
 // 4e valeur = catégorie à ouvrir dans l'onglet Services (mêmes valeurs que les pastilles : games, gift, finance, all).
 const UNIVERS = [
   ['Jeux &amp; gaming', 'Free Fire, PUBG Mobile, Blood Strike', svg('<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/>'), 'games'],
-  ['Cartes cadeaux', 'Netflix, Apple, Nintendo, PlayStation USA', svg('<path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 3 12 7c2-4 5-4 5-2.5S15 7 12 7"/>'), 'gift'],
+  ['Cartes cadeaux', 'Netflix, Apple, Nintendo, PlayStation, Xbox USA', svg('<path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 3 12 7c2-4 5-4 5-2.5S15 7 12 7"/>'), 'gift'],
   ['Finance &amp; crypto', 'Plasma One, Pocket Option', svg('<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'), 'finance']
 ];
 const WHATSAPP = 'https://wa.me/50942931424';

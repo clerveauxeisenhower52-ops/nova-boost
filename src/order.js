@@ -251,8 +251,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const isNetflix = service.code === 'netflix_card_usd';
   const isNintendo = service.code === 'nintendo_eshop_usa';
   const isPSN = service.code === 'playstation_usa';
+  const isXbox = service.code === 'xbox_usa';
   // Apple, Free Fire, Blood Strike, PUBG et Poppo : fourchette de prix en haut, prix du pack choisi sous les packs.
-  const hasRange = isApple || isNetflix || isNintendo || isPSN || isFF || isBS || isPUBG || isPoppo;
+  const hasRange = isApple || isNetflix || isNintendo || isPSN || isXbox || isFF || isBS || isPUBG || isPoppo;
   // Cartes cadeaux (Apple, Netflix, Nintendo) : pas d'e-mail ni d'identifiant, le code arrive dans « Mes Gift Codes ».
   const isGift = service.category === 'gift';
   // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
@@ -280,6 +281,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     : isNetflix ? 'Je confirme que mon compte Netflix est un compte des États-Unis (facturé en USD).'
     : isNintendo ? 'Je confirme que mon compte Nintendo utilise la région États-Unis.'
     : isPSN ? 'Je confirme que mon compte PlayStation (PSN) est un compte des États-Unis.'
+    : isXbox ? 'Je confirme que mon compte Microsoft (Xbox) est un compte des États-Unis.'
     : needsId ? 'Je confirme que cet ID joueur est correct et que ce compte est le mien.'
     : 'Je confirme que ces informations sont correctes';
 
@@ -294,6 +296,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     ${isNetflix ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Netflix des <strong>États-Unis</strong> (facturé en dollars US). Vérifie la région de ton compte Netflix avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     ${isNintendo ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Nintendo configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton compte Nintendo avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     ${isPSN ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte PlayStation (PSN) des <strong>États-Unis</strong>. Vérifie la région de ton compte avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
+    ${isXbox ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Microsoft (Xbox) des <strong>États-Unis</strong>. Vérifie la région de ton compte avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
       ${needsId ? '<div class="nbo-ffbadge" id="nboFFBadge">Vérification requise</div>' : ''}
       <label class="nbo-field" id="nboAmountField" hidden>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
@@ -312,6 +315,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     ${isNetflix ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Netflix des États-Unis, ouvre la page netflix.com/redeem, puis saisis le code pour ajouter le montant à ton compte.</p></details>' : ''}
     ${isNintendo ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Ouvre le Nintendo eShop avec ton compte Nintendo configuré sur la région États-Unis, choisis « Utiliser un code », puis saisis le code pour ajouter le montant à ton compte.</p></details>' : ''}
     ${isPSN ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Ouvre le PlayStation Store avec ton compte PSN des États-Unis, choisis « Utiliser des codes », puis saisis le code.</p></details>' : ''}
+    ${isXbox ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Microsoft des États-Unis, ouvre la page redeem.microsoft.com, puis saisis le code.</p></details>' : ''}
   </div>`;
 
   const $ = id => root.querySelector('#' + id);
@@ -328,7 +332,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const box = $('nboPacks');
     if (packMode) {
       box.className = 'nbo-packs grid';
-      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = stocked && (!Number.isInteger(p.stock) || p.stock < 1); const labelHtml = isFF ? ffLabel(p.label) : esc(isApple || isNetflix || isNintendo || isPSN ? appleLabel : p.label); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}" ${blocked ? 'disabled' : ''}><span>${labelHtml}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
+      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = stocked && (!Number.isInteger(p.stock) || p.stock < 1); const labelHtml = isFF ? ffLabel(p.label) : esc(isApple || isNetflix || isNintendo || isPSN || isXbox ? appleLabel : p.label); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}" ${blocked ? 'disabled' : ''}><span>${labelHtml}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
       $('nboAmountField').hidden = true;
     } else {
       box.className = 'nbo-packs';
