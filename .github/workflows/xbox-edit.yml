@@ -1,0 +1,20 @@
+name: Ajout Xbox (une seule fois)
+on:
+  push:
+    branches: [xbox-cartes]
+    paths: ['.github/workflows/xbox-edit.yml']
+permissions:
+  contents: write
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 .github/xbox/add.py
+          git rm -rq .github/xbox
+          git add src db/migrations
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Ajouter les cartes Xbox USA'
+          git push
