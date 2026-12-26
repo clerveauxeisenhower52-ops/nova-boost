@@ -1,5 +1,4 @@
 // Telegram Stars : vérification publique du pseudo et livraison par FowGame.
-// Pas encore branché au Worker ni à la page de commande.
 import { REF } from './fowgame.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
@@ -9,7 +8,6 @@ export const MAX_STARS = 100000;
 export const UNIT_COST_USD = 0.01545; // grille FowGame : 10 000 Stars = 154,50 $
 const MIN_RATIO = 0.9;
 const MAX_DRIFT = 1.15;
-export const REFILL_MARGIN = 1.08;
 
 export const cleanUsername = v => String(v ?? '').trim().replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, '');
 export const isUsername = v => /^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(v);
@@ -108,17 +106,4 @@ export async function sweepStars(env, sql, fetchImpl = fetch) {
     catch (e) { console.warn('Telegram Stars suivi :', job.order_id, e.message); }
   }
   return { ok: true, processed: out.length, results: out };
-}
-
-// Ajoute les Stars en attente au besoin de recharge du solde FowGame.
-export function refillSqlWithStars(sql, base = sql) {
-  return (strings, ...values) => {
-    if (!strings[0].includes('nova_fow_refill_state')) return base(strings, ...values);
-    return (async () => {
-      const [current, stars] = await Promise.all([base(strings, ...values), sql`SELECT public.nova_stars_needed() AS r`]);
-      const state = current[0]?.r || {};
-      const needed = (Number(state.needed_usd) || 0) + (Number(stars[0]?.r) || 0) * UNIT_COST_USD * REFILL_MARGIN;
-      return [{ r: { ...state, needed_usd: needed } }];
-    })();
-  };
 }

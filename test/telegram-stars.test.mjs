@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fulfilStars, checkTelegramUser, refillSqlWithStars } from '../src/telegram-stars.js';
+import { fulfilStars, checkTelegramUser } from '../src/telegram-stars.js';
 
 const job = { order_id: '11111111-1111-1111-1111-111111111111', username: '@durov', quantity: '50' };
 function run({ state = 'done', balance = 100, unit = 0.01545, existing = null } = {}) {
@@ -32,9 +32,4 @@ test('page t.me', async () => {
   assert.equal((await checkTelegramUser('@durov', page('<div class="tgme_page"><div class="tgme_page_title" dir="auto"><span dir="auto">Pavel</span></div>'))).name, 'Pavel');
   assert.equal((await checkTelegramUser('nobody_here', page('<div class="tgme_page">'))).status, 'not_found');
   assert.equal((await checkTelegramUser('a b', page(''))).status, 'invalid');
-});
-test('recharge : ajoute les Stars en attente', async () => {
-  const sql = async s => s[0].includes('stars') ? [{ r: 1000 }] : [{ r: { needed_usd: 1 } }];
-  const [row] = await refillSqlWithStars(sql)`SELECT public.nova_fow_refill_state() AS r`;
-  assert.ok(Math.abs(row.r.needed_usd - (1 + 1000 * 0.01545 * 1.08)) < 1e-9);
 });

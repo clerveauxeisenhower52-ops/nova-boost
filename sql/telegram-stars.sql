@@ -52,3 +52,18 @@ $$;
 REVOKE ALL ON FUNCTION public.nova_stars_purchase(uuid, uuid, text, integer, uuid), public.nova_stars_work(integer), public.nova_stars_needed() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.nova_stars_purchase(uuid, uuid, text, integer, uuid) TO nova_boost_api;
 GRANT EXECUTE ON FUNCTION public.nova_stars_work(integer), public.nova_stars_needed() TO nova_boost_backend;
+
+-- Recharge du solde FowGame : compte aussi les Stars en attente (0,01545 $ la Star, marge 8 %).
+CREATE OR REPLACE FUNCTION public.nova_fow_refill_state()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public' AS $$
+  select jsonb_build_object(
+    'active', (select to_jsonb(r) from public.fowgame_refills r where r.status in ('creating','sent') limit 1),
+    'stuck', (select r.id from public.fowgame_refills r where r.status = 'failed' and r.tx_hash is not null and not r.reviewed limit 1),
+    'last_fail_at', (select max(updated_at) from public.fowgame_refills where status = 'failed'),
+    'spent_24h', (select coalesce(sum(usd),0) from public.fowgame_refills where created_at > now() - interval '24 hours' and (status in ('creating','sent','completed') or tx_hash is not null)),
+    'fazer_busy', exists(select 1 from public.fazercards_refills where status in ('creating','created','sending')),
+    'needed_usd', (select coalesce(sum(c.cost_usd),0) from public.orders o join public.services s on s.id = o.service_id
+        join public.freefire_pack_costs c on c.pack_code = o.metadata #>> '{pack,code}'
+        where s.code = 'free_fire' and o.status in ('pending','processing') and o.provider_reference is null and o.created_at > now() - interval '3 days')
+      + public.nova_stars_needed() * 0.01545 * 1.08)
+$$;
