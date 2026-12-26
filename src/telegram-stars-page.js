@@ -18,6 +18,26 @@ const qtyWarning = typed => {
   return '';
 };
 
+// Explications et questions fréquentes, sous la carte d'achat.
+const STEPS = [
+  ['Ton pseudo', 'Entre le pseudo Telegram qui doit recevoir les Stars. Le nom du compte s’affiche quand il est trouvé.'],
+  ['Choisis et paie', 'Choisis un forfait ou une quantité, puis paie en gourdes avec ton portefeuille Nova Boost.'],
+  ['Reçois tes Stars', 'Elles arrivent directement sur le compte Telegram. Aucun code à saisir.']
+];
+const FAQ = [
+  ['Où trouver mon pseudo Telegram ?', 'Ouvre Telegram, puis Paramètres. Le pseudo commence par @. Si tu n’en as pas, crée-le dans « Nom d’utilisateur ».'],
+  ['Faut-il donner mon mot de passe ou mon numéro ?', 'Non. Seul le pseudo Telegram est nécessaire.'],
+  ['En combien de temps je reçois mes Stars ?', 'En général en quelques minutes. Si la commande doit être vérifiée à la main, cela peut prendre plus longtemps. Suis-la dans « Commandes ».'],
+  ['Et si la commande échoue ?', 'Quand une commande est refusée, le montant revient sur ton portefeuille.'],
+  ['Puis-je offrir des Stars à quelqu’un ?', 'Oui. Entre le pseudo de la personne et vérifie bien le nom affiché : des Stars envoyées ne peuvent pas être reprises.'],
+  ['À quoi servent les Telegram Stars ?', 'À payer dans les mini-applications et les bots, soutenir des créateurs, débloquer du contenu payant et envoyer des cadeaux.']
+];
+const BOX = 'border:1px solid #29364d;border-radius:15px;background:#111722;padding:14px 15px;margin-top:9px';
+const INFO = `<section style="margin-top:28px"><h2>Comment ça marche</h2>
+  ${STEPS.map(([t, d], i) => `<div style="${BOX}"><strong>${i + 1}. ${t}</strong><p class="nbo-help" style="margin:6px 0 0">${d}</p></div>`).join('')}
+  <h2 style="margin-top:28px">Questions fréquentes</h2>
+  ${FAQ.map(([q, a]) => `<details style="${BOX}"><summary style="cursor:pointer;font-weight:700">${q}</summary><p class="nbo-help" style="margin:10px 0 0">${a}</p></details>`).join('')}</section>`;
+
 export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
   injectStyle();
   const root = document.createElement('div');
@@ -36,7 +56,8 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
     <div class="nbo-hint" id="sWarn" role="alert" hidden></div>
     <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="sBal">Solde : …</small></div><button type="button" class="nbo-add" id="sAdd">+ Fonds</button></div>
     <button type="button" class="nbo-pay" id="sPay" disabled>Acheter maintenant</button><div class="nbo-msg" id="sMsg" role="alert"></div>
-    <p class="nbo-note c">Vérifie bien le pseudo : des Stars envoyées ne peuvent pas être reprises.</p></div></div>`;
+    <p class="nbo-note c">Vérifie bien le pseudo : des Stars envoyées ne peuvent pas être reprises.</p></div>
+    ${INFO}</div>`;
   const $ = id => root.querySelector('#' + id);
   const msg = t => { if ($('sMsg')) $('sMsg').textContent = t || ''; };
   const typedQty = () => $('sQty').value.replace(/\s/g, '');
