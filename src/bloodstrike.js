@@ -166,11 +166,11 @@ async function fulfil(env, sql, fetchImpl, job) {
 }
 
 // Balayage appelé par le cron (et utilisable à la main). Ne fait rien tant que BLOODSTRIKE_AUTOFULFIL !== 'true'.
-export async function sweepBloodStrike(env, fetchImpl = fetch) {
+export async function sweepBloodStrike(env, fetchImpl = fetch, sqlImpl = null) {
   if (env.BLOODSTRIKE_AUTOFULFIL !== 'true' || env.BLOODSTRIKE_AUTOFULFIL_APPROVED !== 'true') return { skipped: 'disabled' };
   const databaseUrl = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
   if (!databaseUrl || !env.FAZERCARDS_API_KEY) return { skipped: 'not_configured' };
-  const sql = neon(databaseUrl);
+  const sql = sqlImpl || neon(databaseUrl);
   const rows = await sql`SELECT public.nova_bs_work(5) AS r`;
   const work = rows[0]?.r || {};
   const out = [];
