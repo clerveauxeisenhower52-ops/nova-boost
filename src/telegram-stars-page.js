@@ -53,7 +53,11 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
     // Texte réécrit seulement s'il change, pour ne pas répéter l'annonce aux lecteurs d'écran.
     if ($('sWarn').textContent !== warning) $('sWarn').textContent = warning;
     $('sWarn').hidden = !warning;
+    // Quantité refusée : le contour rouge remplace le contour bleu du champ actif.
     $('sQty').classList.toggle('bad', !!warning);
+    $('sQty').style.outline = warning ? '2px solid #ff5a5f' : '';
+    $('sQty').style.outlineOffset = warning ? '0' : '';
+    $('sQty').style.boxShadow = warning ? 'none' : '';
     $('sPrice').hidden = !n;
     $('sPrice').textContent = n ? htg(total(n)) : '';
     $('sBal').textContent = b == null ? 'Solde : …' : `Solde : ${htg(b)}`;
