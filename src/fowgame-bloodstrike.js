@@ -83,12 +83,17 @@ export function refillSqlWithBloodStrike(env, base = null) {
   return (strings, ...values) => {
     if (!strings[0].includes('nova_fow_refill_state')) return sql(strings, ...values);
     return (async () => {
-      const [current, bs] = await Promise.all([
+      const db = neon(dbUrl(env));
+      const [current, bs, lvl] = await Promise.all([
         sql(strings, ...values),
-        neon(dbUrl(env))`SELECT public.nova_refill_state(${['blood_strike']}::text[]) AS r`
+        db`SELECT public.nova_refill_state(${['blood_strike']}::text[]) AS r`,
+        // Les Season Pass livrés par lvlkey ne comptent pas pour FowGame.
+        env.LVLKEY_API_KEY ? db`SELECT public.nova_lvl_needed() AS r`.catch(() => []) : []
       ]);
       const state = current[0]?.r || {};
-      const needed = (Number(state.needed_usd) || 0) + (Number(bs[0]?.r?.needed_usd) || 0) * REFILL_MARGIN;
+      // nova_lvl_needed inclut une marge de 15 %, retirée ici.
+      const bsNeeded = Math.max(0, (Number(bs[0]?.r?.needed_usd) || 0) - (Number(lvl[0]?.r) || 0) / 1.15);
+      const needed = (Number(state.needed_usd) || 0) + bsNeeded * REFILL_MARGIN;
       return [{ r: { ...state, needed_usd: needed } }];
     })();
   };
