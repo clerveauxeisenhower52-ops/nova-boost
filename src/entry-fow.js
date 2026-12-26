@@ -10,6 +10,8 @@ import { handlePubgValidate } from './pubg.js';
 import { sweepFreeFireFowgame } from './fowgame.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
 import { poppoOnFowgame, sweepPoppoFowgame, refillSqlWithPoppo } from './fowgame-poppo.js';
+import { giftOnFowgame, sweepGiftCardsFowgame, refillSqlWithGiftCards } from './fowgame-giftcards.js';
+import { payoutCronWithAppleRefill } from './apple-refill.js';
 import { sweepFowRefill } from './fowgame-refill.js';
 import { sweepLvlkeyRefill } from './lvlkey-refill.js';
 import { pubgOnFowgame, sweepPubgFowgame, refillSqlWithPubg } from './fowgame-pubg.js';
@@ -64,8 +66,14 @@ export default {
     const pubgFow = pubgOnFowgame(env);
     const bsFow = bloodStrikeOnFowgame(env);
     const poppoFow = poppoOnFowgame(env);
-    const off = { ...env, FREEFIRE_AUTOFULFIL: 'false', ...(pubgFow ? { PUBG_AUTOFULFIL: 'false' } : {}), ...(bsFow ? { BLOODSTRIKE_AUTOFULFIL: 'false' } : {}), ...(poppoFow ? { POPPO_AUTOFULFIL: 'false' } : {}) };
-    if (event.cron === PAYOUT_CRON) return entry.scheduled(event, off, ctx);
+    const giftFow = giftOnFowgame(env);
+    const off = { ...env, FREEFIRE_AUTOFULFIL: 'false', ...(pubgFow ? { PUBG_AUTOFULFIL: 'false' } : {}), ...(bsFow ? { BLOODSTRIKE_AUTOFULFIL: 'false' } : {}), ...(poppoFow ? { POPPO_AUTOFULFIL: 'false' } : {}), ...(giftFow ? { GIFTCARDS_AUTOFULFIL: 'false' } : {}) };
+    if (event.cron === PAYOUT_CRON) {
+      if (!giftFow) return entry.scheduled(event, off, ctx);
+      // Apple reste chez FazerCards : sa recharge automatique doit continuer (src/apple-refill.js).
+      ctx.waitUntil(payoutCronWithAppleRefill({ ...off, GIFTCARDS_AUTOFULFIL: env.GIFTCARDS_AUTOFULFIL }));
+      return;
+    }
     // Coûts FowGame : une fois par heure, même quand le mode économie saute le balayage.
     ctx.waitUntil(syncFowgameCosts(env)
       .then(r => { if (!r.skipped) console.log('Coûts FowGame :', JSON.stringify(r)); })
@@ -73,10 +81,11 @@ export default {
     const autoFF = env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true';
     // Recharge FowGame aux minutes impaires seulement, pour ne pas signer en même temps que le cron USDT.
     // La parité est testée avant le mode économie, qui garde pour elle son propre balayage de secours.
-    if ((autoFF || pubgFow || bsFow || poppoFow) && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
+    if ((autoFF || pubgFow || bsFow || poppoFow || giftFow) && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
       let refillSql = pubgFow ? refillSqlWithPubg(env) : null;
       if (bsFow) refillSql = refillSqlWithBloodStrike(env, refillSql);
       if (poppoFow) refillSql = refillSqlWithPoppo(env, refillSql);
+      if (giftFow) refillSql = refillSqlWithGiftCards(env, refillSql);
       // La recharge lvlkey passe après celle de FowGame (même wallet).
       ctx.waitUntil(sweepFowRefill(env, refillSql ? { sql: refillSql } : {})
         .then(r => { if (!r.skipped && !r.idle) console.log('Recharge FowGame :', JSON.stringify(r)); })
@@ -103,6 +112,12 @@ export default {
       ctx.waitUntil(sweepPoppoFowgame(env)
         .then(r => { if (r.processed) console.log('Poppo Fowgame :', JSON.stringify(r)); })
         .catch(e => console.error('Poppo Fowgame échoué :', e?.message || e)));
+    }
+    if (giftFow) {
+      // Les résultats ne sont pas journalisés en détail : jamais de code cadeau dans les logs.
+      ctx.waitUntil(sweepGiftCardsFowgame(env)
+        .then(r => { if (r.processed) console.log('Cartes FowGame :', r.processed); })
+        .catch(e => console.error('Cartes FowGame échoué :', e?.message || e)));
     }
     return entry.scheduled(event, { ...off, ECONOMY_MODE: 'false' }, ctx);
   }
