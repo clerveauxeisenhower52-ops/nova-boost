@@ -2,6 +2,7 @@
 // Seule une carte de région US est achetée ; au moindre doute la commande reste en attente.
 import { neon } from '@neondatabase/serverless';
 import { sweepGiftCards } from './giftcards.js';
+import { fulfilLvlkeyNetflix, isLvlNetflix, isLvlRef } from './lvlkey-netflix.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const REF = 'fow:';
@@ -107,7 +108,7 @@ export async function sweepGiftCardsFowgame(env, fetchImpl = fetch, sqlImpl = nu
   const work = (await sql`SELECT public.nova_gc_work(5) AS r`)[0]?.r || {};
   const isFow = j => String(j.provider_reference || '').startsWith(REF);
   // Apple et les anciennes commandes FazerCards restent traités par src/giftcards.js.
-  const fazer = { new: (work.new || []).filter(j => !BRANDS[j.service_code]), track: (work.track || []).filter(j => !isFow(j)) };
+  const fazer = { new: (work.new || []).filter(j => !BRANDS[j.service_code]), track: (work.track || []).filter(j => !isFow(j) && !isLvlRef(j)) };
   if (fazer.new.length || fazer.track.length) {
     const fazerOnly = (strings, ...values) => strings[0].includes('nova_gc_work')
       ? Promise.resolve([{ r: fazer }]) : sql(strings, ...values);
@@ -115,7 +116,8 @@ export async function sweepGiftCardsFowgame(env, fetchImpl = fetch, sqlImpl = nu
   }
   const out = [];
   for (const job of (work.new || []).filter(j => BRANDS[j.service_code])) {
-    out.push({ id: job.order_id, ...(await fulfil(env, sql, fetchImpl, job)) });
+    const buy = isLvlNetflix(env, job) ? fulfilLvlkeyNetflix : fulfil;
+    out.push({ id: job.order_id, ...(await buy(env, sql, fetchImpl, job)) });
   }
   for (const job of (work.track || []).filter(isFow)) {
     try {
@@ -133,12 +135,16 @@ export function refillSqlWithGiftCards(env, base = null) {
     if (!strings[0].includes('nova_fow_refill_state')) return sql(strings, ...values);
     return (async () => {
       const db = neon(dbUrl(env));
-      const [current, cards] = await Promise.all([
+      const [current, cards, lvl] = await Promise.all([
         sql(strings, ...values),
-        db`SELECT public.nova_refill_state(${Object.keys(BRANDS)}::text[]) AS r`
+        db`SELECT public.nova_refill_state(${Object.keys(BRANDS)}::text[]) AS r`,
+        // Les Netflix 75 achetés chez lvlkey ne comptent pas pour FowGame.
+        env.LVLKEY_API_KEY ? db`SELECT public.nova_lvl_netflix_needed() AS r`.catch(() => []) : []
       ]);
       const state = current[0]?.r || {};
-      const needed = (Number(state.needed_usd) || 0) + (Number(cards[0]?.r?.needed_usd) || 0) * REFILL_MARGIN;
+      // nova_lvl_netflix_needed inclut une marge de 5 %, retirée ici.
+      const cardsNeeded = Math.max(0, (Number(cards[0]?.r?.needed_usd) || 0) - (Number(lvl[0]?.r) || 0) / 1.05);
+      const needed = (Number(state.needed_usd) || 0) + cardsNeeded * REFILL_MARGIN;
       return [{ r: { ...state, needed_usd: needed } }];
     })();
   };
