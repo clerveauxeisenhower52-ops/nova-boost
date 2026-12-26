@@ -3,11 +3,12 @@ import { parseKey, addressOf, checksumOk, parseUnits, transferData, signLegacyTx
 import { ntfyTopic } from './alerts.js';
 
 // Recharge automatique du solde lvlkey : envoi d'USDT BEP20 vers l'adresse de dépôt fixe (même wallet que FowGame).
-// LVLKEY_REFILL_MODE = "LIVE" pour envoyer ; sinon DRY_RUN (calcule, n'envoie rien).
+// Comme src/fowgame-refill.js : envoie seulement ce qui manque pour les Season Pass en attente.
+// Mode : LVLKEY_REFILL_MODE, sinon FOW_REFILL_MODE ("LIVE" envoie ; sinon DRY_RUN).
 // Table : sql/lvlkey_refills.sql. Un envoi non crédité bloque tout jusqu'à vérification :
 //   UPDATE public.lvlkey_refills SET reviewed = true WHERE id = '<id>';
 export const DEPOSIT = '0xCBbb0456f2d8aEEA8A86c527C1C5e0Edb7aF00e9';
-const MIN_BALANCE = 2, AMOUNT = 5, DAILY_MAX = 20;
+const MAX_ONE = 90, DAILY_MAX = 200;
 const API = 'https://lvlkey.com/api/v1';
 const USDT_BSC = '0x55d398326f99059ff775485246999027b3197955';
 const RPC = 'https://bsc-dataseed.binance.org';
@@ -21,7 +22,7 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
   const sql = deps.sql || (dbUrl ? neon(dbUrl) : null);
   if (!sql || !env.LVLKEY_API_KEY) return { skipped: 'not_configured' };
   const fetchImpl = deps.fetch || fetch;
-  const live = String(env.LVLKEY_REFILL_MODE || '').toUpperCase() === 'LIVE';
+  const live = String(env.LVLKEY_REFILL_MODE || env.FOW_REFILL_MODE || '').toUpperCase() === 'LIVE';
 
   const alert = async (key, body) => {
     console.warn('Recharge lvlkey :', body);
@@ -104,18 +105,23 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
   }
   if (active) return advance(active);
 
+  const needed = Number((await sql`SELECT public.nova_lvl_needed() AS r`)[0]?.r) || 0;
+  if (needed <= 0) return { idle: true };
   const balance = Number((await lvl('/balance')).balance);
   if (!Number.isFinite(balance)) return { error: 'solde_illisible' };
-  if (balance >= MIN_BALANCE) return { enough: true };
+  if (needed - balance <= 0.0001) return { enough: true };
+  // Même calcul que FowGame : le manque, 1 $ au minimum.
+  const amount = Math.max(1, Math.ceil((needed - balance + 0.02) * 100 - 1e-9) / 100);
+  if (amount > MAX_ONE) { await alert('plafond', `Il manque ${amount} $, plafond ${MAX_ONE} $.`); return { error: 'plafond' }; }
   const recent = (await sql`SELECT
     coalesce(sum(amount) FILTER (WHERE tx_hash IS NOT NULL AND created_at > now() - interval '24 hours'), 0) AS spent,
     coalesce(bool_or(status = 'failed' AND updated_at > now() - interval '15 minutes'), false) AS cooldown
     FROM public.lvlkey_refills`)[0];
   if (recent.cooldown) return { cooldown: true };
-  if (Number(recent.spent) + AMOUNT > DAILY_MAX) { await alert('jour', 'Plafond de 20 $ par 24 h atteint.'); return { error: 'plafond_journalier' }; }
+  if (Number(recent.spent) + amount > DAILY_MAX) { await alert('jour', `Plafond de ${DAILY_MAX} $ par 24 h atteint.`); return { error: 'plafond_journalier' }; }
   const other = (await sql`SELECT public.nova_fow_refill_state() AS r`)[0]?.r || {};
   if (other.active || other.fazer_busy) return { waiting: true };
-  if (!live) return { dry_run: true, would_refill_usd: AMOUNT };
+  if (!live) return { dry_run: true, would_refill_usd: amount };
 
   if (!checksumOk(DEPOSIT)) return { error: 'adresse_invalide' };
   const w = wallet();
@@ -124,15 +130,15 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
   let gasPrice = BigInt(await chain('eth_gasPrice', [])) * 12n / 10n;
   if (gasPrice < MIN_GAS_PRICE) gasPrice = MIN_GAS_PRICE;
   if (gasPrice > MAX_GAS_PRICE) return { error: 'frais_reseau' };
-  const value = parseUnits(AMOUNT.toFixed(2));
+  const value = parseUnits(amount.toFixed(2));
   const maxFee = MAX_GAS_LIMIT * gasPrice;
   if (usdt < value || bnb < (maxFee > MIN_BNB_WEI ? maxFee : MIN_BNB_WEI)) {
-    await alert('wallet', `Wallet insuffisant : il faut ${AMOUNT} USDT (BEP20) et un peu de BNB.`);
+    await alert('wallet', `Wallet insuffisant : il faut ${amount} USDT (BEP20) et un peu de BNB.`);
     return { error: 'wallet_insuffisant' };
   }
 
   // Un index unique empêche deux recharges en même temps.
-  const id = (await sql`INSERT INTO public.lvlkey_refills (amount, balance_before) VALUES (${AMOUNT}, ${balance}) ON CONFLICT DO NOTHING RETURNING id`)[0]?.id;
+  const id = (await sql`INSERT INTO public.lvlkey_refills (amount, balance_before) VALUES (${amount}, ${balance}) ON CONFLICT DO NOTHING RETURNING id`)[0]?.id;
   if (!id) return { skipped: 'recharge_deja_active' };
   let tx;
   try {
@@ -150,5 +156,5 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
   }
   try { await chain('eth_sendRawTransaction', [tx.raw]); }
   catch { console.warn('Recharge lvlkey : diffusion à vérifier au prochain passage'); }
-  return { sent: tx.hash, amount: AMOUNT };
+  return { sent: tx.hash, amount };
 }
