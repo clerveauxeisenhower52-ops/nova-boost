@@ -1,9 +1,11 @@
 // Blood Strike livré par FowGame pour les packs listés dans BS_ITEMS.
-// Les autres packs (Season Pass, Lucky Bag) restent chez FazerCards (src/bloodstrike.js).
+// Season Pass : lvlkey si LVLKEY_API_KEY existe (src/lvlkey-bloodstrike.js), sinon FazerCards.
+// Lucky Bag reste chez FazerCards (src/bloodstrike.js).
 // Retour arrière : BLOODSTRIKE_PROVIDER = "fazercards" dans wrangler.jsonc.
 import { neon } from '@neondatabase/serverless';
 import { sweepBloodStrike, cleanPlayerId, isPlayerId } from './bloodstrike.js';
 import { fulfilFowgame, sweepFreeFireFowgame } from './fowgame.js';
+import { fulfilLvlkey, LVL_PACK, LVL_REF } from './lvlkey-bloodstrike.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const REF = 'fow:';
@@ -43,10 +45,13 @@ export async function sweepBloodStrikeFowgame(env, fetchImpl = fetch, sqlImpl = 
   const sql = sqlImpl || neon(dbUrl(env));
   const work = (await sql`SELECT public.nova_bs_work(5) AS r`)[0]?.r || {};
   const isFow = job => String(job.provider_reference || '').startsWith(REF);
+  const isLvl = job => !!env.LVLKEY_API_KEY && job.pack_code === LVL_PACK;
   const fresh = (work.new || []).filter(job => BS_ITEMS[job.pack_code]);
+  const lvlNew = (work.new || []).filter(isLvl);
   const track = (work.track || []).filter(isFow);
-  const fazerNew = (work.new || []).filter(job => !BS_ITEMS[job.pack_code]);
-  const fazerTrack = (work.track || []).filter(job => !isFow(job));
+  const fazerNew = (work.new || []).filter(job => !BS_ITEMS[job.pack_code] && !isLvl(job));
+  // Les commandes lvlkey ne sont jamais envoyées au suivi FazerCards.
+  const fazerTrack = (work.track || []).filter(job => !isFow(job) && !String(job.provider_reference || '').startsWith(LVL_REF));
 
   if (fazerNew.length || fazerTrack.length) {
     const fazerOnly = (strings, ...values) => strings[0].includes('nova_bs_work')
@@ -56,6 +61,10 @@ export async function sweepBloodStrikeFowgame(env, fetchImpl = fetch, sqlImpl = 
 
   const fowEnv = { ...env, FOWGAME_FF_ITEMS: JSON.stringify(BS_ITEMS) };
   const results = [];
+  for (const job of lvlNew) {
+    try { results.push({ id: job.order_id, ...await fulfilLvlkey(env, sql, fetchImpl, job) }); }
+    catch (e) { console.error('Blood Strike lvlkey :', job.order_id, e?.message || e); }
+  }
   for (const job of fresh) {
     const clean = { ...job, player_id: cleanPlayerId(job.player_id) };
     results.push({ id: job.order_id, ...await fulfilFowgame(fowEnv, sql, fetchImpl, clean, j => validate(env, fetchImpl, j)) });
@@ -65,7 +74,7 @@ export async function sweepBloodStrikeFowgame(env, fetchImpl = fetch, sqlImpl = 
       ? Promise.resolve([{ r: { new: [], track } }]) : sql(strings, ...values);
     await sweepFreeFireFowgame(env, followOnly, null, fetchImpl);
   }
-  return { ok: true, processed: fresh.length + track.length + fazerNew.length + fazerTrack.length, results };
+  return { ok: true, processed: fresh.length + lvlNew.length + track.length + fazerNew.length + fazerTrack.length, results };
 }
 
 // Ajoute les commandes Blood Strike en attente au besoin de recharge du solde FowGame.
