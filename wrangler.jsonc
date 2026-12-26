@@ -34,6 +34,9 @@
     // Cartes cadeaux (Netflix, Apple, Nintendo) : achat automatique chez FazerCards (demande du propriétaire).
     "GIFTCARDS_AUTOFULFIL": "true",
     "GIFTCARDS_AUTOFULFIL_APPROVED": "true",
+    // Netflix et Nintendo livrés par FowGame (src/fowgame-giftcards.js) ; Apple reste chez FazerCards.
+    // Retirer GIFTCARDS_PROVIDER pour revenir à FazerCards.
+    "GIFTCARDS_PROVIDER": "fowgame",
     // Poppo Live : coins livrés automatiquement (demande du propriétaire).
     "POPPO_AUTOFULFIL": "true",
     "POPPO_AUTOFULFIL_APPROVED": "true",
