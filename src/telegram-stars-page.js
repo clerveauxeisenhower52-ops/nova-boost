@@ -1,7 +1,6 @@
-// Page de commande Telegram Stars : pseudo (avec « Compte trouvé »), forfait ou quantité libre, PIN puis achat.
+// Page de commande Telegram Stars : pseudo (avec « Compte trouvé »), forfait ou quantité libre, puis achat (sans PIN).
 import { api, esc, htg, messageFor } from './live.js';
-import { injectStyle, openPage, BAL_EVENT, CLOSE_EVENT } from './order.js';
-import { askPad, closePinScreen } from './pin-pad.js';
+import { injectStyle, openPage, authorizePurchase, BAL_EVENT, CLOSE_EVENT } from './order.js';
 
 const PRICE = 3.3, MIN = 50, MAX = 100000; // affichage seulement : la base recalcule le prix
 const QUICK = [50, 100, 250, 500, 1000, 2500];
@@ -29,25 +28,6 @@ function injectStarsStyle() {
   s.id = 'nbs-style';
   s.textContent = CSS;
   document.head.append(s);
-}
-
-// Renvoie l'autorisation d'achat donnée par le serveur, ou null si le client annule.
-async function askPin(auth) {
-  let authorization = null;
-  const r = await askPad({
-    title: 'Confirme avec ton PIN',
-    sub: 'Entre ton code PIN pour payer.',
-    links: [['cancel', 'Annuler']],
-    check: async pin => {
-      const v = await api(auth, '/api/pin/verify', { method: 'POST', body: { pin, action: 'purchase' } });
-      if (v.data?.ok) { authorization = v.data.authorization; return null; }
-      if (v.data?.status === 'invalid_pin') return 'Code incorrect.';
-      if (v.data?.status === 'locked') return 'Trop d’essais. Réessaie dans 15 minutes.';
-      return messageFor(v.data?.status);
-    }
-  });
-  closePinScreen();
-  return r.pin ? authorization : null;
 }
 
 export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
@@ -130,8 +110,8 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
     try {
       // Même demande renvoyée après une coupure = même identifiant, pour ne pas débiter deux fois.
       if (!reqId || reqKey !== `${username}|${n}`) { reqId = crypto.randomUUID(); reqKey = `${username}|${n}`; }
-      const authorization = await askPin(auth);
-      if (!authorization) return;
+      // PIN retiré du site : le serveur demande seulement un identifiant au format UUID.
+      const { authorization } = await authorizePurchase();
       const buy = await api(auth, '/api/stars/order', { method: 'POST', body: { request_id: reqId, username, quantity: n, pin_authorization: authorization } });
       if (!buy.data?.ok) return msg(messageFor(buy.data?.status));
       reqId = null;
