@@ -56,8 +56,12 @@ if (typeof document !== 'undefined' && !window.__nbhCatNav) {
   }, true);
 }
 
+// Titre demandé par le propriétaire pour les cartes Xbox (repris aussi sur la page de commande).
+const retitle = s => { if (s.code === 'xbox_usa') s.name = 'Xbox Gift Card - USA'; };
+
 // Une carte de service (utilisée dans l’onglet Services).
 export function serviceRow(s, esc) {
+  retitle(s);
   const canOrder = s.isActive && s.canOrder === true;
   const isNew = /call of duty/i.test(s.name);
   const badge = !canOrder ? '<span class="nbh-card-badge off">Bientôt</span>' : isNew ? '<span class="nbh-card-badge new">Nouveau</span>' : s.auto ? '<span class="nbh-card-badge">Auto</span>' : '';
@@ -65,6 +69,7 @@ export function serviceRow(s, esc) {
 }
 
 export function homePage({ services, esc }) {
+  services.forEach(retitle);
   // « Bientôt » suit le catalogue : affiché seulement une fois le catalogue chargé.
   const loaded = services.some(s => s.isActive);
   const catalog = services.map(s => {
