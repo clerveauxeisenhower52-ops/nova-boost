@@ -1,6 +1,5 @@
 // Blood Strike livré par FowGame pour les packs listés dans BS_ITEMS.
 // Season Pass : lvlkey si LVLKEY_API_KEY existe (src/lvlkey-bloodstrike.js), sinon FazerCards.
-// Lucky Bag reste chez FazerCards (src/bloodstrike.js).
 // Retour arrière : BLOODSTRIKE_PROVIDER = "fazercards" dans wrangler.jsonc.
 import { neon } from '@neondatabase/serverless';
 import { sweepBloodStrike, cleanPlayerId, isPlayerId } from './bloodstrike.js';
@@ -22,8 +21,12 @@ export const BS_ITEMS = Object.freeze({
   'bs-5800': 'SrBtXRx3uRovSeSk',    // 5000 + 800
   'bs-levelup': 'O1kTHDb1KGqdNXtP',
   'bs-elite': 'H5MACk0JhKS3ws0l',
-  'bs-premium': 'qeFEZUuOPDgzkATS'
+  'bs-premium': 'qeFEZUuOPDgzkATS',
+  'bs-lucky': 'EkzTUI-OHhNGC2-y'    // Ultra Skin Lucky Chest
 });
+
+// Prix FowGame attendu quand il diffère nettement du coût enregistré (celui de FazerCards).
+const FOW_PRICE = Object.freeze({ 'bs-lucky': 0.40 });
 
 const dbUrl = env => env.BACKEND_DATABASE_URL || env.DATABASE_URL;
 
@@ -32,12 +35,13 @@ export const bloodStrikeOnFowgame = env => env.BLOODSTRIKE_PROVIDER !== 'fazerca
 
 async function validate(env, fetchImpl, job) {
   if (!isPlayerId(job.player_id)) return { invalid: 'ID joueur Blood Strike invalide' };
-  // Un prix nettement plus bas que le coût enregistré signale un mauvais article.
+  // Un prix nettement plus bas que le prix attendu signale un mauvais article.
   const res = await fetchImpl(API + '/catalog/' + encodeURIComponent(BS_ITEMS[job.pack_code]), {
     headers: { Authorization: 'Bearer ' + env.FOWGAME_API_KEY }, signal: AbortSignal.timeout(20000)
   });
   const price = Number((await res.json())?.item?.priceUsd);
-  if (!(price >= Number(job.cost_usd) * MIN_RATIO)) return { wait: 'Prix FowGame suspect pour ' + job.pack_label };
+  const expected = FOW_PRICE[job.pack_code] || Number(job.cost_usd);
+  if (!(price >= expected * MIN_RATIO)) return { wait: 'Prix FowGame suspect pour ' + job.pack_label };
   return {};
 }
 
