@@ -1,0 +1,30 @@
+name: Telegram Stars - carte et verification (sans deploiement)
+
+on:
+  push:
+    branches: [telegram-stars]
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/add-telegram-stars-card.mjs
+      - run: npm install --no-audit --no-fund
+      - run: node --test test/telegram-stars.test.mjs
+      - run: npm run check
+      - run: npm run build:prod
+      - run: npx wrangler deploy src/entry-stars.js -c wrangler.jsonc --dry-run --outdir /tmp/stars-worker
+      - name: Enregistrer la carte seulement si tout a reussi
+        run: |
+          git diff --quiet -- src/main.js && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/main.js
+          git commit -m "Telegram Stars : carte sur l'accueil (construction verifiee)"
+          git push
