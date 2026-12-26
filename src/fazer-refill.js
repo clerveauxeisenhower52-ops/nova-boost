@@ -113,7 +113,7 @@ export async function sweepRefill(env, deps = {}) {
     const topic = ntfyTopic(env.NTFY_TOPIC);
     if (!topic) return;
     const tk = String(env.NTFY_TOKEN || '').trim();
-    const url = `https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent('Cash Boost - ' + redact(title))}&priority=5&tags=warning`;
+    const url = `https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent('Nova Boost - ' + redact(title))}&priority=5&tags=warning`;
     try { await fetchImpl(url, { method: 'POST', headers: /^tk_[A-Za-z0-9]{10,64}$/.test(tk) ? { Authorization: `Bearer ${tk}` } : {}, body: redact(body), signal: AbortSignal.timeout(10000) }); }
     catch (e) { console.warn('Recharge FazerCards : alerte non envoyée :', errMsg(e)); }
   };

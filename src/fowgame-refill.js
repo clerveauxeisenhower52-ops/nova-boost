@@ -38,7 +38,7 @@ export async function sweepFowRefill(env, deps = {}) {
     if (!topic || !(await one(sql`SELECT public.nova_refill_throttle(${'fow_' + key}::text, 60) AS r`))) return;
     const tk = String(env.NTFY_TOKEN || '').trim();
     try {
-      await fetchImpl(`https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent('Cash Boost - ' + title)}&priority=5&tags=warning`,
+      await fetchImpl(`https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent('Nova Boost - ' + title)}&priority=5&tags=warning`,
         { method: 'POST', headers: tk ? { Authorization: 'Bearer ' + tk } : {}, body: redact(body), signal: AbortSignal.timeout(10000) });
     } catch (e) { console.warn('Recharge FowGame : alerte non envoyée :', redact(e)); }
   };

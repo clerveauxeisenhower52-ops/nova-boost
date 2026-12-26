@@ -6,7 +6,7 @@ import { verifyBearer } from './api.js';
 //  POST /api/pin/reset/request  -> envoie un code à 6 chiffres à l'e-mail du profil (Neon Auth, type forget-password)
 //  POST /api/pin/reset/confirm  { otp, new_pin } -> vérifie le code auprès de Neon Auth puis remplace le PIN
 // L'adresse e-mail vient toujours de la base (profil), jamais du client. Le code n'est utilisable qu'une fois
-// côté Cash Boost (empreinte SHA-256 dans pin_reset_used) et les essais sont limités par compte (SQL).
+// côté Nova Boost (empreinte SHA-256 dans pin_reset_used) et les essais sont limités par compte (SQL).
 // Ne déplace pas d'argent : disponible même quand FINANCIAL_OPS_ENABLED est désactivé.
 
 const PIN_RE = /^\d{4}$/;

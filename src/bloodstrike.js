@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 
-// Blood Strike (Cash Boost) : vérification de l'ID joueur et livraison automatique.
+// Blood Strike (Nova Boost) : vérification de l'ID joueur et livraison automatique.
 // Porté des fonctions Supabase bloodstrike-validate (Shop2Topup) et blood-strike-topup (FazerCards) de Cash Boost.
 // - La vérification est appelée par l'utilisateur connecté (route /api/bloodstrike/validate dans api.js).
 // - La livraison est un balayage (cron + Worker) qui lit les commandes via les fonctions SQL nova_bs_* du rôle

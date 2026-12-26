@@ -1,7 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { verifyBearer } from './api.js';
 
-// Free Fire (Cash Boost) : vérification de l'ID joueur (compte du serveur NA) et livraison automatique.
+// Free Fire (Nova Boost) : vérification de l'ID joueur (compte du serveur NA) et livraison automatique.
 // Porté des fonctions Supabase freefire-validate et freefire-topup de Cash Boost (FazerCards, catégorie « Free Fire (LATAM) »).
 // - La vérification est appelée par l'utilisateur connecté (route /api/freefire/validate, branchée dans entry.js).
 //   Elle est faite côté serveur auprès de FazerCards ; la trace enregistrée autorise ensuite l'achat (30 min, voir

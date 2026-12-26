@@ -122,7 +122,7 @@ export async function sweepPush(env, fetchImpl = fetch, sqlImpl = null) {
   const items = Array.isArray(rows[0]?.r) ? rows[0].r : [];
   let sent = 0, failed = 0, gone = 0;
   for (const n of items) {
-    const message = { title: clip(n.title, 80) || 'Cash Boost', body: prettyBody(n.body), tag: n.id, url: '/' };
+    const message = { title: clip(n.title, 80) || 'Nova Boost', body: prettyBody(n.body), tag: n.id, url: '/' };
     for (const sub of Array.isArray(n.subs) ? n.subs : []) {
       let r;
       try { r = await sendPush(sub, message, vapid, subject, fetchImpl); }

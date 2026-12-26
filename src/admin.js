@@ -1,4 +1,4 @@
-// Espace admin Cash Boost : tableau de bord, files à traiter (dépôts, retraits, commandes) et interrupteur des services.
+// Espace admin Nova Boost : tableau de bord, files à traiter (dépôts, retraits, commandes) et interrupteur des services.
 // Le bouton n'apparaît dans l'onglet Compte que pour un compte autorisé : le rôle est vérifié côté serveur
 // (fonctions SQL nova_admin_*). Les actions d'écriture restent bloquées tant que FINANCIAL_OPS_ENABLED n'est pas à true sur le Worker.
 import { createAuthClient } from '@neon/neon-js/auth';
@@ -532,7 +532,7 @@ export async function openAdmin() {
           noteGood = true;
         } else {
           const code = r.data?.error || r.data?.status || 'stock_sync_failed';
-          const labels = { provider_configuration_missing: 'Clé FazerCards absente.', apple_us_category_not_found: 'Catégorie Apple USA introuvable chez FazerCards.', apple_category_ambiguous: 'Plusieurs catégories Apple USA trouvées : association à vérifier.', offer_mapping_incomplete: isApple ? 'Certaines offres Apple ne correspondent pas exactement aux packs Cash Boost.' : `Certaines offres ne correspondent pas exactement aux packs Cash Boost${Array.isArray(r.data?.unmapped) && r.data.unmapped.length ? ` : ${r.data.unmapped.join(', ')}` : ''}.`, no_packs_visible: 'Aucun pack visible : vérifie le rôle administrateur.', unknown_service: 'Service inconnu.', provider_offers_invalid: 'Réponse FazerCards invalide.', provider_unavailable: 'FazerCards ne répond pas correctement.', unauthenticated: 'Session administrateur expirée.', forbidden: 'Accès administrateur refusé.' };
+          const labels = { provider_configuration_missing: 'Clé FazerCards absente.', apple_us_category_not_found: 'Catégorie Apple USA introuvable chez FazerCards.', apple_category_ambiguous: 'Plusieurs catégories Apple USA trouvées : association à vérifier.', offer_mapping_incomplete: isApple ? 'Certaines offres Apple ne correspondent pas exactement aux packs Nova Boost.' : `Certaines offres ne correspondent pas exactement aux packs Nova Boost${Array.isArray(r.data?.unmapped) && r.data.unmapped.length ? ` : ${r.data.unmapped.join(', ')}` : ''}.`, no_packs_visible: 'Aucun pack visible : vérifie le rôle administrateur.', unknown_service: 'Service inconnu.', provider_offers_invalid: 'Réponse FazerCards invalide.', provider_unavailable: 'FazerCards ne répond pas correctement.', unauthenticated: 'Session administrateur expirée.', forbidden: 'Accès administrateur refusé.' };
           note = labels[code] || `Échec de synchronisation : ${code}`;
           noteGood = false;
         }

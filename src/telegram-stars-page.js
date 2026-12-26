@@ -21,7 +21,7 @@ const qtyWarning = typed => {
 // Explications et questions fréquentes, sous la carte d'achat.
 const STEPS = [
   ['Ton pseudo', 'Entre le pseudo Telegram qui doit recevoir les Stars. Le nom du compte s’affiche quand il est trouvé.'],
-  ['Choisis et paie', 'Choisis un forfait ou une quantité, puis paie en gourdes avec ton portefeuille Cash Boost.'],
+  ['Choisis et paie', 'Choisis un forfait ou une quantité, puis paie en gourdes avec ton portefeuille Nova Boost.'],
   ['Reçois tes Stars', 'Elles arrivent directement sur le compte Telegram. Aucun code à saisir.']
 ];
 const FAQ = [

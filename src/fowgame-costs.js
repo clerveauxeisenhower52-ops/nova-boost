@@ -11,7 +11,7 @@ async function alertBlocked(env, fetchImpl, code, oldCost, price) {
   const key = 'fow_cost_alert_' + code;
   if (!topic || await env.WAKE.get(key)) return;
   const headers = env.NTFY_TOKEN ? { Authorization: 'Bearer ' + env.NTFY_TOKEN } : {};
-  const res = await fetchImpl('https://ntfy.sh/' + topic + '?title=' + encodeURIComponent('Cash Boost - Hausse FowGame') + '&priority=5', {
+  const res = await fetchImpl('https://ntfy.sh/' + topic + '?title=' + encodeURIComponent('Nova Boost - Hausse FowGame') + '&priority=5', {
     method: 'POST', headers, signal: AbortSignal.timeout(10000),
     body: code + ' : ' + oldCost + ' $ -> ' + price + ' $ (plus de 15 %). Coût non modifié, commandes en attente. Vérifie ton prix de vente.'
   });

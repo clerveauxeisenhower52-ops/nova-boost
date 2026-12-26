@@ -399,7 +399,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       packs = r.data.packs;
       packMode = packs.length > 0;
     } catch (error) {
-      console.error('Packs Cash Boost non chargés :', error);
+      console.error('Packs Nova Boost non chargés :', error);
       // Fail closed: never fall back to free-form amount when the server catalogue failed.
       packs = null;
       packMode = false;
@@ -586,7 +586,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       if (isGift) showPrep(done, buy.data.order_id); else if (needsId) showFFDelivery(done, buy.data.order_id); else showDone(done);
       try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
     } catch (error) {
-      console.error('Commande Cash Boost :', error);
+      console.error('Commande Nova Boost :', error);
       msg(messageFor('server_error'));
     } finally {
       busy = false;

@@ -60,7 +60,7 @@ async function changePassword() {
     if (result?.error) throw result.error;
     tell('Mot de passe modifié.');
   } catch (error) {
-    console.error('Changement de mot de passe Cash Boost :', error);
+    console.error('Changement de mot de passe Nova Boost :', error);
     tell(errorFr(error));
   }
 }

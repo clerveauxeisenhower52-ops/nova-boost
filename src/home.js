@@ -82,7 +82,7 @@ export function homePage({ services, esc }) {
 <section class="nbe-hero">
   <h1>Tout ton monde <span>numérique</span> au même endroit.</h1>
   <p>Recharges de jeux, cartes cadeaux, finance et crypto, avec le suivi de tes commandes.</p>
-  <button type="button" class="nbe-main" data-go="services" data-cat="all">Explorer Cash Boost →</button>
+  <button type="button" class="nbe-main" data-go="services" data-cat="all">Explorer Nova Boost →</button>
   <button type="button" class="nbe-second" data-go="wallet">Voir mon portefeuille</button>
 </section>
 
@@ -100,7 +100,7 @@ export function homePage({ services, esc }) {
 </section>
 
 <section class="nbe-why-e">
-  <h2>Pourquoi Cash Boost ?</h2>
+  <h2>Pourquoi Nova Boost ?</h2>
   <div class="nbe-grid">
     <div><b>Tout au même endroit</b>Services, portefeuille et commandes.</div>
     <div><b>Suivi clair</b>Ton historique et tes statuts.</div>
@@ -124,12 +124,12 @@ export function homePage({ services, esc }) {
 </section>
 
 <footer class="nbe-footer">
-  <div class="nbe-footer-brand"><b>CASH BOOST</b><span>Tes services numériques réunis dans un espace simple et organisé.</span><a href="${WHATSAPP}" target="_blank" rel="noopener">WhatsApp : +509 4293 1424</a></div>
+  <div class="nbe-footer-brand"><b>NOVA BOOST</b><span>Tes services numériques réunis dans un espace simple et organisé.</span><a href="${WHATSAPP}" target="_blank" rel="noopener">WhatsApp : +509 4293 1424</a></div>
   <div class="nbe-cols">
     <div><b>Services</b><button type="button" data-go="services" data-cat="games">Jeux &amp; gaming</button><button type="button" data-go="services" data-cat="gift">Cartes cadeaux</button><button type="button" data-go="services" data-cat="finance">Finance &amp; crypto</button></div>
     <div><b>Compte</b><button type="button" data-go="account">Mon compte</button><button type="button" data-go="wallet">Portefeuille</button><button type="button" data-go="orders">Commandes</button></div>
   </div>
-  <small>Cash Boost · Ton univers digital.</small>
+  <small>Nova Boost · Ton univers digital.</small>
 </footer>
 </div>`;
 }

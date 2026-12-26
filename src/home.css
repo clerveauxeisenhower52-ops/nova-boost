@@ -1,4 +1,4 @@
-/* Cash Boost — accueil et liste des services, repris de la structure du site Cash Boost */
+/* Nova Boost — accueil et liste des services, repris de la structure du site Cash Boost */
 .nbh-promo{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:6px -2px 22px;padding:2px}
 .nbh-promo::-webkit-scrollbar{display:none}
 .nbh-slide{flex:0 0 min(86%,420px);scroll-snap-align:start;position:relative;overflow:hidden;min-height:168px;border-radius:24px;border:1px solid #ffffff17;padding:20px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(145deg,#1a1d2a,#10131b)}
@@ -58,7 +58,7 @@
 @media(max-width:560px){.nbh-hero{padding:22px 16px 18px}.nbh-row .order-btn{padding:9px 10px;font-size:10px}}
 
 
-/* Homepage expansion — Cash Boost original visual identity */
+/* Homepage expansion — Nova Boost original visual identity */
 .nbh-hero-kicker{display:flex;align-items:center;gap:8px;color:#83b9ff;font-size:10px;font-weight:900;letter-spacing:.16em;margin-bottom:12px}
 .nbh-live-dot{width:7px;height:7px;border-radius:50%;background:#35d5b0;box-shadow:0 0 12px #35d5b088}
 .nbh-hero-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -110,7 +110,7 @@
 @media(min-width:680px){.nbh-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.nbh-benefits{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.nbh-footer-links{gap:22px}}
 @media(max-width:560px){.nbh-section-head{align-items:flex-start}.nbh-section-mark{padding-top:4px}.nbh-category{padding:15px 12px}.nbh-wallet{padding:21px 16px}.nbh-footer{margin-left:-22px;margin-right:-22px}.nbh-hero-actions>*{flex:1 1 auto}.nbh-secondary{padding:12px 14px}}
 
-/* Original Cash Boost hero — distinct composition, same brand palette */
+/* Original Nova Boost hero — distinct composition, same brand palette */
 .nbh-hero-showcase{min-height:500px;padding:34px 24px 22px;background:radial-gradient(ellipse at 82% 30%,#124b6755,transparent 42%),linear-gradient(145deg,#111d34 0%,#0b111d 62%,#0a1118 100%);display:flex;flex-direction:column;justify-content:space-between;isolation:isolate}
 .nbh-hero-showcase:before{width:330px;height:330px;right:-105px;top:-105px;background:radial-gradient(circle,#1bbbd333,transparent 68%);z-index:-1}
 .nbh-hero-content{position:relative;z-index:2;max-width:590px}
