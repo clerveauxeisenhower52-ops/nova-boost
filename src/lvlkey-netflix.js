@@ -1,4 +1,4 @@
-// Cartes achetées chez lvlkey : Netflix 75 USD et Xbox 1 USD (FowGame ne les vend pas). API : https://lvlkey.com/api-docs
+// Cartes achetées chez lvlkey : Netflix 75 USD, Xbox 1 USD et les montants Roblox où il est moins cher. API : https://lvlkey.com/api-docs
 // Pas de clé anti-doublon : la commande est marquée AVANT l'achat et n'est jamais rachetée.
 import { neon } from '@neondatabase/serverless';
 
@@ -7,11 +7,21 @@ const REF = 'lvl:';
 const STOCK_WAIT_MS = 10 * 60 * 1000;
 
 export const isLvlRef = job => String(job.provider_reference || '').startsWith(REF);
+const usd = value => ({ brand: value === 75 ? 'Netflix' : 'Xbox', category: value === 75 ? /netflix/i : /^(?!.*game ?pass).*xbox/i,
+  region: /\((us|usa|united states)\)/i, offer: new RegExp('^\\s*(\\$\\s*' + value + '|' + value + '\\s*(USD|\\$))\\s*$', 'i'), label: value + ' USD' });
+const robux = value => ({ brand: 'Roblox', category: /^roblox(?!\s*robux)/i, region: /\(global\)/i,
+  offer: new RegExp('^\\s*' + value + '\\s*Robux\\s*$', 'i'), label: value + ' Robux' });
 const CARDS = {
-  netflix_card_usd: { pack: 'nf75', brand: 'Netflix', match: /netflix/i, value: 75 },
-  xbox_usa: { pack: 'xbox_1_usd', brand: 'Xbox', match: /^(?!.*game ?pass).*xbox/i, value: 1 }
+  'netflix_card_usd:nf75': usd(75),
+  'xbox_usa:xbox_1_usd': usd(1),
+  'roblox_global:robux_100': robux(100),
+  'roblox_global:robux_300': robux(300),
+  'roblox_global:robux_800': robux(800),
+  'roblox_global:robux_1000': robux(1000),
+  'roblox_global:robux_2500': robux(2500)
 };
-export const isLvlCard = (env, job) => !!env.LVLKEY_API_KEY && CARDS[job.service_code]?.pack === job.pack_code;
+const cardOf = job => CARDS[job.service_code + ':' + job.pack_code];
+export const isLvlCard = (env, job) => !!env.LVLKEY_API_KEY && !!cardOf(job);
 
 async function call(env, fetchImpl, path, body) {
   const res = await fetchImpl(API + path, {
@@ -28,7 +38,8 @@ async function call(env, fetchImpl, path, body) {
 
 export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
   const id = job.order_id;
-  const { brand, match, value } = CARDS[job.service_code];
+  const card = cardOf(job);
+  const { brand } = card;
   const hold = async reason => { await sql`SELECT public.nova_gc_hold(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { held: true, reason }; };
   const fail = async reason => { await sql`SELECT public.nova_gc_fail(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { refunded: true, reason }; };
   const flag = async reason => { await sql`SELECT public.nova_gc_flag(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { done: false, status: 'a_verifier' }; };
@@ -36,14 +47,13 @@ export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
   let category, offer, balance;
   try {
     const list = await call(env, fetchImpl, '/giftcards');
-    const seen = (list.items || []).filter(c => match.test(c.name));
-    const us = seen.filter(c => /\((us|usa|united states)\)/i.test(c.name));
-    if (us.length !== 1) return hold(brand + ' US lvlkey introuvable ou ambigu (vu : ' + (seen.map(c => c.name).join(', ') || 'aucun') + ')');
+    const seen = (list.items || []).filter(c => card.category.test(c.name));
+    const us = seen.filter(c => card.region.test(c.name));
+    if (us.length !== 1) return hold(brand + ' lvlkey introuvable ou ambigu (vu : ' + (seen.map(c => c.name).join(', ') || 'aucun') + ')');
     category = us[0];
     const d = await call(env, fetchImpl, '/giftcards/' + encodeURIComponent(category.category_id));
-    const wanted = new RegExp('^\\s*(\\$\\s*' + value + '|' + value + '\\s*(USD|\\$))\\s*$', 'i');
-    const offers = (d.offers || []).filter(o => wanted.test(o.name));
-    if (offers.length !== 1) return hold('Carte ' + value + ' USD lvlkey introuvable ou ambiguë');
+    const offers = (d.offers || []).filter(o => card.offer.test(o.name));
+    if (offers.length !== 1) return hold('Carte ' + card.label + ' lvlkey introuvable ou ambiguë');
     offer = offers[0];
     balance = Number((await call(env, fetchImpl, '/balance')).balance);
   } catch (e) { return hold('lvlkey indisponible : ' + e.message); }
