@@ -6,7 +6,6 @@ import { homePage as homeView, serviceRow } from './home.js';
 import { openOrder, openServiceAfterReload, BAL_EVENT, CLOSE_EVENT } from './order.js';
 import { openPlasma } from './plasma.js';
 import { openMeru } from './meru.js';
-import { openCodm } from './codm.js';
 import { openStars } from './telegram-stars-page.js';
 import * as growth from './growth.js';
 import { openSettings } from './settings.js';
@@ -30,7 +29,6 @@ const services = [
   {code:'pocket_option',isActive:false,name:'Pocket Option',category:'finance',symbol:'P',style:'pocket',auto:true},
   {code:'free_fire',isActive:false,name:'Free Fire',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Nord-Amérique'},
   {code:'pubg_mobile',isActive:false,name:'PUBG Mobile',category:'games',symbol:'PUBG',style:'games',auto:true},
-  {code:'codm_cp',isActive:false,name:'Call of Duty Mobile',category:'games',symbol:'COD',style:'games'},
   {code:'blood_strike',isActive:false,name:'Blood Strike',category:'games',symbol:'BS',style:'games',auto:true},
   {code:'poppo_live',isActive:false,name:'Poppo Live (User)',category:'games',symbol:'POP',style:'games'},
   {code:'telegram_stars',isActive:false,name:'Telegram Stars',category:'games',symbol:'★',style:'games',auto:true},
@@ -49,7 +47,7 @@ function showNotice(message,isError=false){authNotice.textContent=message;authNo
 function openAuth(mode='login'){
   resetGoogleButton();
   modalMode=mode;document.getElementById('modalTitle').textContent=mode==='signup'?'Créer un compte':'Connexion';
-  document.getElementById('modalText').textContent=mode==='signup'?'Créez votre espace personnel Cash Boost.':'Connectez-vous à votre espace Cash Boost.';
+  document.getElementById('modalText').textContent=mode==='signup'?'Créez votre espace personnel Nova Boost.':'Connectez-vous à votre espace Nova Boost.';
   document.getElementById('modalIntro').hidden=false;authForm.hidden=false;nameField.hidden=mode!=='signup';
   document.getElementById('password').autocomplete=mode==='signup'?'new-password':'current-password';
   authSubmit.textContent=mode==='signup'?'Créer mon compte':'Se connecter';authNotice.hidden=true;modal.classList.add('open');
@@ -83,7 +81,7 @@ async function refreshAccount(){
   if(!currentUser){account=null;accountState='idle';accountError='';render();return;}
   accountState='loading';render();
   try{account=await live.loadAccount(auth);accountState='ready';accountError='';}
-  catch(error){console.error('Compte Cash Boost non chargé :',error);account=null;accountState='error';accountError=String(error?.message||'inconnu');}
+  catch(error){console.error('Compte Nova Boost non chargé :',error);account=null;accountState='error';accountError=String(error?.message||'inconnu');}
   render();
   window.dispatchEvent(new Event(BAL_EVENT)); // page de commande ouverte : met à jour le solde affiché
   schedulePoll();
@@ -142,7 +140,7 @@ function txList(){
     const deposit=description.match(/^Dépôt[ ]+(MonCash|NatCash)[ ]+([0-9]{6,14})$/i);
     if(t.type==='debit'){
       const service=description.replace(/^(Achat(?:\\s+de)?(?:\\s+service)?[:：-]?\\s*)/i,'').trim();
-      return `<div class="nb-tx-card nb-tx-purchase"><span class="nb-tx-icon">🛍</span><span class="nb-tx-main"><strong>Achat de service</strong><small>${escapeHtml(live.date(t.created_at))}</small><small class="nb-tx-reference">Service : ${escapeHtml(service||'Achat Cash Boost')}</small></span><span class="nb-tx-amount"><strong>−${escapeHtml(live.htg(t.amount_usd))}</strong><em>✓ Réussi</em></span></div>`;
+      return `<div class="nb-tx-card nb-tx-purchase"><span class="nb-tx-icon">🛍</span><span class="nb-tx-main"><strong>Achat de service</strong><small>${escapeHtml(live.date(t.created_at))}</small><small class="nb-tx-reference">Service : ${escapeHtml(service||'Achat Nova Boost')}</small></span><span class="nb-tx-amount"><strong>−${escapeHtml(live.htg(t.amount_usd))}</strong><em>✓ Réussi</em></span></div>`;
     }
     if(t.type==='credit'&&deposit){
       const provider=deposit[1].toLowerCase()==='moncash'?'MonCash':'NatCash';
@@ -170,7 +168,7 @@ const pendingCount=()=>accountState==='ready'?String(account.orders.filter(o=>OR
 async function runFlow(label,fn){
   if(!currentUser){openAuth('login');return;}
   try{const r=await fn();if(r.message)info(r.message);if(r.refresh)await refreshAccount();}
-  catch(error){console.error(`${label} Cash Boost :`,error);info(live.messageFor('server_error'));}
+  catch(error){console.error(`${label} Nova Boost :`,error);info(live.messageFor('server_error'));}
 }
 // Achat : page de commande plein écran (montant, identifiant du compte, paiement avec le solde + PIN).
 const startPurchase=code=>{
@@ -191,7 +189,6 @@ function launchOrder(service){
   };
   if(service.code==='binance_usdt'||service.code==='karta'){openPlasma(options);return;}
   if(service.code==='meru'){openMeru(options);return;}
-  if(service.code==='codm_cp'){openCodm(options);return;}
   if(service.code==='telegram_stars'){openStars(options);return;}
   openOrder(options);
 }
@@ -303,7 +300,7 @@ function accountPage(){
     <p class="sub">Gère tes informations personnelles et la sécurité de ton espace.</p>
     <section class="account-profile">
       <div class="account-avatar">${escapeHtml(initials(name))}</div>
-      <div class="account-profile-copy"><h2>${escapeHtml(name)}</h2><p>${escapeHtml(email)}</p><span class="account-status"><i></i> Espace Cash Boost</span></div>
+      <div class="account-profile-copy"><h2>${escapeHtml(name)}</h2><p>${escapeHtml(email)}</p><span class="account-status"><i></i> Espace Nova Boost</span></div>
     </section>
     <div class="account-overview">
       <div class="account-metric"><span class="account-metric-icon">${icon.orders}</span><strong>${escapeHtml(purchases)}</strong><small>Achats au total</small></div>
@@ -322,14 +319,14 @@ function accountPage(){
       ${row('bell','Notifications','Alertes concernant tes commandes et ton portefeuille','id="notifBtn"','green')}
       ${row('phone','Notifications sur ce téléphone',PUSH_LABEL.off,'id="pushBtn"','green')}
       ${row('referral','Parrainage','Inviter des amis et suivre les bonus','data-go="referral"','gold')}
-      ${currentUser?row('logout','Déconnexion','Quitter ton compte Cash Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')+row('login','Créer un compte','Ouvrir ton espace Cash Boost','data-auth="signup"')}
+      ${currentUser?row('logout','Déconnexion','Quitter ton compte Nova Boost','id="signOutBtn"','red') : row('login','Connexion','Accéder à ton espace personnel','data-auth="login"')+row('login','Créer un compte','Ouvrir ton espace Nova Boost','data-auth="signup"')}
     </section>
   </div>`;
 }
 // « Connexion rapide », « Réglages » et l'encadré « Sécurité du compte » retirés de Mon compte (demande du propriétaire, novembre 2026).
 // Texte de la ligne « Notifications sur ce téléphone » selon l'état réel de ce navigateur.
 function refreshPushRow(){pushState().then(state=>{const el=document.querySelector('#pushBtn .account-row-copy small');if(el)el.textContent=PUSH_LABEL[state]||PUSH_LABEL.off;});}
-function supportPage(){return `<div class="page-shell"><div class="eyebrow">Assistance</div><h1 class="page-title">Support Cash Boost</h1><p class="sub">Besoin d’aide avec un dépôt, une commande ou un service ? Notre équipe peut t’accompagner.</p><section class="panel"><h2>Contacter notre équipe</h2><p class="muted">Écris-nous sur WhatsApp en indiquant le numéro de commande ou la référence concernée, ainsi que le problème rencontré.</p><a class="wide-btn primary" href="https://wa.me/50942931424?text=Bonjour%20Nova%20Boost%2C%20j%E2%80%99ai%20besoin%20d%E2%80%99aide." target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Écrire au support sur WhatsApp</a><p class="account-note">WhatsApp : +509 4293 1424</p></section><section class="panel dark"><h2>Avant de nous écrire</h2><p class="muted">Prépare le numéro de commande, le montant et l’heure de l’opération si nécessaire. Ne communique jamais ton mot de passe ni tes codes de sécurité.</p></section></div>`;}
+function supportPage(){return `<div class="page-shell"><div class="eyebrow">Assistance</div><h1 class="page-title">Support Nova Boost</h1><p class="sub">Besoin d’aide avec un dépôt, une commande ou un service ? Notre équipe peut t’accompagner.</p><section class="panel"><h2>Contacter notre équipe</h2><p class="muted">Écris-nous sur WhatsApp en indiquant le numéro de commande ou la référence concernée, ainsi que le problème rencontré.</p><a class="wide-btn primary" href="https://wa.me/50942931424?text=Bonjour%20Nova%20Boost%2C%20j%E2%80%99ai%20besoin%20d%E2%80%99aide." target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Écrire au support sur WhatsApp</a><p class="account-note">WhatsApp : +509 4293 1424</p></section><section class="panel dark"><h2>Avant de nous écrire</h2><p class="muted">Prépare le numéro de commande, le montant et l’heure de l’opération si nécessaire. Ne communique jamais ton mot de passe ni tes codes de sécurité.</p></section></div>`;}
 function ordersPage(){return `<div class="page-shell"><div class="eyebrow">Historique</div><h1 class="page-title">Mes commandes</h1><p class="sub">Consulte le statut et le suivi de tes commandes.</p><div class="nb-filter"><button class="${orderFilter==='all'?'active':''}" data-order="all">Toutes</button><button class="${orderFilter==='pending'?'active':''}" data-order="pending">En attente</button><button class="${orderFilter==='done'?'active':''}" data-order="done">Terminées</button><button class="${orderFilter==='cancelled'?'active':''}" data-order="cancelled">Annulées</button></div><div class="nb-list">${orderList()}</div></div>`;}
 function giftsPage(){return `<div class="page-shell"><div class="eyebrow">Cartes cadeaux</div><h1 class="page-title">Mes Gift Codes</h1><p class="sub">Retrouve tes codes cadeaux et les informations associées à tes commandes.</p><div class="nb-list">${giftList()}</div></div>`;}
 async function changePin(){
@@ -366,7 +363,7 @@ async function submitSmsDeposit(){
       depositMessage=messages[result.status]||'Vérification impossible. Réessaie plus tard.';
       depositMessageType='error';
     }
-  }catch(error){console.error('Dépôt Cash Boost non vérifié :',error);depositMessage='Connexion au serveur impossible. Aucun crédit n’a été confirmé.';depositMessageType='error';}
+  }catch(error){console.error('Dépôt Nova Boost non vérifié :',error);depositMessage='Connexion au serveur impossible. Aucun crédit n’a été confirmé.';depositMessageType='error';}
   finally{depositBusy=false;render();}
 }
 function render(){
@@ -504,4 +501,4 @@ authForm.addEventListener('submit',async e=>{
 growth.captureReferralFromUrl();
 growth.loadPublicStats().then(()=>{if(activeTab==='home')render();});
 registerServiceWorker();
-(async()=>{accountState='loading';render();reopenEarly();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;withdrawalsEnabled=payload.withdrawals_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Cash Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;checkReopened();if(currentUser)refreshAccount();else{accountState='idle';render();window.dispatchEvent(new Event(BAL_EVENT));}}catch(error){console.error('Session Cash Boost non restaurée :',error);checkReopened();}})();
+(async()=>{accountState='loading';render();reopenEarly();try{const response=await fetch('/api/services',{headers:{Accept:'application/json'}});if(response.ok){const payload=await response.json();financialOpsEnabled=payload.financial_ops_enabled===true;depositsEnabled=payload.deposits_enabled===true;withdrawalsEnabled=payload.withdrawals_enabled===true;const byCode=new Map((payload.services||[]).map(item=>[item.code,item]));services.forEach(service=>{const row=byCode.get(service.code);if(row)service.isActive=row.is_active===true;service.canOrder=financialOpsEnabled&&service.isActive;});render();}}catch(error){console.warn('Catalogue Nova Boost indisponible :',error);}try{const {data,error}=await auth.getSession();if(error)throw error;currentUser=data?.user||null;checkReopened();if(currentUser)refreshAccount();else{accountState='idle';render();window.dispatchEvent(new Event(BAL_EVENT));}}catch(error){console.error('Session Nova Boost non restaurée :',error);checkReopened();}})();
