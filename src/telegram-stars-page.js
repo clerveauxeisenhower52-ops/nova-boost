@@ -18,7 +18,6 @@ const CSS = `
 .nbs-tile i{font-style:normal;color:#ffc93c;margin-right:6px}
 .nbs-tile.sel{border-color:#4b9bff;background:#142446}
 .nbs-tile:focus-visible{outline:2px solid #8fc0ff;outline-offset:2px}
-.nbo .nbs-form .nbo-price{font-size:36px}
 .nbs-foot{display:grid;gap:10px}
 .nbs-bal{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--nb-muted,#aeb4c2)}
 .nbo .nbs-foot .nbo-pay{background:#1f6feb;color:#fff;text-transform:none;font-size:17px;padding:16px}
@@ -39,13 +38,15 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
   root.className = 'nbo';
   const leave = openPage(root, service.code);
   let busy = false, reqId = null, reqKey = '', timer = 0, checked = '', picked = QUICK[0];
+  const total = n => Math.round(n * PRICE * 100) / 100;
   root.innerHTML = `<div class="nbo-in nbs-in"><button class="nbo-back" type="button" id="sBack">← Retour aux services</button><h1>${esc(service.name)}</h1>
+    <div class="nbo-range" id="sRange">${htg(total(QUICK[0]))} – ${htg(total(QUICK[QUICK.length - 1]))}</div>
     <div class="nbs-form" id="sForm">
     <label class="nbo-field"><span>Pseudo Telegram</span><input id="sUser" maxlength="45" placeholder="@pseudo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <p class="nbo-help" id="sFound" aria-live="polite"></p>
     <div class="nbs-grid">${QUICK.map(q => `<button type="button" class="nbs-tile" data-qty="${q}" aria-label="${count(q)} Stars"><i aria-hidden="true">★</i>${count(q)}</button>`).join('')}</div>
     <label class="nbo-field"><span>Autre quantité (${MIN} à ${count(MAX)})</span><input id="sQty" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Ex. 750"></label>
-    <div class="nbo-price" id="sPrice" aria-live="polite">—</div>
+    <div><hr class="nbo-sep"><div class="nbo-price" id="sPrice" aria-live="polite">—</div></div>
     <p class="nbo-note">Vérifie bien le pseudo : des Stars envoyées ne peuvent pas être reprises.</p>
     </div>
     <div class="nbs-foot" id="sFoot"><div class="nbs-bal"><span id="sBal">Solde : …</span><button type="button" class="nbo-add" id="sAdd">+ Fonds</button></div>
@@ -58,7 +59,6 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
     const n = typed ? Number(typed) : picked;
     return Number.isInteger(n) && n >= MIN && n <= MAX ? n : 0;
   };
-  const total = n => Math.round(n * PRICE * 100) / 100;
   const found = (text, cls = '') => { $('sFound').className = 'nbo-help' + (cls ? ' ' + cls : ''); $('sFound').textContent = text; };
   const paint = () => {
     if (!$('sPay') || !$('sQty')) return;
@@ -118,6 +118,7 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
       if (!buy.data?.ok) return msg(messageFor(buy.data?.status));
       reqId = null;
       $('sForm').innerHTML = `<div class="nbo-card"><h2>Commande confirmée</h2><p>${count(n)} Stars pour @${esc(username)}. Suis la commande dans « Commandes ».</p></div>`;
+      $('sRange').remove();
       $('sFoot').remove();
       await onPaid();
     } catch (error) {
