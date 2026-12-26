@@ -9,6 +9,7 @@ import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
 import { handlePubgValidate } from './pubg.js';
 import { sweepFreeFireFowgame } from './fowgame.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
+import { poppoOnFowgame, sweepPoppoFowgame, refillSqlWithPoppo } from './fowgame-poppo.js';
 import { sweepFowRefill } from './fowgame-refill.js';
 import { sweepLvlkeyRefill } from './lvlkey-refill.js';
 import { pubgOnFowgame, sweepPubgFowgame, refillSqlWithPubg } from './fowgame-pubg.js';
@@ -62,7 +63,8 @@ export default {
     // Même chose pour PUBG et Blood Strike quand ils passent par FowGame.
     const pubgFow = pubgOnFowgame(env);
     const bsFow = bloodStrikeOnFowgame(env);
-    const off = { ...env, FREEFIRE_AUTOFULFIL: 'false', ...(pubgFow ? { PUBG_AUTOFULFIL: 'false' } : {}), ...(bsFow ? { BLOODSTRIKE_AUTOFULFIL: 'false' } : {}) };
+    const poppoFow = poppoOnFowgame(env);
+    const off = { ...env, FREEFIRE_AUTOFULFIL: 'false', ...(pubgFow ? { PUBG_AUTOFULFIL: 'false' } : {}), ...(bsFow ? { BLOODSTRIKE_AUTOFULFIL: 'false' } : {}), ...(poppoFow ? { POPPO_AUTOFULFIL: 'false' } : {}) };
     if (event.cron === PAYOUT_CRON) return entry.scheduled(event, off, ctx);
     // Coûts FowGame : une fois par heure, même quand le mode économie saute le balayage.
     ctx.waitUntil(syncFowgameCosts(env)
@@ -71,9 +73,10 @@ export default {
     const autoFF = env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true';
     // Recharge FowGame aux minutes impaires seulement, pour ne pas signer en même temps que le cron USDT.
     // La parité est testée avant le mode économie, qui garde pour elle son propre balayage de secours.
-    if ((autoFF || pubgFow || bsFow) && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
+    if ((autoFF || pubgFow || bsFow || poppoFow) && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
       let refillSql = pubgFow ? refillSqlWithPubg(env) : null;
       if (bsFow) refillSql = refillSqlWithBloodStrike(env, refillSql);
+      if (poppoFow) refillSql = refillSqlWithPoppo(env, refillSql);
       // La recharge lvlkey passe après celle de FowGame (même wallet).
       ctx.waitUntil(sweepFowRefill(env, refillSql ? { sql: refillSql } : {})
         .then(r => { if (!r.skipped && !r.idle) console.log('Recharge FowGame :', JSON.stringify(r)); })
@@ -95,6 +98,11 @@ export default {
       ctx.waitUntil(sweepBloodStrikeFowgame(env)
         .then(r => { if (r.processed) console.log('Blood Strike Fowgame :', JSON.stringify(r)); })
         .catch(e => console.error('Blood Strike Fowgame échoué :', e?.message || e)));
+    }
+    if (poppoFow) {
+      ctx.waitUntil(sweepPoppoFowgame(env)
+        .then(r => { if (r.processed) console.log('Poppo Fowgame :', JSON.stringify(r)); })
+        .catch(e => console.error('Poppo Fowgame échoué :', e?.message || e)));
     }
     return entry.scheduled(event, { ...off, ECONOMY_MODE: 'false' }, ctx);
   }
