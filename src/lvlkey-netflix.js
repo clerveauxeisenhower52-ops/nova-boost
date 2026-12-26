@@ -1,4 +1,4 @@
-// Netflix 75 USD acheté chez lvlkey (FowGame ne le vend pas). API : https://lvlkey.com/api-docs
+// Cartes achetées chez lvlkey : Netflix 75 USD et Xbox 1 USD (FowGame ne les vend pas). API : https://lvlkey.com/api-docs
 // Pas de clé anti-doublon : la commande est marquée AVANT l'achat et n'est jamais rachetée.
 import { neon } from '@neondatabase/serverless';
 
@@ -7,8 +7,11 @@ const REF = 'lvl:';
 const STOCK_WAIT_MS = 10 * 60 * 1000;
 
 export const isLvlRef = job => String(job.provider_reference || '').startsWith(REF);
-export const isLvlNetflix = (env, job) => !!env.LVLKEY_API_KEY
-  && job.service_code === 'netflix_card_usd' && job.pack_code === 'nf75';
+const CARDS = {
+  netflix_card_usd: { pack: 'nf75', brand: 'Netflix', match: /netflix/i, value: 75 },
+  xbox_usa: { pack: 'xbox_1_usd', brand: 'Xbox', match: /^(?!.*game ?pass).*xbox/i, value: 1 }
+};
+export const isLvlCard = (env, job) => !!env.LVLKEY_API_KEY && CARDS[job.service_code]?.pack === job.pack_code;
 
 async function call(env, fetchImpl, path, body) {
   const res = await fetchImpl(API + path, {
@@ -23,8 +26,9 @@ async function call(env, fetchImpl, path, body) {
   return data;
 }
 
-export async function fulfilLvlkeyNetflix(env, sql, fetchImpl, job) {
+export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
   const id = job.order_id;
+  const { brand, match, value } = CARDS[job.service_code];
   const hold = async reason => { await sql`SELECT public.nova_gc_hold(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { held: true, reason }; };
   const fail = async reason => { await sql`SELECT public.nova_gc_fail(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { refunded: true, reason }; };
   const flag = async reason => { await sql`SELECT public.nova_gc_flag(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { done: false, status: 'a_verifier' }; };
@@ -32,13 +36,14 @@ export async function fulfilLvlkeyNetflix(env, sql, fetchImpl, job) {
   let category, offer, balance;
   try {
     const list = await call(env, fetchImpl, '/giftcards');
-    const netflix = (list.items || []).filter(c => /netflix/i.test(c.name));
-    const us = netflix.filter(c => /\((us|usa|united states)\)/i.test(c.name));
-    if (us.length !== 1) return hold('Netflix US lvlkey introuvable ou ambigu (vu : ' + (netflix.map(c => c.name).join(', ') || 'aucun') + ')');
+    const seen = (list.items || []).filter(c => match.test(c.name));
+    const us = seen.filter(c => /\((us|usa|united states)\)/i.test(c.name));
+    if (us.length !== 1) return hold(brand + ' US lvlkey introuvable ou ambigu (vu : ' + (seen.map(c => c.name).join(', ') || 'aucun') + ')');
     category = us[0];
     const d = await call(env, fetchImpl, '/giftcards/' + encodeURIComponent(category.category_id));
-    const offers = (d.offers || []).filter(o => /^\s*(\$\s*75|75\s*(USD|\$))\s*$/i.test(o.name));
-    if (offers.length !== 1) return hold('Carte 75 USD lvlkey introuvable ou ambiguë');
+    const wanted = new RegExp('^\\s*(\\$\\s*' + value + '|' + value + '\\s*(USD|\\$))\\s*$', 'i');
+    const offers = (d.offers || []).filter(o => wanted.test(o.name));
+    if (offers.length !== 1) return hold('Carte ' + value + ' USD lvlkey introuvable ou ambiguë');
     offer = offers[0];
     balance = Number((await call(env, fetchImpl, '/balance')).balance);
   } catch (e) { return hold('lvlkey indisponible : ' + e.message); }
@@ -71,7 +76,7 @@ export async function fulfilLvlkeyNetflix(env, sql, fetchImpl, job) {
 
 const connect = env => neon(env.BACKEND_DATABASE_URL || env.DATABASE_URL);
 
-// La recharge du solde lvlkey doit aussi compter les Netflix 75 en attente.
+// La recharge du solde lvlkey doit aussi compter les cartes en attente (Netflix 75, Xbox 1).
 export function lvlSqlWithNetflix75(env, base = null) {
   const sql = base || connect(env);
   return (strings, ...values) => {
