@@ -252,8 +252,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const isNintendo = service.code === 'nintendo_eshop_usa';
   const isPSN = service.code === 'playstation_usa';
   const isXbox = service.code === 'xbox_usa';
+  const isRoblox = service.code === 'roblox_global';
   // Apple, Free Fire, Blood Strike, PUBG et Poppo : fourchette de prix en haut, prix du pack choisi sous les packs.
-  const hasRange = isApple || isNetflix || isNintendo || isPSN || isXbox || isFF || isBS || isPUBG || isPoppo;
+  const hasRange = isApple || isNetflix || isNintendo || isPSN || isXbox || isRoblox || isFF || isBS || isPUBG || isPoppo;
   // Cartes cadeaux (Apple, Netflix, Nintendo) : pas d'e-mail ni d'identifiant, le code arrive dans « Mes Gift Codes ».
   const isGift = service.category === 'gift';
   // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
@@ -282,6 +283,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     : isNintendo ? 'Je confirme que mon compte Nintendo utilise la région États-Unis.'
     : isPSN ? 'Je confirme que mon compte PlayStation (PSN) est un compte des États-Unis.'
     : isXbox ? 'Je confirme que mon compte Microsoft (Xbox) est un compte des États-Unis.'
+    : isRoblox ? 'Je confirme que ce code sera utilisé sur mon compte Roblox.'
     : needsId ? 'Je confirme que cet ID joueur est correct et que ce compte est le mien.'
     : 'Je confirme que ces informations sont correctes';
 
@@ -297,6 +299,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     ${isNintendo ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Nintendo configuré sur la région <strong>États-Unis</strong>. Vérifie la région de ton compte Nintendo avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     ${isPSN ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte PlayStation (PSN) des <strong>États-Unis</strong>. Vérifie la région de ton compte avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
     ${isXbox ? '<div class="nbo-disclaimer">Carte en USD : utilisable uniquement avec un compte Microsoft (Xbox) des <strong>États-Unis</strong>. Vérifie la région de ton compte avant l’achat. Les codes livrés ne sont pas remboursables.</div>' : ''}
+    ${isRoblox ? '<div class="nbo-disclaimer">Code Roblox Global. Les codes livrés ne sont pas remboursables.</div>' : ''}
     <div class="nbo-card">
       ${needsId ? '<div class="nbo-ffbadge" id="nboFFBadge">Vérification requise</div>' : ''}
       <label class="nbo-field" id="nboAmountField" hidden>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
@@ -316,6 +319,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     ${isNintendo ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Ouvre le Nintendo eShop avec ton compte Nintendo configuré sur la région États-Unis, choisis « Utiliser un code », puis saisis le code pour ajouter le montant à ton compte.</p></details>' : ''}
     ${isPSN ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Ouvre le PlayStation Store avec ton compte PSN des États-Unis, choisis « Utiliser des codes », puis saisis le code.</p></details>' : ''}
     ${isXbox ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Microsoft des États-Unis, ouvre la page redeem.microsoft.com, puis saisis le code.</p></details>' : ''}
+    ${isRoblox ? '<details class="nbo-description"><summary>Description – comment utiliser ta carte ?</summary><p>Après livraison, récupère ton code dans « Mes Gift Codes ». Connecte-toi à ton compte Roblox, ouvre la page roblox.com/redeem, puis saisis le code.</p></details>' : ''}
   </div>`;
 
   const $ = id => root.querySelector('#' + id);
@@ -395,7 +399,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       packs = r.data.packs;
       packMode = packs.length > 0;
     } catch (error) {
-      console.error('Packs Nova Boost non chargés :', error);
+      console.error('Packs Cash Boost non chargés :', error);
       // Fail closed: never fall back to free-form amount when the server catalogue failed.
       packs = null;
       packMode = false;
@@ -582,7 +586,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       if (isGift) showPrep(done, buy.data.order_id); else if (needsId) showFFDelivery(done, buy.data.order_id); else showDone(done);
       try { await onPaid(); } catch (e) { console.warn('Rafraîchissement du compte échoué :', e); }
     } catch (error) {
-      console.error('Commande Nova Boost :', error);
+      console.error('Commande Cash Boost :', error);
       msg(messageFor('server_error'));
     } finally {
       busy = false;

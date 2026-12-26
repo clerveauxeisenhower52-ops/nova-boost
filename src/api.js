@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { authUrls } from './auth-config.js';
 import { checkPlayerWithProvider, cleanPlayerId, isPlayerId } from './bloodstrike.js';
 
-// Nova Boost staging API. Every request carries a Neon Auth JWT (Authorization: Bearer ...).
+// Cash Boost staging API. Every request carries a Neon Auth JWT (Authorization: Bearer ...).
 // The Worker verifies its EdDSA signature against the Neon Auth JWKS, then calls the
 // SECURITY DEFINER SQL functions (nova_*) inside ONE transaction after setting request.jwt.claims.
 // The SQL functions re-check that the claim `sub` equals the user they act for, so the Worker
@@ -62,7 +62,7 @@ export async function verifyBearer(request, env) {
   if (typeof payload.exp !== 'number' || payload.exp <= now) throw deny('expired');
   if (typeof payload.nbf === 'number' && payload.nbf > now + 30) throw deny('not_yet_valid');
   if (typeof payload.sub !== 'string' || !UUID_RE.test(payload.sub)) throw deny('bad_sub');
-  // Émetteur : uniquement l'instance Neon Auth de Nova Boost (défense en profondeur, en plus de la JWKS).
+  // Émetteur : uniquement l'instance Neon Auth de Cash Boost (défense en profondeur, en plus de la JWKS).
   if (payload.iss != null) {
     if (typeof payload.iss !== 'string' || payload.iss.length > 512) throw deny('bad_issuer');
     try {
@@ -140,7 +140,7 @@ const STATUS_HTTP = {
   already_referred: 409, circular: 400, too_late: 409,
   invalid_rating: 400, comment_too_long: 400, order_not_eligible: 409, already_reviewed: 409
 };
-const REFERRAL_RE = /^NOVA[A-HJ-NP-Z2-9]{6}$/;
+const REFERRAL_RE = /^(?:NOVA|CASH)[A-HJ-NP-Z2-9]{6}$/;
 
 function fnResponse(rows, fnName = 'r') {
   const result = rows?.[0]?.[fnName];

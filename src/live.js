@@ -1,4 +1,4 @@
-// Live account data and financial flows for Nova Boost (staging).
+// Live account data and financial flows for Cash Boost (staging).
 // No provider call and no real payment: money-moving routes stay disabled server-side
 // until FINANCIAL_OPS_ENABLED is set on the staging Worker.
 // Monnaie : HTG. Les colonnes et clés JSON gardent leurs anciens noms (balance_usd, amount_usd) mais contiennent des gourdes.

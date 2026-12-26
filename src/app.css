@@ -1,4 +1,4 @@
-/* Nova Boost — interface inspirée de l'architecture Cash Boost */
+/* Cash Boost — interface inspirée de l'architecture Cash Boost */
 :root{--nb-bg:#08090d;--nb-surface:#11131b;--nb-surface2:#151a27;--nb-line:#292d3b;--nb-blue:#3986f6;--nb-cyan:#19c6e6;--nb-text:#f8f8fb;--nb-muted:#aeb4c2;--nb-green:#39c99b;--nb-red:#ed718e}
 body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .topbar{height:70px;background:#08090df2;border-bottom:1px solid #ffffff12}
@@ -85,7 +85,7 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .service-inactive{opacity:.72}.order-btn:disabled{cursor:not-allowed;opacity:.75;filter:saturate(.55)}
 
 
-/* Écran de dépôt MonCash / NatCash — Nova Boost */
+/* Écran de dépôt MonCash / NatCash — Cash Boost */
 .deposit-back{border:0;background:transparent;color:#8ebaff;font-weight:750;padding:4px 0 18px;font-size:14px}
 .deposit-balance{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .deposit-balance strong{font-size:20px}
@@ -169,7 +169,7 @@ body{padding-bottom:112px;background:var(--nb-bg);color:var(--nb-text)}
 .wallet-modern .nb-stats .nb-stat strong{font-size:20px;line-height:1.15}
 .wallet-modern .nb-stats .nb-stat span{font-size:11px;line-height:1.3}
 
-/* Dépôt Nova Boost — présentation premium, sans changement fonctionnel */
+/* Dépôt Cash Boost — présentation premium, sans changement fonctionnel */
 .deposit-page .deposit-balance{
   padding:22px 20px;border:1px solid #293d5c;border-radius:22px;
   background:linear-gradient(145deg,#172945 0%,#101827 100%);
@@ -236,7 +236,7 @@ html,body{width:100%;max-width:100%;overflow-x:clip}
 }
 
 
-/* Supprime le flash bleu natif au toucher sur tout Nova Boost */
+/* Supprime le flash bleu natif au toucher sur tout Cash Boost */
 a,button,[role="button"],input,select,textarea,label,summary,
 .navitem,.chip,.nb-filter button,.nb-setting{
   -webkit-tap-highlight-color:transparent;

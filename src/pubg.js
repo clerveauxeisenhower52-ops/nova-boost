@@ -1,7 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { verifyBearer } from './api.js';
 
-// PUBG Mobile (Nova Boost) : vérification de l'ID joueur (version Global) et livraison automatique des UC.
+// PUBG Mobile (Cash Boost) : vérification de l'ID joueur (version Global) et livraison automatique des UC.
 // Porté des fonctions Supabase pubg-validate et pubg-topup de Cash Boost (FazerCards).
 // - Vérification : route /api/pubg/validate (utilisateur connecté, branchée dans entry.js). La trace enregistrée
 //   autorise l'achat pendant 30 min (voir nova_wallet_purchase_pack).

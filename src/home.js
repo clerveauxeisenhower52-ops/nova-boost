@@ -9,7 +9,7 @@ const svg = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" st
 // 4e valeur = catégorie à ouvrir dans l'onglet Services (mêmes valeurs que les pastilles : games, gift, finance, all).
 const UNIVERS = [
   ['Jeux &amp; gaming', 'Free Fire, PUBG Mobile, Blood Strike', svg('<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/>'), 'games'],
-  ['Cartes cadeaux', 'Netflix, Apple, Nintendo, PlayStation, Xbox USA', svg('<path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 3 12 7c2-4 5-4 5-2.5S15 7 12 7"/>'), 'gift'],
+  ['Cartes cadeaux', 'Netflix, Apple, Nintendo, PlayStation, Xbox, Roblox', svg('<path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.5S10 3 12 7c2-4 5-4 5-2.5S15 7 12 7"/>'), 'gift'],
   ['Finance &amp; crypto', 'Plasma One, Pocket Option', svg('<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'), 'finance']
 ];
 const WHATSAPP = 'https://wa.me/50942931424';
@@ -82,7 +82,7 @@ export function homePage({ services, esc }) {
 <section class="nbe-hero">
   <h1>Tout ton monde <span>numérique</span> au même endroit.</h1>
   <p>Recharges de jeux, cartes cadeaux, finance et crypto, avec le suivi de tes commandes.</p>
-  <button type="button" class="nbe-main" data-go="services" data-cat="all">Explorer Nova Boost →</button>
+  <button type="button" class="nbe-main" data-go="services" data-cat="all">Explorer Cash Boost →</button>
   <button type="button" class="nbe-second" data-go="wallet">Voir mon portefeuille</button>
 </section>
 
@@ -100,7 +100,7 @@ export function homePage({ services, esc }) {
 </section>
 
 <section class="nbe-why-e">
-  <h2>Pourquoi Nova Boost ?</h2>
+  <h2>Pourquoi Cash Boost ?</h2>
   <div class="nbe-grid">
     <div><b>Tout au même endroit</b>Services, portefeuille et commandes.</div>
     <div><b>Suivi clair</b>Ton historique et tes statuts.</div>
@@ -124,12 +124,12 @@ export function homePage({ services, esc }) {
 </section>
 
 <footer class="nbe-footer">
-  <div class="nbe-footer-brand"><b>NOVA BOOST</b><span>Tes services numériques réunis dans un espace simple et organisé.</span><a href="${WHATSAPP}" target="_blank" rel="noopener">WhatsApp : +509 4293 1424</a></div>
+  <div class="nbe-footer-brand"><b>CASH BOOST</b><span>Tes services numériques réunis dans un espace simple et organisé.</span><a href="${WHATSAPP}" target="_blank" rel="noopener">WhatsApp : +509 4293 1424</a></div>
   <div class="nbe-cols">
     <div><b>Services</b><button type="button" data-go="services" data-cat="games">Jeux &amp; gaming</button><button type="button" data-go="services" data-cat="gift">Cartes cadeaux</button><button type="button" data-go="services" data-cat="finance">Finance &amp; crypto</button></div>
     <div><b>Compte</b><button type="button" data-go="account">Mon compte</button><button type="button" data-go="wallet">Portefeuille</button><button type="button" data-go="orders">Commandes</button></div>
   </div>
-  <small>Nova Boost · Ton univers digital.</small>
+  <small>Cash Boost · Ton univers digital.</small>
 </footer>
 </div>`;
 }

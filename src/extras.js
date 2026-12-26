@@ -1,5 +1,5 @@
 // Finitions reprises de Cash Boost : FAQ, barre du bas qui se cache au défilement, installation en appli (PWA), assistant d'aide.
-// Rien ici n'appelle le backend : le contenu de la FAQ décrit uniquement ce que Nova Boost fait déjà.
+// Rien ici n'appelle le backend : le contenu de la FAQ décrit uniquement ce que Cash Boost fait déjà.
 import './assistant.js';
 
 const GROUPS = [
@@ -59,7 +59,7 @@ function buildFaq() {
   modal.setAttribute('aria-modal', 'true');
   modal.setAttribute('aria-labelledby', 'nbfTitle');
   const list = GROUPS.map(g => `<h3 class="nbf-gt">${g.t}</h3>${g.items.map(i => `<details class="nbf-item"><summary>${i.q}</summary><div class="nbf-a">${i.a}</div></details>`).join('')}`).join('');
-  modal.innerHTML = `<div class="nbf-sheet"><div class="nbf-head"><div><span class="nbf-eye">NOVA BOOST</span><h2 id="nbfTitle">Questions fréquentes</h2></div><button type="button" class="nbf-close" aria-label="Fermer">×</button></div>${list}</div>`;
+  modal.innerHTML = `<div class="nbf-sheet"><div class="nbf-head"><div><span class="nbf-eye">CASH BOOST</span><h2 id="nbfTitle">Questions fréquentes</h2></div><button type="button" class="nbf-close" aria-label="Fermer">×</button></div>${list}</div>`;
   document.body.append(modal);
   modal.addEventListener('click', e => { if (e.target === modal) closeFaq(); });
   modal.querySelector('.nbf-close').addEventListener('click', closeFaq);

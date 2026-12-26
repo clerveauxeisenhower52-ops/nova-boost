@@ -78,7 +78,7 @@ async function unlockFlow(uid) {
   for (;;) {
     const r = await askPad({
       title: 'Entre ton code PIN',
-      sub: 'Entre ton code PIN pour ouvrir Nova Boost.',
+      sub: 'Entre ton code PIN pour ouvrir Cash Boost.',
       links: [['forgot', 'Code PIN oublié ?'], ['logout', 'Se déconnecter']],
       check: verifyPin
     });

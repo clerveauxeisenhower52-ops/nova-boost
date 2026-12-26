@@ -28,15 +28,15 @@ export function formatAlert(ev) {
   const what = [d.service, d.pack].filter(Boolean).map(x => clip(x, 60)).join(' · ');
   switch (ev.kind) {
     case 'order':
-      return { title: `Nova Boost - Nouvelle commande`, body: `${what || 'Commande'} - ${htg(d.amount)}\nClient : ${clip(d.client, 40)}${d.target ? `\nID : ${clip(d.target, 20)}` : ''}`, priority: 4, tags: 'shopping_cart' };
+      return { title: `Cash Boost - Nouvelle commande`, body: `${what || 'Commande'} - ${htg(d.amount)}\nClient : ${clip(d.client, 40)}${d.target ? `\nID : ${clip(d.target, 20)}` : ''}`, priority: 4, tags: 'shopping_cart' };
     case 'deposit':
-      return { title: `Nova Boost - Dépôt crédité`, body: `${htg(d.amount)} - ${clip(d.label, 60)}\nClient : ${clip(d.client, 40)}`, priority: 3, tags: 'moneybag' };
+      return { title: `Cash Boost - Dépôt crédité`, body: `${htg(d.amount)} - ${clip(d.label, 60)}\nClient : ${clip(d.client, 40)}`, priority: 3, tags: 'moneybag' };
     case 'withdrawal':
-      return { title: `Nova Boost - Demande de retrait`, body: `${htg(d.amount)} via ${clip(d.network, 20)}\nClient : ${clip(d.client, 40)}`, priority: 4, tags: 'outbox_tray' };
+      return { title: `Cash Boost - Demande de retrait`, body: `${htg(d.amount)} via ${clip(d.network, 20)}\nClient : ${clip(d.client, 40)}`, priority: 4, tags: 'outbox_tray' };
     case 'held':
-      return { title: `Nova Boost - Livraison suspendue`, body: `${what || 'Commande'}\n${clip(d.reason, 200) || 'Raison inconnue'}`, priority: 5, tags: 'warning' };
+      return { title: `Cash Boost - Livraison suspendue`, body: `${what || 'Commande'}\n${clip(d.reason, 200) || 'Raison inconnue'}`, priority: 5, tags: 'warning' };
     case 'slow':
-      return { title: `Nova Boost - Recharge bloquée`, body: `${what || 'Commande'} en cours depuis plus de 5 min chez FazerCards${d.provider_reference ? ` (réf. ${clip(d.provider_reference, 40)})` : ''}. Vérifie-la sur FazerCards.`, priority: 5, tags: 'warning' };
+      return { title: `Cash Boost - Recharge bloquée`, body: `${what || 'Commande'} en cours depuis plus de 5 min chez FazerCards${d.provider_reference ? ` (réf. ${clip(d.provider_reference, 40)})` : ''}. Vérifie-la sur FazerCards.`, priority: 5, tags: 'warning' };
     default:
       return null;
   }

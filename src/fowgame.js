@@ -25,7 +25,7 @@ const call = (sql, q) => q.then(() => true);
 const hold = async (sql, job, reason) => { await call(sql, sql`SELECT public.nova_ff_hold(${job.order_id}::uuid, ${reason}) AS r`); return { held: true, reason }; };
 const fail = async (sql, job, reason) => { await call(sql, sql`SELECT public.nova_ff_fail(${job.order_id}::uuid, ${reason}) AS r`); return { refunded: true, reason }; };
 
-// Applique l'état d'une commande Fowgame à la commande Nova Boost.
+// Applique l'état d'une commande Fowgame à la commande Cash Boost.
 async function settle(sql, job, order) {
   const ref = REF + order.id;
   if (order.state === 'done') {

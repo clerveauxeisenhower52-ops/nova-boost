@@ -6,8 +6,8 @@ import { fulfilLvlkeyCard, isLvlCard, isLvlRef } from './lvlkey-netflix.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const REF = 'fow:';
-const BRANDS = { netflix_card_usd: /netflix/i, nintendo_eshop_usa: /nintendo/i, playstation_usa: /playstation|psn/i, xbox_usa: /^(?!.*game ?pass).*xbox/i };
-const SEARCH = { netflix_card_usd: ['Netflix'], nintendo_eshop_usa: ['Nintendo'], playstation_usa: ['PSN', 'PlayStation'], xbox_usa: ['Xbox'] };
+const BRANDS = { netflix_card_usd: /netflix/i, nintendo_eshop_usa: /nintendo/i, playstation_usa: /playstation|psn/i, xbox_usa: /^(?!.*game ?pass).*xbox/i, roblox_global: /^(?!.*(xbox|gamepass)).*roblox/i };
+const SEARCH = { netflix_card_usd: ['Netflix'], nintendo_eshop_usa: ['Nintendo'], playstation_usa: ['PSN', 'PlayStation'], xbox_usa: ['Xbox'], roblox_global: ['Roblox'] };
 const REFILL_MARGIN = 1.08;
 const STOCK_WAIT_MS = 10 * 60 * 1000;
 
@@ -37,14 +37,27 @@ export function faceValue(label) {
   return m ? Number(m[1] || m[2]) : null;
 }
 
+// Roblox : montant en Robux et carte mondiale, au lieu d'une valeur en USD et d'une région US.
+export function robuxValue(label) {
+  const m = String(label || '').match(/^\s*(\d[\d ,]*?)\s*Robux\s*$/i);
+  return m ? Number(m[1].replace(/[ ,]/g, '')) : null;
+}
+const REGION_US = /^\s*(us|usa|united states)\s*$/i;
+const REGION_WORLD = /^\s*(global|worldwide)\s*$/i;
+
 export function sameCards(items, job) {
+  if (job.service_code === 'roblox_global') {
+    const robux = robuxValue(job.pack_label);
+    return items.filter(i => BRANDS.roblox_global.test(i.nameEn || '') && robux && robuxValue(i.labelEn || i.label) === robux);
+  }
   const value = Number(String(job.pack_label || '').match(/(\d+)\s*USD/i)?.[1]);
   return items.filter(i => BRANDS[job.service_code]?.test(i.nameEn || '') && faceValue(i.labelEn || i.label) === value);
 }
 
 export function findCard(items, job) {
   const cost = Number(job.cost_usd);
-  const hits = sameCards(items, job).filter(i => /^\s*(us|usa|united states)\s*$/i.test(i.regionEn || '')
+  const region = job.service_code === 'roblox_global' ? REGION_WORLD : REGION_US;
+  const hits = sameCards(items, job).filter(i => region.test(i.regionEn || '')
     && i.method !== 'gift' && !(i.fields || []).length
     && Number(i.priceUsd) >= cost * 0.9 && Number(i.priceUsd) <= cost * 1.15);
   return hits.length === 1 ? hits[0] : null;
@@ -87,7 +100,7 @@ async function fulfil(env, sql, fetchImpl, job) {
     const item = findCard(items, job);
     if (!item) {
       const regions = [...new Set(sameCards(items, job).map(i => i.regionEn || '?'))].join(', ') || 'aucune';
-      return hold(sql, job, ('Carte US FowGame introuvable ou ambiguë pour ' + job.pack_label + ' (régions vues : ' + regions + ')').slice(0, 300));
+      return hold(sql, job, ('Carte FowGame introuvable ou ambiguë pour ' + job.pack_label + ' (régions vues : ' + regions + ')').slice(0, 300));
     }
     if (item.inStock === false || item.purchasable === false) {
       if (Date.now() - new Date(job.created_at).getTime() > STOCK_WAIT_MS) return fail(sql, job, 'Rupture de stock chez FowGame');

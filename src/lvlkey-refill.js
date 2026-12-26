@@ -30,7 +30,7 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
     if (!topic || !(await sql`SELECT public.nova_refill_throttle(${'lvl_' + key}::text, 60) AS r`)[0]?.r) return;
     const tk = String(env.NTFY_TOKEN || '').trim();
     try {
-      await fetchImpl(`https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent('Nova Boost - lvlkey')}&priority=5&tags=warning`,
+      await fetchImpl(`https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent('Cash Boost - lvlkey')}&priority=5&tags=warning`,
         { method: 'POST', headers: tk ? { Authorization: 'Bearer ' + tk } : {}, body, signal: AbortSignal.timeout(10000) });
     } catch { /* alerte non envoyée */ }
   };

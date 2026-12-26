@@ -48,13 +48,13 @@ export const PUSH_LABEL = {
 export async function togglePush(auth, notify) {
   if (!supported()) {
     notify(isIos() && !isStandalone()
-      ? 'Sur iPhone : ouvre Nova Boost dans Safari, touche Partager puis « Sur l’écran d’accueil ». Ouvre ensuite Nova Boost depuis l’écran d’accueil et reviens ici.'
+      ? 'Sur iPhone : ouvre Cash Boost dans Safari, touche Partager puis « Sur l’écran d’accueil ». Ouvre ensuite Cash Boost depuis l’écran d’accueil et reviens ici.'
       : 'Ce navigateur ne prend pas en charge les notifications. Essaie avec Chrome ou Safari à jour.');
     return;
   }
   const existing = await currentSubscription().catch(() => null);
   if (existing && Notification.permission === 'granted') {
-    const ok = await askForm({ title: 'Notifications activées', text: 'Ce téléphone reçoit les alertes de ton compte Nova Boost. Veux-tu les désactiver ?', fields: [], submit: 'Désactiver' });
+    const ok = await askForm({ title: 'Notifications activées', text: 'Ce téléphone reçoit les alertes de ton compte Cash Boost. Veux-tu les désactiver ?', fields: [], submit: 'Désactiver' });
     if (!ok) return;
     await disablePush(auth);
     notify('Notifications désactivées sur ce téléphone.');

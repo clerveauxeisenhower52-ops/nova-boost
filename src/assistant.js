@@ -1,4 +1,4 @@
-// Assistant d'aide Nova Boost (français / créole haïtien) — v3.
+// Assistant d'aide Cash Boost (français / créole haïtien) — v3.
 // Il répond avec des réponses écrites à l'avance (mots-clés) : aucune IA, aucun appel serveur, aucune action sur le portefeuille.
 // Les boutons d'action ne font que changer d'onglet ou ouvrir WhatsApp.
 // Les réponses reprennent le fonctionnement réel du site (pages de commande, portefeuille, parrainage…).
@@ -9,22 +9,22 @@ const SUPPORT_URL = 'https://wa.me/50942931424';
 const UI = {
   fr: {
     sub: 'Aide pour les services, dépôts et commandes',
-    welcome: `Salut ! Je suis ${NAME}, l’assistant Nova Boost. Je peux t’expliquer les services, les dépôts, les transferts, les retraits et le suivi des commandes. Je ne peux effectuer aucun paiement ni modifier ton portefeuille.`,
+    welcome: `Salut ! Je suis ${NAME}, l’assistant Cash Boost. Je peux t’expliquer les services, les dépôts, les transferts, les retraits et le suivi des commandes. Je ne peux effectuer aucun paiement ni modifier ton portefeuille.`,
     quick: { deposit: 'Ajouter des fonds', track: 'Suivre ma commande', services: 'Services disponibles', gift: 'Mes Gift Codes' },
     go: { services: 'Voir les services', wallet: 'Mon portefeuille', orders: 'Mes commandes', account: 'Mon compte', gifts: 'Mes Gift Codes' },
     wa: 'Écrire sur WhatsApp',
-    placeholder: 'Écris ta question…', send: 'Envoyer', close: 'Fermer', open: 'Ouvrir l’aide Nova Boost',
+    placeholder: 'Écris ta question…', send: 'Envoyer', close: 'Fermer', open: 'Ouvrir l’aide Cash Boost',
     note: 'Ne partage jamais ton mot de passe.', lang: 'Kreyòl', langLabel: 'Passer en créole haïtien',
     fallback: 'Je n’ai pas bien compris. Essaie avec d’autres mots, ou choisis un sujet : dépôt, commande, Free Fire, cartes cadeaux, Plasma One, transfert, retrait, parrainage, mot de passe, problème.',
     fallbackSug: ['Ajouter des fonds', 'Suivre ma commande', 'Services disponibles']
   },
   ht: {
     sub: 'Èd pou sèvis, depo ak kòmand',
-    welcome: `Bonjou ! Mwen se ${NAME}, asistan Nova Boost la. Mwen ka eksplike w sèvis yo, depo yo, transfè yo, retrè yo ak swivi kòmand yo. Mwen pa ka fè okenn peman ni chanje pòtfèy ou.`,
+    welcome: `Bonjou ! Mwen se ${NAME}, asistan Cash Boost la. Mwen ka eksplike w sèvis yo, depo yo, transfè yo, retrè yo ak swivi kòmand yo. Mwen pa ka fè okenn peman ni chanje pòtfèy ou.`,
     quick: { deposit: 'Ajoute lajan', track: 'Swiv kòmand mwen', services: 'Sèvis ki disponib', gift: 'Gift Code mwen' },
     go: { services: 'Wè sèvis yo', wallet: 'Pòtfèy mwen', orders: 'Kòmand mwen', account: 'Kont mwen', gifts: 'Gift Code mwen' },
     wa: 'Ekri sou WhatsApp',
-    placeholder: 'Ekri kesyon ou…', send: 'Voye', close: 'Fèmen', open: 'Louvri èd Nova Boost',
+    placeholder: 'Ekri kesyon ou…', send: 'Voye', close: 'Fèmen', open: 'Louvri èd Cash Boost',
     note: 'Pa janm pataje modpas ou.', lang: 'Français', langLabel: 'Passer en français',
     fallback: 'Mwen pa byen konprann. Eseye ak lòt mo, oswa chwazi yon sijè : depo, kòmand, Free Fire, kat kado, Plasma One, transfè, retrè, parenaj, modpas, pwoblèm.',
     fallbackSug: ['Ajoute lajan', 'Swiv kòmand mwen', 'Sèvis ki disponib']
@@ -46,8 +46,8 @@ const TOPICS = [
     ['orders']),
 
   topic(/\b(securit\w*|sekirite|arnaque\w*|eskwokri|escroc\w*|fiable|fiabilite|confiance|phishing|pirat\w*|hack\w*)\b/,
-    '**Sécurité :** ne partage jamais ton mot de passe, même avec Nova Boost. Paie seulement au numéro officiel affiché dans l’application (page Dépôt) et vérifie le nom du bénéficiaire.\n\nSi quelqu’un te demande de payer ailleurs ou de lui donner un code par message, c’est une arnaque : écris-nous sur WhatsApp.',
-    '**Sekirite :** pa janm pataje modpas ou, menm ak Nova Boost. Peye sèlman sou nimewo ofisyèl ki parèt nan aplikasyon an (paj Depo) epi verifye non benefisyè a.\n\nSi yon moun mande w peye yon lòt kote oswa bay li yon kòd pa mesaj, se yon eskwokri : ekri nou sou WhatsApp.',
+    '**Sécurité :** ne partage jamais ton mot de passe, même avec Cash Boost. Paie seulement au numéro officiel affiché dans l’application (page Dépôt) et vérifie le nom du bénéficiaire.\n\nSi quelqu’un te demande de payer ailleurs ou de lui donner un code par message, c’est une arnaque : écris-nous sur WhatsApp.',
+    '**Sekirite :** pa janm pataje modpas ou, menm ak Cash Boost. Peye sèlman sou nimewo ofisyèl ki parèt nan aplikasyon an (paj Depo) epi verifye non benefisyè a.\n\nSi yon moun mande w peye yon lòt kote oswa bay li yon kòd pa mesaj, se yon eskwokri : ekri nou sou WhatsApp.',
     null, true),
 
   topic(/\b(support|sipo|aide humaine|probleme\w*|pwoblem\w*|erreur\w*|ere|bug|contact\w*|whatsapp|assistance|reclam\w*|plainte|agent|pas recu|pa resevwa|ne marche pas|marche pas|mache pa|bloque\w*|arrive pas)\b/,
@@ -56,8 +56,8 @@ const TOPICS = [
     ['orders'], true),
 
   topic(/\b(pin|code secret|kod pin|kod sekre|oublie pin)\b/,
-    '**Code PIN :** Nova Boost ne demande plus de code PIN. Tes achats, transferts et retraits se confirment directement, sans code. Protège surtout ton mot de passe et ne le partage jamais.',
-    '**Kòd PIN :** Nova Boost pa mande kòd PIN ankò. Ou konfime acha, transfè ak retrè w yo dirèkteman, san kòd. Pwoteje modpas ou epi pa janm pataje l.',
+    '**Code PIN :** Cash Boost ne demande plus de code PIN. Tes achats, transferts et retraits se confirment directement, sans code. Protège surtout ton mot de passe et ne le partage jamais.',
+    '**Kòd PIN :** Cash Boost pa mande kòd PIN ankò. Ou konfime acha, transfè ak retrè w yo dirèkteman, san kòd. Pwoteje modpas ou epi pa janm pataje l.',
     ['account']),
 
   topic(/\b(gift ?codes?|codes? cadeaux?|kod kado|kod gift|recuper\w* (mon |ton )?code)\b/,
@@ -156,8 +156,8 @@ const TOPICS = [
     ['services']),
 
   topic(/\b(nova boost|c'est quoi|cest quoi|qu'est[- ]ce que|kisa|presentation|a propos)\b/,
-    '**Nova Boost** est une plateforme de services numériques : recharges de jeux, cartes cadeaux, finance et crypto, avec un portefeuille en gourdes (HTG) et le suivi de tes commandes au même endroit. Demande-moi un sujet : dépôt, commande, services, transfert, retrait…',
-    '**Nova Boost** se yon platfòm sèvis nimerik : rechaj jwèt, kat kado, finans ak kripto, ak yon pòtfèy an goud (HTG) epi swivi kòmand ou yo nan yon sèl kote. Mande m yon sijè : depo, kòmand, sèvis, transfè, retrè…',
+    '**Cash Boost** est une plateforme de services numériques : recharges de jeux, cartes cadeaux, finance et crypto, avec un portefeuille en gourdes (HTG) et le suivi de tes commandes au même endroit. Demande-moi un sujet : dépôt, commande, services, transfert, retrait…',
+    '**Cash Boost** se yon platfòm sèvis nimerik : rechaj jwèt, kat kado, finans ak kripto, ak yon pòtfèy an goud (HTG) epi swivi kòmand ou yo nan yon sèl kote. Mande m yon sijè : depo, kòmand, sèvis, transfè, retrè…',
     ['services']),
 
   topic(/\b(salut|bonjour|bonsoir|hello|hi|hey|coucou|bonjou|bonswa|alo|sak pase)\b/,

@@ -49,7 +49,7 @@ if (typeof document !== 'undefined' && !document.getElementById('nb-growth-css')
 }
 
 const REF_MESSAGES = {
-  invalid_code: 'Code de parrainage introuvable. Vérifie-le (format NOVA suivi de 6 caractères).',
+  invalid_code: 'Code de parrainage introuvable. Vérifie-le (CASH, ou ancien code NOVA, suivi de 6 caractères).',
   self: 'Tu ne peux pas utiliser ton propre code.',
   already_referred: 'Un code de parrainage est déjà associé à ton compte.',
   circular: 'Ce membre est déjà ton filleul : le parrainage croisé n’est pas permis.',
@@ -83,7 +83,7 @@ export function referralPage(esc) {
   }
   const invited = (d.invited || []).map(i => `<div class="nbr-row"><span><strong>${esc(i.name)}</strong><small>Inscrit le ${esc(live.date(i.joined_at))}</small></span><strong>+${esc(live.htg(i.bonus_htg))}</strong></div>`).join('');
   const rate = (Number(d.rate || 0.005) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
-  const apply = d.can_apply ? `<section class="nbr-apply"><label for="refCode">Tu as été invité ? Saisis le code de ton parrain (avant ton premier dépôt).</label><div class="nbr-apply-row"><input id="refCode" maxlength="10" autocomplete="off" placeholder="NOVA······" value=""><button class="nbr-btn" id="refApply" ${s.busy ? 'disabled' : ''}>${s.busy ? '…' : 'Valider'}</button></div><div class="nbr-msg ${esc(s.applyType)}" id="refMsg" role="status" aria-live="polite" ${s.applyMsg ? '' : 'hidden'}>${esc(s.applyMsg)}</div></section>`
+  const apply = d.can_apply ? `<section class="nbr-apply"><label for="refCode">Tu as été invité ? Saisis le code de ton parrain (avant ton premier dépôt).</label><div class="nbr-apply-row"><input id="refCode" maxlength="10" autocomplete="off" placeholder="CASH······" value=""><button class="nbr-btn" id="refApply" ${s.busy ? 'disabled' : ''}>${s.busy ? '…' : 'Valider'}</button></div><div class="nbr-msg ${esc(s.applyType)}" id="refMsg" role="status" aria-live="polite" ${s.applyMsg ? '' : 'hidden'}>${esc(s.applyMsg)}</div></section>`
     : d.referred_by ? `<section class="nbr-apply"><span class="nbr-msg success">Parrain associé à ton compte : ${esc(d.referred_by)}</span></section>` : '';
   return `<div class="page-shell">
     <button class="deposit-back" data-go="account">‹ Retour au compte</button>
@@ -124,7 +124,7 @@ export function bindReferral(app, auth, rerender) {
   try { const pending = localStorage.getItem('nova_ref'); if (input && pending) input.value = pending; } catch { /* stockage indisponible */ }
   app.querySelector('#refApply')?.addEventListener('click', async () => {
     const code = (input?.value || '').replace(/\s/g, '').toUpperCase();
-    if (!/^NOVA[A-HJ-NP-Z2-9]{6}$/.test(code)) { referralState.applyMsg = REF_MESSAGES.invalid_code; referralState.applyType = 'error'; rerender(); return; }
+    if (!/^(?:NOVA|CASH)[A-HJ-NP-Z2-9]{6}$/.test(code)) { referralState.applyMsg = REF_MESSAGES.invalid_code; referralState.applyType = 'error'; rerender(); return; }
     referralState.busy = true; rerender();
     try {
       const r = await live.api(auth, '/api/referral/apply', { method: 'POST', body: { code } });
@@ -139,7 +139,7 @@ export function bindReferral(app, auth, rerender) {
 export function captureReferralFromUrl() {
   try {
     const u = new URL(location.href); const code = (u.searchParams.get('ref') || '').toUpperCase();
-    if (/^NOVA[A-HJ-NP-Z2-9]{6}$/.test(code)) { localStorage.setItem('nova_ref', code); u.searchParams.delete('ref'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+    if (/^(?:NOVA|CASH)[A-HJ-NP-Z2-9]{6}$/.test(code)) { localStorage.setItem('nova_ref', code); u.searchParams.delete('ref'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
   } catch { /* */ }
 }
 export const hasPendingReferral = () => { try { return !!localStorage.getItem('nova_ref'); } catch { return false; } };
