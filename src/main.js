@@ -34,7 +34,8 @@ const services = [
   {code:'telegram_stars',isActive:false,name:'Telegram Stars',category:'games',symbol:'★',style:'games',auto:true},
   {code:'netflix_card_usd',isActive:false,name:'Netflix Card USD',category:'gift',symbol:'N',style:'gift'},
   {code:'apple_gift_card',isActive:false,name:'Apple Gift Card',category:'gift',symbol:'A',style:'gift'},
-  {code:'nintendo_eshop_usa',isActive:false,name:'Nintendo eShop USA',category:'gift',symbol:'N',style:'gift'}
+  {code:'nintendo_eshop_usa',isActive:false,name:'Nintendo eShop USA',category:'gift',symbol:'N',style:'gift'},
+  {code:'playstation_usa',isActive:false,name:'PlayStation USA',category:'gift',symbol:'PS',style:'gift'}
 ];
 let activeTab='home',activeCategory='all',searchText='',currentUser=null,modalMode='login',balanceVisible=true,orderFilter='all',txFilter='all',pendingTab=null;
 let account=null,accountState='idle',accountError='',financialOpsEnabled=false,depositsEnabled=false,withdrawalsEnabled=false;

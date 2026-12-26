@@ -6,7 +6,8 @@ import { fulfilLvlkeyNetflix, isLvlNetflix, isLvlRef } from './lvlkey-netflix.js
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const REF = 'fow:';
-const BRANDS = { netflix_card_usd: /netflix/i, nintendo_eshop_usa: /nintendo/i };
+const BRANDS = { netflix_card_usd: /netflix/i, nintendo_eshop_usa: /nintendo/i, playstation_usa: /playstation|psn/i };
+const SEARCH = { netflix_card_usd: ['Netflix'], nintendo_eshop_usa: ['Nintendo'], playstation_usa: ['PSN', 'PlayStation'] };
 const REFILL_MARGIN = 1.08;
 const STOCK_WAIT_MS = 10 * 60 * 1000;
 
@@ -30,9 +31,9 @@ async function fow(env, fetchImpl, method, path, body) {
   return data;
 }
 
-// Valeur faciale : « 15 USD », « $15 » ou « 15$ » uniquement.
+// Valeur faciale : « 15 USD », « $15 », « 15$ », suivie au plus d'un nom « … gift card ».
 export function faceValue(label) {
-  const m = String(label || '').match(/^\s*(?:\$\s*(\d+)|(\d+)\s*(?:USD|\$))\s*$/i);
+  const m = String(label || '').match(/^\s*(?:(?:\$|USD)\s*(\d+)|(\d+)\s*(?:USD|\$))(?:\s+\D*gift\s*card)?\s*$/i);
   return m ? Number(m[1] || m[2]) : null;
 }
 
@@ -78,8 +79,11 @@ async function fulfil(env, sql, fetchImpl, job) {
     if (found.orders?.[0]) { await setRef(found.orders[0]); return settle(env, sql, fetchImpl, job, found.orders[0]); }
     if (!Number(job.cost_usd)) return hold(sql, job, 'Coût non configuré pour ' + job.pack_label);
 
-    const brand = job.service_code === 'netflix_card_usd' ? 'Netflix' : 'Nintendo';
-    const { items = [] } = await fow(env, fetchImpl, 'GET', '/catalog?q=' + brand + '&limit=200');
+    let items = [];
+    for (const q of SEARCH[job.service_code]) {
+      items = (await fow(env, fetchImpl, 'GET', '/catalog?q=' + q + '&limit=200')).items || [];
+      if (sameCards(items, job).length) break;
+    }
     const item = findCard(items, job);
     if (!item) {
       const regions = [...new Set(sameCards(items, job).map(i => i.regionEn || '?'))].join(', ') || 'aucune';
