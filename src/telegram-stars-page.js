@@ -1,4 +1,4 @@
-// Page de commande Telegram Stars : pseudo (avec « Compte trouvé »), forfait ou quantité libre, puis achat (sans PIN).
+// Page de commande Telegram Stars, même mise en page que Free Fire : forfaits, prix, puis carte (pseudo, quantité, achat).
 import { api, esc, htg, messageFor } from './live.js';
 import { injectStyle, openPage, authorizePurchase, BAL_EVENT, CLOSE_EVENT } from './order.js';
 
@@ -7,50 +7,26 @@ const QUICK = [50, 100, 250, 500, 1000, 2500];
 const USER_RE = /^[A-Za-z][A-Za-z0-9_]{3,31}$/;
 const clean = v => v.trim().replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, '');
 const count = n => n.toLocaleString('fr-FR');
-
-// Le solde et le bouton suivent le prix : collés en bas d'écran, ils passaient sous la barre de navigation.
-const CSS = `
-.nbo .nbs-in{display:flex;flex-direction:column;gap:12px;padding-bottom:80px}
-.nbo .nbs-in .nbo-back{align-self:flex-start}
-.nbs-form{display:grid;gap:12px}
-.nbs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.nbs-tile{min-height:64px;border:2px solid #222b42;border-radius:16px;background:#0f1524;color:inherit;font:inherit;font-size:20px;font-weight:800;cursor:pointer}
-.nbs-tile i{font-style:normal;color:#ffc93c;margin-right:6px}
-.nbs-tile.sel{border-color:#4b9bff;background:#142446}
-.nbs-tile:focus-visible{outline:2px solid #8fc0ff;outline-offset:2px}
-.nbs-foot{display:grid;gap:10px}
-.nbs-bal{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--nb-muted,#aeb4c2)}
-.nbo .nbs-foot .nbo-pay{background:#1f6feb;color:#fff;text-transform:none;font-size:17px;padding:16px}
-`;
-
-function injectStarsStyle() {
-  if (document.getElementById('nbs-style')) return;
-  const s = document.createElement('style');
-  s.id = 'nbs-style';
-  s.textContent = CSS;
-  document.head.append(s);
-}
+const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
 
 export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
   injectStyle();
-  injectStarsStyle();
   const root = document.createElement('div');
   root.className = 'nbo';
   const leave = openPage(root, service.code);
-  let busy = false, reqId = null, reqKey = '', timer = 0, checked = '', picked = QUICK[0];
+  let busy = false, reqId = null, reqKey = '', timer = 0, checked = '', picked = 0;
   const total = n => Math.round(n * PRICE * 100) / 100;
-  root.innerHTML = `<div class="nbo-in nbs-in"><button class="nbo-back" type="button" id="sBack">← Retour aux services</button><h1>${esc(service.name)}</h1>
+  root.innerHTML = `<div class="nbo-in" style="padding-bottom:80px"><button class="nbo-back" type="button" id="sBack">← Retour aux services</button><h1>${esc(service.name)}<span class="nbo-badge">Auto</span></h1>
     <div class="nbo-range" id="sRange">${htg(total(QUICK[0]))} – ${htg(total(QUICK[QUICK.length - 1]))}</div>
-    <div class="nbs-form" id="sForm">
+    <div class="nbo-packs grid" id="sPacks">${QUICK.map(q => `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack" data-qty="${q}" aria-label="${count(q)} Stars"><span><span class="nbo-gem" aria-hidden="true">⭐</span>${count(q)}</span></button></div>`).join('')}</div>
+    <div class="nbo-selection-block" id="sSelection"><hr class="nbo-sep"><div class="nbo-price" id="sPrice" aria-live="polite" hidden></div></div>
+    <div class="nbo-card" id="sCard">
     <label class="nbo-field"><span>Pseudo Telegram</span><input id="sUser" maxlength="45" placeholder="@pseudo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <p class="nbo-help" id="sFound" aria-live="polite"></p>
-    <div class="nbs-grid">${QUICK.map(q => `<button type="button" class="nbs-tile" data-qty="${q}" aria-label="${count(q)} Stars"><i aria-hidden="true">★</i>${count(q)}</button>`).join('')}</div>
     <label class="nbo-field"><span>Autre quantité (${MIN} à ${count(MAX)})</span><input id="sQty" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Ex. 750"></label>
-    <div><hr class="nbo-sep"><div class="nbo-price" id="sPrice" aria-live="polite">—</div></div>
-    <p class="nbo-note">Vérifie bien le pseudo : des Stars envoyées ne peuvent pas être reprises.</p>
-    </div>
-    <div class="nbs-foot" id="sFoot"><div class="nbs-bal"><span id="sBal">Solde : …</span><button type="button" class="nbo-add" id="sAdd">+ Fonds</button></div>
-    <button type="button" class="nbo-pay" id="sPay" disabled>Acheter maintenant</button><div class="nbo-msg" id="sMsg" role="alert"></div></div></div>`;
+    <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="sBal">Solde : …</small></div><button type="button" class="nbo-add" id="sAdd">+ Fonds</button></div>
+    <button type="button" class="nbo-pay" id="sPay" disabled>Acheter maintenant</button><div class="nbo-msg" id="sMsg" role="alert"></div>
+    <p class="nbo-note c">Vérifie bien le pseudo : des Stars envoyées ne peuvent pas être reprises.</p></div></div>`;
   const $ = id => root.querySelector('#' + id);
   const msg = t => { if ($('sMsg')) $('sMsg').textContent = t || ''; };
   // La quantité libre, si elle est remplie, remplace le forfait choisi.
@@ -63,7 +39,8 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
   const paint = () => {
     if (!$('sPay') || !$('sQty')) return;
     const n = qty(), b = getBalance();
-    $('sPrice').textContent = n ? htg(total(n)) : '—';
+    $('sPrice').hidden = !n;
+    $('sPrice').textContent = n ? htg(total(n)) : '';
     $('sBal').textContent = b == null ? 'Solde : …' : `Solde : ${htg(b)}`;
     root.querySelectorAll('[data-qty]').forEach(el => {
       const on = Number(el.dataset.qty) === n;
@@ -96,6 +73,8 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
   window.addEventListener(BAL_EVENT, paint);
   window.addEventListener(CLOSE_EVENT, close);
   $('sUser').addEventListener('input', () => { msg(''); lookup(); paint(); });
+  // Toucher le champ de quantité désélectionne le forfait.
+  $('sQty').addEventListener('focus', () => { picked = 0; msg(''); paint(); });
   $('sQty').addEventListener('input', () => { msg(''); paint(); });
   root.addEventListener('click', e => {
     const el = e.target.closest('[data-qty]');
@@ -117,9 +96,8 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
       const buy = await api(auth, '/api/stars/order', { method: 'POST', body: { request_id: reqId, username, quantity: n, pin_authorization: authorization } });
       if (!buy.data?.ok) return msg(messageFor(buy.data?.status));
       reqId = null;
-      $('sForm').innerHTML = `<div class="nbo-card"><h2>Commande confirmée</h2><p>${count(n)} Stars pour @${esc(username)}. Suis la commande dans « Commandes ».</p></div>`;
-      $('sRange').remove();
-      $('sFoot').remove();
+      ['sRange', 'sPacks', 'sSelection'].forEach(id => $(id).remove());
+      $('sCard').innerHTML = `<h2>Commande confirmée</h2><p>${count(n)} Stars pour @${esc(username)}. Suis la commande dans « Commandes ».</p>`;
       await onPaid();
     } catch (error) {
       console.error('Commande Telegram Stars :', error?.message || error);
