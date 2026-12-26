@@ -8,8 +8,10 @@ const USER_RE = /^[A-Za-z][A-Za-z0-9_]{3,31}$/;
 const clean = v => v.trim().replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, '');
 const count = n => n.toLocaleString('fr-FR');
 
+// Le solde et le bouton suivent le prix : collés en bas d'écran, ils passaient sous la barre de navigation.
 const CSS = `
-.nbo .nbs-in{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px - env(safe-area-inset-bottom))}
+.nbo .nbs-in{display:flex;flex-direction:column;gap:12px;padding-bottom:80px}
+.nbo .nbs-in .nbo-back{align-self:flex-start}
 .nbs-form{display:grid;gap:12px}
 .nbs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .nbs-tile{min-height:64px;border:2px solid #222b42;border-radius:16px;background:#0f1524;color:inherit;font:inherit;font-size:20px;font-weight:800;cursor:pointer}
@@ -17,7 +19,7 @@ const CSS = `
 .nbs-tile.sel{border-color:#4b9bff;background:#142446}
 .nbs-tile:focus-visible{outline:2px solid #8fc0ff;outline-offset:2px}
 .nbo .nbs-form .nbo-price{font-size:36px}
-.nbs-foot{margin-top:auto;display:grid;gap:10px}
+.nbs-foot{display:grid;gap:10px}
 .nbs-bal{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--nb-muted,#aeb4c2)}
 .nbo .nbs-foot .nbo-pay{background:#1f6feb;color:#fff;text-transform:none;font-size:17px;padding:16px}
 `;
