@@ -9,6 +9,15 @@ const clean = v => v.trim().replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/,
 const count = n => n.toLocaleString('fr-FR');
 const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
 
+// Avertissement sous le champ « Autre quantité » (vide si la saisie convient ou si le champ est vide).
+const qtyWarning = typed => {
+  if (!typed) return '';
+  if (!/^\d+$/.test(typed)) return '⚠ Entre un nombre entier, sans virgule.';
+  if (Number(typed) < MIN) return `⚠ Le minimum est de ${MIN} Stars.`;
+  if (Number(typed) > MAX) return `⚠ Le maximum est de ${count(MAX)} Stars.`;
+  return '';
+};
+
 export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
   injectStyle();
   const root = document.createElement('div');
@@ -24,21 +33,27 @@ export function openStars({ auth, service, getBalance, onPaid, onAddFunds }) {
     <label class="nbo-field"><span>Pseudo Telegram</span><input id="sUser" maxlength="45" placeholder="@pseudo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <p class="nbo-help" id="sFound" aria-live="polite"></p>
     <label class="nbo-field"><span>Autre quantité (${MIN} à ${count(MAX)})</span><input id="sQty" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Ex. 750"></label>
+    <div class="nbo-hint" id="sWarn" role="alert" hidden></div>
     <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="sBal">Solde : …</small></div><button type="button" class="nbo-add" id="sAdd">+ Fonds</button></div>
     <button type="button" class="nbo-pay" id="sPay" disabled>Acheter maintenant</button><div class="nbo-msg" id="sMsg" role="alert"></div>
     <p class="nbo-note c">Vérifie bien le pseudo : des Stars envoyées ne peuvent pas être reprises.</p></div></div>`;
   const $ = id => root.querySelector('#' + id);
   const msg = t => { if ($('sMsg')) $('sMsg').textContent = t || ''; };
+  const typedQty = () => $('sQty').value.replace(/\s/g, '');
   // La quantité libre, si elle est remplie, remplace le forfait choisi.
   const qty = () => {
-    const typed = $('sQty').value.replace(/\s/g, '');
+    const typed = typedQty();
     const n = typed ? Number(typed) : picked;
     return Number.isInteger(n) && n >= MIN && n <= MAX ? n : 0;
   };
   const found = (text, cls = '') => { $('sFound').className = 'nbo-help' + (cls ? ' ' + cls : ''); $('sFound').textContent = text; };
   const paint = () => {
     if (!$('sPay') || !$('sQty')) return;
-    const n = qty(), b = getBalance();
+    const n = qty(), b = getBalance(), warning = qtyWarning(typedQty());
+    // Texte réécrit seulement s'il change, pour ne pas répéter l'annonce aux lecteurs d'écran.
+    if ($('sWarn').textContent !== warning) $('sWarn').textContent = warning;
+    $('sWarn').hidden = !warning;
+    $('sQty').classList.toggle('bad', !!warning);
     $('sPrice').hidden = !n;
     $('sPrice').textContent = n ? htg(total(n)) : '';
     $('sBal').textContent = b == null ? 'Solde : …' : `Solde : ${htg(b)}`;
