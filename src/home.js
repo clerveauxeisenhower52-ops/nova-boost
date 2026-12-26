@@ -57,7 +57,7 @@ if (typeof document !== 'undefined' && !window.__nbhCatNav) {
 }
 
 // Titre demandé par le propriétaire pour les cartes Xbox (repris aussi sur la page de commande).
-const retitle = s => { if (s.code === 'xbox_usa') s.name = 'Xbox Gift Card - USA'; };
+const retitle = s => { if (s.code === 'xbox_usa') s.name = 'Xbox Gift Card - USA'; if (s.code === 'roblox_global') s.name = 'Robux - Global'; };
 
 // Une carte de service (utilisée dans l’onglet Services).
 export function serviceRow(s, esc) {
