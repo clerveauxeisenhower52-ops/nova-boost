@@ -6,7 +6,7 @@ const job = { order_id: 'o1', player_id: '123456789', pack_code: 'ff-110', pack_
 const env = { FOWGAME_API_KEY: 'essai', FAZERCARDS_API_KEY: 'essai', FOWGAME_FF_ITEMS: '{"110":"item"}' };
 const valid = async () => ({});
 
-function world({ fowPrice = 1, fzPrice = 1.05, fowStock = true, fzBalance = 100, route = null } = {}) {
+function world({ fowPrice = 1, fzPrice = 1.05, fowStock = true, fzBalance = 100, route = null, fzName = '110 Diamonds' } = {}) {
   const bought = [], sqlCalls = [], state = { route, held: null };
   const sql = async (strings, ...v) => {
     const name = strings[0].match(/nova_\w+/)[0];
@@ -26,7 +26,7 @@ function world({ fowPrice = 1, fzPrice = 1.05, fowStock = true, fzBalance = 100,
     }
     assert.ok(!url.includes('validate-id'), 'la vérification ne doit pas partir chez FazerCards');
     if (post) { bought.push('fzr'); assert.equal(opt.headers['Idempotency-Key'], 'o1'); return res({ ok: true, order: { id: 'z1', status: 'completed' } }); }
-    if (url.includes('/topups/offers')) return res({ ok: true, offers: [{ offer_id: '110_diamonds', name: '110 Diamonds', price_usd: fzPrice }] });
+    if (url.includes('/topups/offers')) return res({ ok: true, offers: [{ offer_id: '110_diamonds', name: fzName, price_usd: fzPrice }] });
     if (url.includes('/topups')) return res({ ok: true, items: [{ category_id: 'c', name: 'Free Fire (LATAM)' }] });
     if (url.includes('/orders/')) return res({ ok: true, order: { status: 'completed' } });
     return res({ ok: true, balance: fzBalance });
@@ -43,6 +43,10 @@ test('le moins cher gagne', async () => {
 test('secours', async () => {
   await check({ fowStock: false }, ['fzr']);
   await check({ fowPrice: 1.05, fzPrice: 1, fzBalance: 0 }, ['fow']);
+});
+test('offre FazerCards d’un autre montant : jamais choisie', async () => {
+  const w = await check({ fowPrice: 1.05, fzPrice: 1, fzName: '572 Diamonds' }, ['fow']);
+  assert.equal(w.state.route, 'fow');
 });
 test('trop cher partout', async () => assert.match((await check({ fowPrice: 1.2, fzPrice: 1.2 }, [])).state.held, /Aucun fournisseur/));
 test('compte invalide : remboursé, rien acheté', async () => {
