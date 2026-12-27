@@ -15,6 +15,7 @@ import { payoutCronWithAppleRefill } from './apple-refill.js';
 import { lvlSqlWithNetflix75 } from './lvlkey-netflix.js';
 import { sweepFowRefill } from './fowgame-refill.js';
 import { sweepLvlkeyRefill } from './lvlkey-refill.js';
+import { sweepLvlkeyTracking } from './lvlkey-suivi.js';
 import { pubgOnFowgame, sweepPubgFowgame, refillSqlWithPubg } from './fowgame-pubg.js';
 import { bloodStrikeOnFowgame, sweepBloodStrikeFowgame, refillSqlWithBloodStrike } from './fowgame-bloodstrike.js';
 import { g2bulkAsFazer } from './g2-ff.js';
@@ -96,6 +97,7 @@ export default {
         .catch(e => console.error('Recharge lvlkey échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]'))));
     }
     if (!(await shouldRunSweep(env, 'main'))) return;
+    ctx.waitUntil(sweepLvlkeyTracking(env).catch(e => console.error('lvlkey suivi échoué :', e?.message || e)));
     if (autoFF) {
       ctx.waitUntil(sweep(env).catch(e => console.error('Free Fire Fowgame échoué :', e?.message || e)));
     }

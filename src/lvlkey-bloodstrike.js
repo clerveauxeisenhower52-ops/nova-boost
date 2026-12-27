@@ -1,6 +1,8 @@
 // Season Pass Blood Strike acheté chez lvlkey (https://lvlkey.com/api-docs).
 // L'API n'a pas de clé anti-doublon : la commande est marquée AVANT l'achat et n'est jamais rachetée.
 // Solde lvlkey à recharger à la main (USDT).
+import { saveLvlToken } from './lvlkey-suivi.js';
+
 const API = 'https://lvlkey.com/api/v1';
 const MAX_DRIFT = 1.15;
 export const LVL_PACK = 'bs-season';
@@ -60,6 +62,7 @@ export async function fulfilLvlkey(env, sql, fetchImpl, job) {
       kind: 'topup', category_id: found.category.category_id, offer_id: found.offer.offer_id,
       quantity: 1, fields: { [found.fields[0].key]: playerId }
     }] });
+    await saveLvlToken(sql, id, order?.token, 'bs');
     if (order?.status === 'delivered') {
       await sql`SELECT public.nova_bs_complete(${id}::uuid, ${LVL_REF + id}) AS r`;
       return { done: true };
