@@ -3,7 +3,9 @@ const HELP = [
   [/netflix/i, 'Pour les comptes facturés en USD.', 'https://netflix.com/redeem', 'Utiliser sur netflix.com/redeem'],
   [/robux|roblox/i, '', 'https://roblox.com/redeem', 'Utiliser sur roblox.com/redeem'],
   // Cartes Xbox liées à la région du compte (nos cartes sont US).
-  [/xbox/i, 'Compte Microsoft région États-Unis seulement.', 'https://redeem.microsoft.com', 'Utiliser sur redeem.microsoft.com']
+  [/xbox/i, 'Compte Microsoft région États-Unis seulement.', 'https://redeem.microsoft.com', 'Utiliser sur redeem.microsoft.com'],
+  // PlayStation : pas de lien, le code se saisit dans le PlayStation Store.
+  [/playstation|psn/i, 'Compte PSN région États-Unis seulement. Dans PlayStation Store, choisis « Utiliser un code ».']
 ];
 const mask = code => '••••••••' + (code.length > 8 ? code.slice(-4) : '');
 
@@ -47,8 +49,7 @@ function enhance(card) {
   const info = document.createElement('small');
   info.style.cssText = 'display:block;margin-top:8px';
   if (note) info.append(note + ' ');
-  const link = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener', textContent: label });
-  info.append(link);
+  if (url) info.append(Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener', textContent: label }));
   card.querySelector('.detail')?.append(info);
 }
 
