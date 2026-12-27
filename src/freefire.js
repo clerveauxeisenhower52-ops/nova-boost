@@ -130,7 +130,7 @@ export async function handleFreeFireValidate(request, env, fetchImpl = fetch) {
 // ---------- Livraison (FazerCards) ----------
 
 // Garde-fou : l'offre fournisseur doit correspondre au pack acheté (jamais livrer un autre montant).
-function offerMatchesPack(offerName, job) {
+export function offerMatchesPack(offerName, job) {
   const n = String(offerName || '');
   if (job.pack_kind === 'diamonds') {
     const want = String(job.pack_quantity ?? '').trim();
