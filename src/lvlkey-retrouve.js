@@ -61,16 +61,25 @@ export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
     if (!res.ok || data?.ok !== true) throw new Error(String(data?.error || 'HTTP ' + res.status));
     return data;
   };
-  const list = (await get('/orders')).orders || [];
-  let found = 0;
+  // Depuis client_ref, lvlkey sait quel achat est le nôtre. 404, panne ou réponse floue : on cherche comme avant.
+  const byRef = async job => {
+    try {
+      const d = await get('/orders?client_ref=' + encodeURIComponent(job.order_id));
+      const order = d.order || (d.orders?.length === 1 ? d.orders[0] : null);
+      return order?.token && !(Date.parse(order.created_at) < Date.parse(job.since) - BEFORE_MS) ? order : null;
+    } catch { return null; }
+  };
+  let list = null, found = 0;
   for (const job of due) {
     const since = Date.parse(job.since);
-    // Deux commandes identiques sans numéro au même moment : impossible de savoir à qui est l'achat.
-    if (lost.some(o => o.order_id !== job.order_id && keyOf(o) === keyOf(job) && Math.abs(Date.parse(o.since) - since) <= BEFORE_MS + AFTER_MS)) continue;
+    const mine = await byRef(job);
+    // Sans référence, deux commandes identiques au même moment : impossible de savoir à qui est l'achat.
+    if (!mine && lost.some(o => o.order_id !== job.order_id && keyOf(o) === keyOf(job) && Math.abs(Date.parse(o.since) - since) <= BEFORE_MS + AFTER_MS)) continue;
     const pass = isPass(job);
     const game = gameOf(job);
     const card = pass ? PASS : game || cardOf(job) || robloxCard(job);
-    const near = list.filter(o => o.token && Date.parse(o.created_at) >= since - BEFORE_MS && Date.parse(o.created_at) <= since + AFTER_MS);
+    if (!mine) list ??= (await get('/orders')).orders || [];
+    const near = mine ? [mine] : list.filter(o => o.token && Date.parse(o.created_at) >= since - BEFORE_MS && Date.parse(o.created_at) <= since + AFTER_MS);
     const matches = [];
     for (const item of near) {
       const order = (await get('/orders/' + encodeURIComponent(item.token))).order || {};
