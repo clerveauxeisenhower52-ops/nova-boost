@@ -5,7 +5,8 @@ const HELP = [
   // Cartes Xbox liées à la région du compte (nos cartes sont US).
   [/xbox/i, 'Compte Microsoft région États-Unis seulement.', 'https://redeem.microsoft.com', 'Utiliser sur redeem.microsoft.com'],
   // PlayStation : pas de lien, le code se saisit dans le PlayStation Store.
-  [/playstation|psn/i, 'Compte PSN région États-Unis seulement. Dans PlayStation Store, choisis « Utiliser un code ».']
+  [/playstation|psn/i, 'Compte PSN région États-Unis seulement. Dans PlayStation Store, choisis « Utiliser un code ».'],
+  [/nintendo/i, 'Compte Nintendo région États-Unis seulement.', 'https://ec.nintendo.com/redeem', 'Utiliser sur ec.nintendo.com/redeem']
 ];
 const mask = code => '••••••••' + (code.length > 8 ? code.slice(-4) : '');
 
