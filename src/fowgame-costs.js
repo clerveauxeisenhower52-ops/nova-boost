@@ -32,7 +32,11 @@ async function alertBlocked(env, fetchImpl, code, oldCost, price) {
   if (res.ok) await env.WAKE.put(key, '1', { expirationTtl: 86400 });
 }
 
-// Renvoie une fonction pack -> liste des prix disponibles.
+// Disponibilité d'un pack d'après chaque fournisseur qui le vend : true, false (rupture sûre) ou null (on ne sait pas).
+// Gelé seulement si tous disent false ; au moindre doute, rien ne change.
+export const availability = states => states.includes(true) ? true : states.length && states.every(s => s === false) ? false : null;
+
+// Renvoie une fonction pack -> { prices, states }.
 async function pricer(env, fetchImpl, service) {
   const fow = path => get(fetchImpl, FOW + path, { Authorization: 'Bearer ' + env.FOWGAME_API_KEY });
   const lvl = path => get(fetchImpl, LVL + path, { 'X-API-Key': env.LVLKEY_API_KEY });
@@ -43,21 +47,25 @@ async function pricer(env, fetchImpl, service) {
     // Mêmes offres lvlkey qu'à l'achat (Free Fire : diamants LATAM seulement).
     const lvlGamePrice = async pack => {
       const game = gameOf({ service_code: service, pack_kind: pack.kind, pack_quantity: pack.quantity, player_id: 'releve' });
-      if (!env.LVLKEY_API_KEY || !game) return [];
+      if (!env.LVLKEY_API_KEY || !game) return { prices: [], states: [] };
       topups ||= (await lvl('/topups')).items || [];
       let found = [];
-      for (const category of topups.filter(c => game.category.test(String(c.name)))) {
+      const matching = topups.filter(c => game.category.test(String(c.name)));
+      for (const category of matching) {
         const id = category.category_id;
         details[id] ||= (await lvl('/topups/' + encodeURIComponent(id))).offers || [];
         for (const offer of details[id]) if (game.offer.test(offer.name)) found.push({ id, offer });
       }
       if (found.length > 1) found = found.filter(f => f.id === 'pubg_mobile_auto');
-      return found.length === 1 ? [Number(found[0].offer.price)] : [];
+      if (found.length === 1) return { prices: [Number(found[0].offer.price)], states: [true] };
+      return { prices: [], states: [matching.length && !found.length ? false : null] };
     };
     return async pack => {
       const id = items[pack.code] || items[pack.code.replace(/^ff-/, '')];
-      const prices = id ? [Number((await fow('/catalog/' + encodeURIComponent(id))).item?.priceUsd)] : [];
-      return prices.concat(await lvlGamePrice(pack));
+      const item = id ? (await fow('/catalog/' + encodeURIComponent(id))).item : null;
+      const states = id ? [item ? item.inStock !== false && item.purchasable !== false : null] : [];
+      const other = await lvlGamePrice(pack);
+      return { prices: (id ? [Number(item?.priceUsd)] : []).concat(other.prices), states: states.concat(other.states) };
     };
   }
   const catalog = (await fow('/catalog?q=' + (service === 'roblox_global' ? 'Roblox' : 'Netflix') + '&limit=200')).items || [];
@@ -66,19 +74,27 @@ async function pricer(env, fetchImpl, service) {
   const lvlPrice = async card => {
     list ||= (await lvl('/giftcards')).items || [];
     const found = list.filter(c => card.category.test(c.name) && card.region.test(c.name));
-    if (found.length !== 1) return [];
+    if (found.length !== 1) return { prices: [], states: [null] };
     const id = found[0].category_id;
     categories[id] ||= (await lvl('/giftcards/' + encodeURIComponent(id))).offers || [];
     const offers = categories[id].filter(o => card.offer.test(o.name));
-    return offers.length === 1 && Number(offers[0].stock) >= 1 ? [Number(offers[0].price)] : [];
+    if (offers.length !== 1) return { prices: [], states: [offers.length ? null : false] };
+    const stock = Number(offers[0].stock);
+    if (stock >= 1) return { prices: [Number(offers[0].price)], states: [true] };
+    return { prices: [], states: [stock === 0 ? false : null] };
   };
   return async pack => {
     const job = { service_code: service, pack_code: pack.code, pack_label: pack.label };
-    const hits = sameCards(catalog, job).filter(i => REGION[service].test(i.regionEn || '') && i.method !== 'gift'
-      && !(i.fields || []).length && i.inStock !== false && i.purchasable !== false);
+    const cards = sameCards(catalog, job).filter(i => REGION[service].test(i.regionEn || '') && i.method !== 'gift'
+      && !(i.fields || []).length);
+    const hits = cards.filter(i => i.inStock !== false && i.purchasable !== false);
     const prices = hits.length === 1 ? [Number(hits[0].priceUsd)] : [];
+    // Catalogue vide : on ne sait pas. Carte absente d'un catalogue rempli : FowGame ne la vend pas.
+    const states = hits.length ? [true] : cards.length ? [false] : catalog.length ? [] : [null];
     const card = env.LVLKEY_API_KEY ? robloxCard(job) || netflixCard(job) : null;
-    return card ? prices.concat(await lvlPrice(card)) : prices;
+    if (!card) return { prices, states };
+    const other = await lvlPrice(card);
+    return { prices: prices.concat(other.prices), states: states.concat(other.states) };
   };
 }
 
@@ -96,7 +112,14 @@ export async function syncFowgameCosts(env, fetchImpl = fetch, sqlImpl = null) {
   const out = {};
   for (const pack of packs) {
     try {
-      const prices = (await pricesOf(pack)).filter(p => p > 0);
+      const found = await pricesOf(pack);
+      const available = availability(found.states);
+      if (available !== null) {
+        // Échec ignoré : le relevé des coûts continue même sans la migration 0067.
+        try { await sql`SELECT public.nova_sync_availability(${service}::text, ${pack.code}::text, ${available}::boolean)`; }
+        catch (e) { console.warn('Stock', service, pack.code, e?.message || e); }
+      }
+      const prices = found.prices.filter(p => p > 0);
       if (!prices.length) { out[pack.code] = 'no_price'; continue; }
       const price = Math.min(...prices);
       const r = (await sql`SELECT public.nova_sync_cost(${service}::text, ${pack.code}::text, ${price}::numeric) AS r`)[0]?.r || {};
