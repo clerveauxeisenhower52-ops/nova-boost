@@ -52,3 +52,13 @@ END $$;
 ALTER FUNCTION public.nova_wallet_purchase_pack(uuid, uuid, text, text, jsonb, uuid) OWNER TO nova_boost_owner;
 REVOKE ALL ON FUNCTION public.nova_wallet_purchase_pack(uuid, uuid, text, text, jsonb, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.nova_wallet_purchase_pack(uuid, uuid, text, text, jsonb, uuid) TO nova_boost_api;
+
+-- Netflix et Nintendo : livrés par FowGame ou lvlkey, l'ancien stock FazerCards ne bloque plus l'achat.
+-- Apple reste livré par FazerCards : sa vérification ne change pas.
+DO $do$
+DECLARE d text; ancien text := $a$IN ('apple_gift_card','netflix_card_usd','nintendo_eshop_usa')$a$;
+BEGIN
+  SELECT pg_get_functiondef('public.nova_wallet_purchase_pack_core(uuid,uuid,text,text,jsonb,uuid)'::regprocedure) INTO d;
+  IF position(ancien in d) = 0 THEN RAISE EXCEPTION 'Contrôle de stock FazerCards introuvable'; END IF;
+  EXECUTE replace(d, ancien, $b$IN ('apple_gift_card')$b$);
+END $do$;
