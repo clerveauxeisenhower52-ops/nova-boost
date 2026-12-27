@@ -1,50 +1,28 @@
-== fusion locale de route-netflix ==
+base pubg=26da334 netflix=8b292a6
+Merge made by the 'ort' strategy.
+ db/migrations/0063_lvl_jeux.sql    | 15 +++++++++------
+ db/migrations/0066_lvl_reserve.sql |  5 +++--
+ src/lvlkey-refill.js               | 10 ++++++++--
+ test/lvl-plafonds.test.mjs         | 20 ++++++++++++++++++++
+ 4 files changed, 40 insertions(+), 10 deletions(-)
+ create mode 100644 test/lvl-plafonds.test.mjs
+code=0
 Auto-merging src/lvlkey-netflix.js
 Merge made by the 'ort' strategy.
- db/migrations/0065_lvl_netflix_montants.sql | 14 ++++++++++++++
+ db/migrations/0065_lvl_netflix_montants.sql | 28 ++++++++++++++++++++++++++++
  src/fowgame-giftcards.js                    | 28 ++++++++++++++++------------
  src/lvlkey-netflix.js                       | 18 ++++++++++++------
- 3 files changed, 42 insertions(+), 18 deletions(-)
+ 3 files changed, 56 insertions(+), 18 deletions(-)
  create mode 100644 db/migrations/0065_lvl_netflix_montants.sql
 code=0
-== installation ==
 
-added 93 packages in 22s
-== tests (deux branches) ==
+added 93 packages in 23s
+== tests ==
 code=0
-# tests 57
-# pass 57
+# tests 60
+# pass 60
 # fail 0
-# skipped 0
-== verification syntaxe ==
-
-> nova-boost@1.0.0 check
-> node --check src/worker.js && node --check src/api.js && node --check src/main.js && node --check src/live.js && node --check src/order.js && node --check src/bloodstrike.js && node --check src/sms.js && node --check src/auth-config.js && node --check src/config.js && node --check src/codm.js && node --check src/codm-api.js
-
+== syntaxe ==
 code=0
-== construction production ==
+== construction ==
 code=0
-[33mnode_modules/zod/v4/core/regexes.js (74:0): A comment
-
-"/** Anchors a pattern source. The interpolation lives here rather than at the call site because
- * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it
- * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */"
-
-in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.[39m
-[32m✓[39m 245 modules transformed.
-rendering chunks...
-computing gzip size...
-[2mdist/[22m[32mversion.txt                [39m[1m[2m  0.08 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
-[2mdist/[22m[32mindex.html                 [39m[1m[2m 29.73 kB[22m[1m[22m[2m │ gzip:   9.63 kB[22m
-[2mdist/[22m[2massets/[22m[35mindex-DzTSU43c.css  [39m[1m[2m 49.04 kB[22m[1m[22m[2m │ gzip:  10.78 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-Ch5UYvy_.js   [39m[1m[2m463.84 kB[22m[1m[22m[2m │ gzip: 144.85 kB[22m
-[32m✓ built in 1.46s[39m
-== tests sur main ==
-code=1
-not ok 1 - carte livrée plus tard
-not ok 2 - Season Pass livré plus tard
-not ok 3 - encore payé : on attend
-not ok 4 - action demandée : alerte
-# tests 37
-# pass 33
-# fail 4
