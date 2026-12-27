@@ -70,8 +70,8 @@ export async function fulfilLvlkey(env, sql, fetchImpl, job) {
     console.error('lvlkey à vérifier à la main :', id, order?.status, order?.token);
     return { done: false, status: order?.status || 'unknown' };
   } catch (e) {
-    // 400/402 : refus explicite, rien n'a été débité chez lvlkey.
-    if (e.status === 400 || e.status === 402) {
+    // 400/402/409 : refus explicite, rien n'a été débité chez lvlkey.
+    if (e.status === 400 || e.status === 402 || e.status === 409) {
       await sql`SELECT public.nova_bs_fail(${id}::uuid, ${'lvlkey a refusé : ' + e.message}) AS r`;
       return { refunded: true };
     }
