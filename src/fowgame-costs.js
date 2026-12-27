@@ -6,15 +6,16 @@ import { neon } from '@neondatabase/serverless';
 import { ntfyTopic } from './alerts.js';
 import { PUBG_ITEMS } from './fowgame-pubg.js';
 import { sameCards } from './fowgame-giftcards.js';
-import { netflixCard, robloxCard } from './lvlkey-netflix.js';
+import { cardOf, isRouted, robloxCard } from './lvlkey-netflix.js';
 import { gameOf } from './lvlkey-retrouve.js';
 
 const FOW = 'https://b2b.fowgame.net/api/v1';
 const LVL = 'https://lvlkey.com/api/v1';
-const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa'];
+const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa'];
 const US = /^\s*(us|usa|united states)\s*$/i;
-const REGION = { netflix_card_usd: US, nintendo_eshop_usa: US, roblox_global: /^\s*(global|worldwide)\s*$/i };
-const QUERY = { netflix_card_usd: 'Netflix', nintendo_eshop_usa: 'Nintendo', roblox_global: 'Roblox' };
+const REGION = { netflix_card_usd: US, nintendo_eshop_usa: US, playstation_usa: US, xbox_usa: US, roblox_global: /^\s*(global|worldwide)\s*$/i };
+// Mêmes recherches qu'à la livraison (src/fowgame-giftcards.js).
+const QUERIES = { netflix_card_usd: ['Netflix'], nintendo_eshop_usa: ['Nintendo'], playstation_usa: ['PSN', 'PlayStation'], xbox_usa: ['Xbox'], roblox_global: ['Roblox'] };
 
 async function get(fetchImpl, url, headers) {
   const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(15000) });
@@ -70,7 +71,15 @@ async function pricer(env, fetchImpl, service) {
       return { prices: (id ? [Number(item?.priceUsd)] : []).concat(other.prices), states: states.concat(other.states) };
     };
   }
-  const catalog = (await fow('/catalog?q=' + QUERY[service] + '&limit=200')).items || [];
+  const catalogs = {};
+  const catalogFor = async job => {
+    let items = [];
+    for (const q of QUERIES[service]) {
+      items = catalogs[q] ||= (await fow('/catalog?q=' + q + '&limit=200')).items || [];
+      if (sameCards(items, job).length) break;
+    }
+    return items;
+  };
   let list;
   const categories = {};
   const lvlPrice = async card => {
@@ -87,14 +96,17 @@ async function pricer(env, fetchImpl, service) {
   };
   return async pack => {
     const job = { service_code: service, pack_code: pack.code, pack_label: pack.label };
+    const card = env.LVLKEY_API_KEY ? cardOf(job) || robloxCard(job) : null;
+    // Xbox 1 USD est livré par lvlkey seul : le stock FowGame ne compte pas.
+    if (card && !isRouted(job)) return lvlPrice(card);
+    const catalog = await catalogFor(job);
     const cards = sameCards(catalog, job).filter(i => REGION[service].test(i.regionEn || '') && i.method !== 'gift'
       && !(i.fields || []).length);
     const hits = cards.filter(i => i.inStock !== false && i.purchasable !== false);
     const prices = hits.length === 1 ? [Number(hits[0].priceUsd)] : [];
     // Catalogue vide : on ne sait pas. Carte absente d'un catalogue rempli : FowGame ne la vend pas.
     const states = hits.length ? [true] : cards.length ? [false] : catalog.length ? [] : [null];
-    const card = env.LVLKEY_API_KEY ? robloxCard(job) || netflixCard(job) : null;
-    // Sans lvlkey (Nintendo), une carte absente chez FowGame n'est livrable nulle part.
+    // Sans lvlkey pour cette carte, une carte absente chez FowGame n'est livrable nulle part.
     if (!card) return { prices, states: states.length ? states : [false] };
     const other = await lvlPrice(card);
     return { prices: prices.concat(other.prices), states: states.concat(other.states) };
