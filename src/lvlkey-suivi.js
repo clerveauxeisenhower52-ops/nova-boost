@@ -35,6 +35,8 @@ export async function sweepLvlkeyTracking(env, fetchImpl = fetch, sqlImpl = null
         done = (await sql`SELECT public.nova_gc_complete(${id}::uuid, ${'lvl:' + id}, ${JSON.stringify(codes)}::jsonb) AS r`)[0]?.r?.ok === true;
       } else if (job.kind === 'bs' && order.status === 'delivered') {
         done = (await sql`SELECT public.nova_bs_complete(${id}::uuid, ${'lvl:' + id}) AS r`)[0]?.r?.ok === true;
+      } else if (job.kind === 'pubg' && order.status === 'delivered') {
+        done = (await sql`SELECT public.nova_ff_complete(${id}::uuid, ${'lvl:' + id}) AS r`)[0]?.r?.ok === true;
       }
       if (done) delivered++;
       else if (order.status === 'action_required' || Date.now() - new Date(job.created_at).getTime() > ALERT_AFTER_MS) {
