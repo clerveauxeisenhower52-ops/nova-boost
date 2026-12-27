@@ -4,6 +4,8 @@
 // Sur une page de commande (body.nbo-open, voir openPage dans order.js), le pied de page est masqué : sinon il
 // apparaîtrait en haut, au-dessus de « Retour aux services ».
 // La bande verte « Authentification sécurisée par Neon Auth… » de la fenêtre de connexion est masquée (demande du propriétaire).
+import './gift-view.js';
+
 if (typeof document !== 'undefined' && !document.getElementById('nb-legal-style')) {
   const st = document.createElement('style');
   st.id = 'nb-legal-style';

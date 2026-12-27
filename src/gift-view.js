@@ -1,0 +1,59 @@
+// Page « Mes Gift Codes » : code masqué, boutons Voir et Copier, mode d'emploi.
+const HELP = [
+  [/netflix/i, 'Pour les comptes facturés en USD.', 'https://netflix.com/redeem', 'Utiliser sur netflix.com/redeem'],
+  [/robux|roblox/i, '', 'https://roblox.com/redeem', 'Utiliser sur roblox.com/redeem']
+];
+const mask = code => '••••••••' + (code.length > 8 ? code.slice(-4) : '');
+
+function button(label, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip';
+  b.textContent = label;
+  b.style.marginRight = '8px';
+  b.addEventListener('click', () => onClick(b));
+  return b;
+}
+
+function enhance(card) {
+  const name = card.querySelector('strong')?.textContent || '';
+  const codes = card.querySelectorAll('code:not([data-nb])');
+  if (!codes.length) return;
+  codes.forEach(el => {
+    el.dataset.nb = '1';
+    const code = el.textContent;
+    el.textContent = mask(code);
+    const actions = document.createElement('span');
+    actions.style.cssText = 'display:block;margin-top:8px';
+    actions.append(
+      button('Voir', b => {
+        const hidden = b.textContent === 'Voir';
+        el.textContent = hidden ? code : mask(code);
+        b.textContent = hidden ? 'Masquer' : 'Voir';
+      }),
+      button('Copier', async b => {
+        try { await navigator.clipboard.writeText(code); b.textContent = 'Copié ✓'; }
+        catch { el.textContent = code; b.textContent = 'Copie impossible'; }
+        setTimeout(() => { b.textContent = 'Copier'; }, 2000);
+      })
+    );
+    el.after(actions);
+  });
+  const help = HELP.find(h => h[0].test(name));
+  if (!help) return;
+  const [, note, url, label] = help;
+  const info = document.createElement('small');
+  info.style.cssText = 'display:block;margin-top:8px';
+  if (note) info.append(note + ' ');
+  const link = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener', textContent: label });
+  info.append(link);
+  card.querySelector('.detail')?.append(info);
+}
+
+const app = typeof document !== 'undefined' && document.getElementById('app');
+if (app) {
+  const run = () => app.querySelectorAll('.nb-setting').forEach(enhance);
+  // main.js remplace le contenu de #app à chaque affichage.
+  new MutationObserver(run).observe(app, { childList: true });
+  run();
+}
