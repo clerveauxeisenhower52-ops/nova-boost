@@ -1,9 +1,9 @@
-// PUBG Mobile livré par FowGame ou lvlkey, le moins cher (src/route-pubg.js). L'ID joueur est vérifié par G2Bulk (src/g2-pubg.js).
+// PUBG Mobile livré par FowGame ou lvlkey, le moins cher (src/route-lvlkey.js). L'ID joueur est vérifié par G2Bulk (src/g2-pubg.js).
 // Retour à FazerCards pour la livraison : PUBG_PROVIDER = "fazercards" dans wrangler.jsonc.
 import { neon } from '@neondatabase/serverless';
 import { checkPlayerWithProvider, sweepPubg } from './pubg.js';
 import { sweepFreeFireFowgame, REF } from './fowgame.js';
-import { routePubg } from './route-pubg.js';
+import { routePubg } from './route-lvlkey.js';
 import { g2bulkPubg, pubgViaG2Bulk } from './g2-pubg.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
