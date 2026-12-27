@@ -21,7 +21,7 @@ const CARDS = {
   'roblox_global:robux_1000': robux(1000),
   'roblox_global:robux_2500': robux(2500)
 };
-const cardOf = job => CARDS[job.service_code + ':' + job.pack_code];
+export const cardOf = job => CARDS[job.service_code + ':' + job.pack_code];
 export const isLvlCard = (env, job) => !!env.LVLKEY_API_KEY && !!cardOf(job);
 
 async function call(env, fetchImpl, path, body) {
@@ -33,7 +33,8 @@ async function call(env, fetchImpl, path, body) {
   });
   const data = await res.json().catch(() => null);
   // refused : réponse « ok: false » explicite, lvlkey ne débite jamais dans ce cas.
-  if (!res.ok || data?.ok !== true) throw Object.assign(new Error(String(data?.error || 'HTTP ' + res.status)), { refused: data?.ok === false });
+  // Une erreur 5xx n'est jamais un refus sûr : la commande a pu être créée quand même.
+  if (!res.ok || data?.ok !== true) throw Object.assign(new Error(String(data?.error || 'HTTP ' + res.status)), { refused: data?.ok === false && !(res.status >= 500) });
   return data;
 }
 
