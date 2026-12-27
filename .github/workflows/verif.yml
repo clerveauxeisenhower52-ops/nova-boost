@@ -1,0 +1,49 @@
+name: Verification temporaire
+on:
+  push:
+    branches: [verif-temp]
+permissions:
+  contents: write
+jobs:
+  verif:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          out=/tmp/resultat.txt
+          start=$(git rev-parse HEAD)
+          {
+            echo "== fusion locale de route-netflix =="
+            git merge --no-edit origin/route-netflix 2>&1; echo "code=$?"
+            git diff --name-only --diff-filter=U
+            echo "== installation =="
+            npm install --no-audit --no-fund 2>&1 | tail -3
+            echo "== tests (deux branches) =="
+            node --test > /tmp/t.txt 2>&1; echo "code=$?"
+            grep -E "^# (tests|pass|fail|skipped)|^not ok|^ *not ok|Error \[|error:" /tmp/t.txt | head -60
+            echo "== verification syntaxe =="
+            npm run check 2>&1 | tail -8; echo "code=${PIPESTATUS[0]}"
+            echo "== construction production =="
+            npm run build:prod > /tmp/b.txt 2>&1; echo "code=$?"
+            tail -15 /tmp/b.txt
+            echo "== tests sur main =="
+            git worktree add /tmp/main origin/main >/dev/null 2>&1
+            cd /tmp/main && npm install --no-audit --no-fund >/dev/null 2>&1
+            node --test > /tmp/m.txt 2>&1; echo "code=$?"
+            grep -E "^# (tests|pass|fail)|^not ok" /tmp/m.txt | head -30
+          } > $out 2>&1
+          cd $GITHUB_WORKSPACE
+          git merge --abort 2>/dev/null
+          git reset --hard $start
+          mkdir -p verif && cp $out verif/resultat.txt
+          git add verif/resultat.txt
+          git commit -m 'Resultat de la verification'
+          git push origin HEAD:verif-temp
+        shell: bash --noprofile --norc {0}
