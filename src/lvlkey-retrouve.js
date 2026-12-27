@@ -1,0 +1,47 @@
+// Retrouve le numéro d'un achat lvlkey quand la réponse s'est perdue (ex. HTTP 500 alors que la commande existe).
+// N'achète jamais rien : il rattache seulement le numéro, puis lvlkey-suivi.js récupère le code.
+// Au moindre doute (deux achats possibles), rien n'est rattaché et la commande reste « à vérifier ».
+import { cardOf } from './lvlkey-netflix.js';
+
+const API = 'https://lvlkey.com/api/v1';
+const WAIT_MS = 2 * 60 * 1000;      // l'appel d'achat (25 s au plus) est sûrement terminé
+const BEFORE_MS = 60 * 1000;        // écart d'horloge toléré
+const AFTER_MS = 3 * 60 * 1000;
+const keyOf = job => job.service_code + ':' + job.pack_code;
+
+export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
+  const lost = (await sql`SELECT public.nova_lvl_lost() AS r`)[0]?.r || [];
+  const due = lost.filter(j => cardOf(j) && Date.now() - Date.parse(j.since) >= WAIT_MS);
+  if (!due.length) return 0;
+  const get = async path => {
+    const res = await fetchImpl(API + path, { headers: { 'X-API-Key': env.LVLKEY_API_KEY }, signal: AbortSignal.timeout(25000) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.ok !== true) throw new Error(String(data?.error || 'HTTP ' + res.status));
+    return data;
+  };
+  const list = (await get('/orders')).orders || [];
+  let found = 0;
+  for (const job of due) {
+    const since = Date.parse(job.since);
+    // Deux commandes de la même carte sans numéro au même moment : impossible de savoir à qui est l'achat.
+    if (lost.some(o => o.order_id !== job.order_id && keyOf(o) === keyOf(job) && Math.abs(Date.parse(o.since) - since) <= BEFORE_MS + AFTER_MS)) continue;
+    const card = cardOf(job);
+    const near = list.filter(o => o.token && Date.parse(o.created_at) >= since - BEFORE_MS && Date.parse(o.created_at) <= since + AFTER_MS);
+    const matches = [];
+    for (const item of near) {
+      const order = (await get('/orders/' + encodeURIComponent(item.token))).order || {};
+      const lines = order.lines || [];
+      const line = lines[0];
+      if (lines.length !== 1 || Number(line.qty) !== 1) continue;
+      if (!card.category.test(line.category_name) || !card.region.test(line.category_name) || !card.offer.test(line.offer_name)) continue;
+      const codes = (line.codes || []).map(c => String(c).trim()).filter(Boolean);
+      const free = (await sql`SELECT public.nova_lvl_libre(${item.token}, ${JSON.stringify(codes)}::jsonb) AS r`)[0]?.r;
+      if (free === true) matches.push(item.token);
+    }
+    if (matches.length !== 1) continue;
+    await sql`SELECT public.nova_lvl_save(${job.order_id}::uuid, ${matches[0]}, 'gc') AS r`;
+    console.log('lvlkey achat retrouvé :', job.order_id);
+    found++;
+  }
+  return found;
+}

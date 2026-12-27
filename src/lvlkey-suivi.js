@@ -1,5 +1,6 @@
 // Revient chercher les commandes lvlkey pas livrées tout de suite. N'achète jamais rien.
 import { neon } from '@neondatabase/serverless';
+import { retrieveLostLvlOrders } from './lvlkey-retrouve.js';
 
 const API = 'https://lvlkey.com/api/v1';
 const ALERT_AFTER_MS = 10 * 60 * 1000;
@@ -14,6 +15,8 @@ export async function saveLvlToken(sql, id, token, kind) {
 export async function sweepLvlkeyTracking(env, fetchImpl = fetch, sqlImpl = null) {
   if (!env.LVLKEY_API_KEY) return { skipped: 'no_key' };
   const sql = sqlImpl || neon(env.BACKEND_DATABASE_URL || env.DATABASE_URL);
+  try { await retrieveLostLvlOrders(env, sql, fetchImpl); }
+  catch (e) { console.error('lvlkey achat perdu :', e?.message || e); }
   const jobs = (await sql`SELECT public.nova_lvl_pending() AS r`)[0]?.r || [];
   let delivered = 0;
   for (const job of jobs) {
