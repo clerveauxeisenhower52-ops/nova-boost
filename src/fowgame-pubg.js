@@ -1,8 +1,9 @@
-// PUBG Mobile livré par FowGame. L'ID joueur est vérifié par G2Bulk (src/g2-pubg.js).
+// PUBG Mobile livré par FowGame ou lvlkey, le moins cher (src/route-lvlkey.js). L'ID joueur est vérifié par G2Bulk (src/g2-pubg.js).
 // Retour à FazerCards pour la livraison : PUBG_PROVIDER = "fazercards" dans wrangler.jsonc.
 import { neon } from '@neondatabase/serverless';
 import { checkPlayerWithProvider, sweepPubg } from './pubg.js';
-import { fulfilFowgame, sweepFreeFireFowgame, REF } from './fowgame.js';
+import { sweepFreeFireFowgame, REF } from './fowgame.js';
+import { routePubg } from './route-lvlkey.js';
 import { g2bulkPubg, pubgViaG2Bulk } from './g2-pubg.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
@@ -23,11 +24,17 @@ export const pubgOnFowgame = env => env.PUBG_PROVIDER !== 'fazercards' && !!env.
 
 const dbUrl = env => env.BACKEND_DATABASE_URL || env.DATABASE_URL;
 
-async function validate(env, fetchImpl, job) {
+async function checkAccount(env, fetchImpl, job) {
   const v = await checkPlayerWithProvider(pubgViaG2Bulk(env), job.player_id, g2bulkPubg(env, fetchImpl));
   if (v.status === 'invalid') return { invalid: 'ID joueur introuvable chez PUBG Mobile' };
   if (v.status === 'wrong_region') return { invalid: 'Compte PUBG hors version Global' };
   if (v.status !== 'valid') return { wait: 'Vérification du compte impossible' };
+  return {};
+}
+
+async function validate(env, fetchImpl, job) {
+  const account = await checkAccount(env, fetchImpl, job);
+  if (account.invalid || account.wait) return account;
   const res = await fetchImpl(API + '/catalog/' + encodeURIComponent(PUBG_ITEMS[job.pack_code]), {
     headers: { Authorization: 'Bearer ' + env.FOWGAME_API_KEY }, signal: AbortSignal.timeout(20000)
   });
@@ -40,7 +47,8 @@ export async function sweepPubgFowgame(env, fetchImpl = fetch, sqlImpl = null) {
   const sql = sqlImpl || neon(dbUrl(env));
   const work = (await sql`SELECT public.nova_pubg_work(5) AS r`)[0]?.r || {};
   // Commandes encore en cours chez FazerCards : suivies par src/pubg.js, sans nouvel achat.
-  const old = (work.track || []).filter(j => !String(j.provider_reference || '').startsWith(REF));
+  // Celles de lvlkey (« lvl: ») sont suivies par src/lvlkey-suivi.js.
+  const old = (work.track || []).filter(j => !/^(fow|lvl):/.test(String(j.provider_reference || '')));
   if (old.length) {
     const trackOnly = (strings, ...values) => strings[0].includes('nova_pubg_work')
       ? Promise.resolve([{ r: { new: [], track: old } }]) : sql(strings, ...values);
@@ -49,7 +57,7 @@ export async function sweepPubgFowgame(env, fetchImpl = fetch, sqlImpl = null) {
   const fowEnv = { ...env, FOWGAME_FF_ITEMS: JSON.stringify(PUBG_ITEMS) };
   const out = [];
   for (const job of work.new || []) {
-    out.push({ id: job.order_id, ...(await fulfilFowgame(fowEnv, sql, fetchImpl, job, j => validate(env, fetchImpl, j))) });
+    out.push({ id: job.order_id, ...(await routePubg(fowEnv, sql, fetchImpl, job, j => checkAccount(env, fetchImpl, j), j => validate(env, fetchImpl, j))) });
   }
   // Suivi des commandes FowGame : même logique que Free Fire.
   const track = (work.track || []).filter(j => String(j.provider_reference || '').startsWith(REF));

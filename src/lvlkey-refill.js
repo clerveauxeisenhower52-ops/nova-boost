@@ -3,12 +3,13 @@ import { parseKey, addressOf, checksumOk, parseUnits, transferData, signLegacyTx
 import { ntfyTopic } from './alerts.js';
 
 // Recharge automatique du solde lvlkey : envoi d'USDT BEP20 vers l'adresse de dépôt fixe (même wallet que FowGame).
-// Comme src/fowgame-refill.js : envoie seulement ce qui manque pour les Season Pass en attente.
+// Comme src/fowgame-refill.js : envoie seulement ce qui manque pour les commandes en attente.
+// Plafonds : MAX_ONE par envoi (le reste part à l'envoi suivant) et DAILY_MAX sur 24 h.
 // Mode : LVLKEY_REFILL_MODE, sinon FOW_REFILL_MODE ("LIVE" envoie ; sinon DRY_RUN).
 // Table : sql/lvlkey_refills.sql. Un envoi non crédité bloque tout jusqu'à vérification :
 //   UPDATE public.lvlkey_refills SET reviewed = true WHERE id = '<id>';
 export const DEPOSIT = '0xCBbb0456f2d8aEEA8A86c527C1C5e0Edb7aF00e9';
-const MAX_ONE = 90, DAILY_MAX = 200;
+const MAX_ONE = 120, DAILY_MAX = 200;
 const API = 'https://lvlkey.com/api/v1';
 const USDT_BSC = '0x55d398326f99059ff775485246999027b3197955';
 const RPC = 'https://bsc-dataseed.binance.org';
@@ -111,14 +112,15 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
   if (!Number.isFinite(balance)) return { error: 'solde_illisible' };
   if (needed - balance <= 0.0001) return { enough: true };
   // Même calcul que FowGame : le manque, 1 $ au minimum.
-  const amount = Math.max(1, Math.ceil((needed - balance + 0.02) * 100 - 1e-9) / 100);
-  if (amount > MAX_ONE) { await alert('plafond', `Il manque ${amount} $, plafond ${MAX_ONE} $.`); return { error: 'plafond' }; }
+  const missing = Math.max(1, Math.ceil((needed - balance + 0.02) * 100 - 1e-9) / 100);
   const recent = (await sql`SELECT
     coalesce(sum(amount) FILTER (WHERE tx_hash IS NOT NULL AND created_at > now() - interval '24 hours'), 0) AS spent,
     coalesce(bool_or(status = 'failed' AND updated_at > now() - interval '15 minutes'), false) AS cooldown
     FROM public.lvlkey_refills`)[0];
   if (recent.cooldown) return { cooldown: true };
-  if (Number(recent.spent) + amount > DAILY_MAX) { await alert('jour', `Plafond de ${DAILY_MAX} $ par 24 h atteint.`); return { error: 'plafond_journalier' }; }
+  const left = Math.floor((DAILY_MAX - Number(recent.spent || 0)) * 100 + 1e-9) / 100;
+  if (left < 1) { await alert('jour', `Plafond de ${DAILY_MAX} $ par 24 h atteint.`); return { error: 'plafond_journalier' }; }
+  const amount = Math.min(missing, MAX_ONE, left);
   const other = (await sql`SELECT public.nova_fow_refill_state() AS r`)[0]?.r || {};
   if (other.active || other.fazer_busy) return { waiting: true };
   if (!live) return { dry_run: true, would_refill_usd: amount };

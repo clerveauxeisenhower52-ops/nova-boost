@@ -3,6 +3,7 @@
 // Au moindre doute (deux achats possibles), rien n'est rattaché et la commande reste « à vérifier ».
 import { cardOf, robloxCard } from './lvlkey-netflix.js';
 import { ntfyTopic } from './alerts.js';
+import { offerUcCount } from './pubg.js';
 
 const API = 'https://lvlkey.com/api/v1';
 const WAIT_MS = 2 * 60 * 1000;      // l'appel d'achat (25 s au plus) est sûrement terminé
@@ -14,7 +15,22 @@ const ALERT_MS = 10 * 60 * 1000;
 const PASS = { category: /blood\s*strike/i, region: /./, offer: /^\s*season\s*pass\s*$/i };
 const isPass = job => job.service_code === 'blood_strike' && job.pack_code === 'bs-season' && !!job.player_id;
 const samePlayer = (target, id) => String(target || '').replace(/^\D*/, '').trim() === String(id).replace(/\s/g, '');
-const keyOf = job => job.service_code + ':' + job.pack_code + ':' + (job.service_code === 'blood_strike' ? job.player_id : '');
+// Free Fire et PUBG : mêmes offres que src/route-lvlkey.js, reconnues aussi par l'ID du joueur.
+const plain = name => String(name).replace(/(\d),(\d)/g, '$1$2');
+export function gameOf(job) {
+  const quantity = Number(job.pack_quantity);
+  if (!job.player_id || !(quantity > 0)) return null;
+  if (job.service_code === 'free_fire' && job.pack_kind === 'diamonds') return {
+    category: { test: n => /free\s*fire/i.test(n) && /latam|latin\s*america/i.test(n) }, region: /./,
+    offer: { test: n => Number(plain(n).match(/^\s*(\d+)\s*diamonds?\s*$/i)?.[1]) === quantity }
+  };
+  if (job.service_code === 'pubg_mobile') return {
+    category: { test: n => /pubg\s*mobile/i.test(n) && !/\b(kr|korea|japan|jp|vietnam|vn|tw|taiwan|bgmi|india)\b/i.test(n) }, region: /./,
+    offer: { test: n => offerUcCount(plain(n)) === quantity }
+  };
+  return null;
+}
+const keyOf = job => job.service_code + ':' + job.pack_code + ':' + (job.player_id && (job.service_code === 'blood_strike' || gameOf(job)) ? job.player_id : '');
 
 // Season Pass toujours introuvable après 10 minutes : alerte (au plus toutes les 6 h).
 async function alertLostSeasonPass(env, sql, fetchImpl, lost) {
@@ -37,7 +53,7 @@ async function alertLostSeasonPass(env, sql, fetchImpl, lost) {
 export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
   const lost = (await sql`SELECT public.nova_lvl_lost() AS r`)[0]?.r || [];
   await alertLostSeasonPass(env, sql, fetchImpl, lost);
-  const due = lost.filter(j => (cardOf(j) || robloxCard(j) || isPass(j)) && Date.now() - Date.parse(j.since) >= WAIT_MS);
+  const due = lost.filter(j => (cardOf(j) || robloxCard(j) || isPass(j) || gameOf(j)) && Date.now() - Date.parse(j.since) >= WAIT_MS);
   if (!due.length) return 0;
   const get = async path => {
     const res = await fetchImpl(API + path, { headers: { 'X-API-Key': env.LVLKEY_API_KEY }, signal: AbortSignal.timeout(25000) });
@@ -52,7 +68,8 @@ export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
     // Deux commandes identiques sans numéro au même moment : impossible de savoir à qui est l'achat.
     if (lost.some(o => o.order_id !== job.order_id && keyOf(o) === keyOf(job) && Math.abs(Date.parse(o.since) - since) <= BEFORE_MS + AFTER_MS)) continue;
     const pass = isPass(job);
-    const card = pass ? PASS : cardOf(job) || robloxCard(job);
+    const game = gameOf(job);
+    const card = pass ? PASS : game || cardOf(job) || robloxCard(job);
     const near = list.filter(o => o.token && Date.parse(o.created_at) >= since - BEFORE_MS && Date.parse(o.created_at) <= since + AFTER_MS);
     const matches = [];
     for (const item of near) {
@@ -61,13 +78,13 @@ export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
       const line = lines[0];
       if (lines.length !== 1 || Number(line.qty) !== 1) continue;
       if (!card.category.test(line.category_name) || !card.region.test(line.category_name) || !card.offer.test(line.offer_name)) continue;
-      if (pass && !samePlayer(line.target, job.player_id)) continue;
+      if ((pass || game) && !samePlayer(line.target, job.player_id)) continue;
       const codes = (line.codes || []).map(c => String(c).trim()).filter(Boolean);
       const free = (await sql`SELECT public.nova_lvl_libre(${item.token}, ${JSON.stringify(codes)}::jsonb) AS r`)[0]?.r;
       if (free === true) matches.push(item.token);
     }
     if (matches.length !== 1) continue;
-    await sql`SELECT public.nova_lvl_save(${job.order_id}::uuid, ${matches[0]}, ${pass ? 'bs' : 'gc'}) AS r`;
+    await sql`SELECT public.nova_lvl_save(${job.order_id}::uuid, ${matches[0]}, ${pass ? 'bs' : game ? 'pubg' : 'gc'}) AS r`;
     console.log('lvlkey achat retrouvé :', job.order_id);
     found++;
   }

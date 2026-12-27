@@ -1,13 +1,13 @@
 // Enveloppe d'entry.js pour livrer Free Fire, PUBG et Blood Strike par Fowgame.
 // Activation (wrangler.jsonc) : "main": "src/entry-fow.js", FREEFIRE_PROVIDER = "fowgame", FOWGAME_FF_ITEMS.
 // À activer seulement quand aucune commande Free Fire n'est en cours chez FazerCards.
-// Le joueur et son serveur (NA) sont vérifiés par G2Bulk (src/g2-ff.js) ; la livraison est faite par Fowgame.
+// Le joueur et son serveur (NA) sont vérifiés par G2Bulk (src/g2-ff.js) ; la livraison est faite par FowGame ou lvlkey.
 // Le joueur PUBG est aussi vérifié par G2Bulk (src/g2-pubg.js).
 import { neon } from '@neondatabase/serverless';
 import entry, { PAYOUT_CRON } from './entry.js';
 import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
 import { handlePubgValidate } from './pubg.js';
-import { sweepFreeFireFowgame } from './fowgame.js';
+import { sweepFreeFireRouted } from './route-lvlkey.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
 import { poppoOnFowgame, sweepPoppoFowgame, refillSqlWithPoppo } from './fowgame-poppo.js';
 import { giftOnFowgame, sweepGiftCardsFowgame, refillSqlWithGiftCards } from './fowgame-giftcards.js';
@@ -35,7 +35,7 @@ async function sweep(env) {
     if (v.status === 'wrong_region' && v.region) return { invalid: 'Compte hors serveur NA (serveur : ' + v.region + ')' };
     return { wait: 'Vérification du compte impossible' };
   };
-  const r = await sweepFreeFireFowgame(env, neon(url), validate);
+  const r = await sweepFreeFireRouted(env, neon(url), validate);
   console.log('Free Fire Fowgame :', JSON.stringify(r));
 }
 
