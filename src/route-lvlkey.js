@@ -10,6 +10,7 @@ const FOW_API = 'https://b2b.fowgame.net/api/v1';
 const LVL_API = 'https://lvlkey.com/api/v1';
 const MAX = 1.15;
 const FOW_MIN = 0.9; // prix trop bas = probablement le mauvais article
+const REFUND_AFTER = 10 * 60 * 1000; // rupture chez tous les fournisseurs : remboursement après 10 minutes
 const REGIONAL = /\b(kr|korea|japan|jp|vietnam|vn|tw|taiwan|bgmi|india)\b/i;
 
 async function fow(env, fetchImpl, path) {
@@ -33,9 +34,9 @@ async function lvl(env, fetchImpl, path, body) {
 }
 
 async function fowQuote(env, fetchImpl, itemId) {
-  if (!itemId) return { reason: 'article non configuré' };
+  if (!itemId) return { reason: 'article non configuré', none: true };
   const { item } = await fow(env, fetchImpl, '/catalog/' + encodeURIComponent(itemId));
-  if (!item || item.purchasable === false || item.inStock === false) return { reason: 'article indisponible' };
+  if (!item || item.purchasable === false || item.inStock === false) return { reason: 'article indisponible', gone: true };
   const price = Number(item.priceUsd);
   const balance = await fow(env, fetchImpl, '/balance');
   if (balance.paused) return { reason: 'achats suspendus' };
@@ -59,6 +60,8 @@ const FREE_FIRE = {
 
 // Lecture seule : offre, prix et solde lvlkey.
 async function lvlQuote(env, fetchImpl, job, game) {
+  // Les abonnements Free Fire ne sont jamais achetés chez lvlkey.
+  if (game === FREE_FIRE && job.pack_kind !== 'diamonds') return { reason: 'non vendu', none: true };
   const list = await lvl(env, fetchImpl, '/topups');
   const cats = (list.items || []).filter(c => game.category(String(c.name)));
   let found = [];
@@ -69,7 +72,7 @@ async function lvlQuote(env, fetchImpl, job, game) {
     }
   }
   if (found.length > 1) found = found.filter(f => f.category.category_id === game.preferred);
-  if (found.length !== 1) return { reason: 'offre introuvable ou ambiguë' };
+  if (found.length !== 1) return { reason: 'offre introuvable ou ambiguë', gone: cats.length > 0 && !found.length };
   const { category, offer, fields } = found[0];
   if (fields.length !== 1 || fields[0].key !== 'player_id') return { reason: 'champs inattendus' };
   const balance = Number((await lvl(env, fetchImpl, '/balance')).balance);
@@ -138,16 +141,18 @@ async function route(env, sql, fetchImpl, job, checkAccount, checkFow, game) {
   }
   if (account.wait) return hold(account.wait);
   const checked = async () => account;
+  let noFowOrder = false;
   try {
     // Commande FowGame déjà créée : on la reprend, sans racheter ailleurs.
     const found = await fow(env, fetchImpl, '/orders?clientOrderId=' + encodeURIComponent(job.order_id));
     if (found.orders?.[0]) return viaFow(checked);
+    noFowOrder = true;
   } catch { /* FowGame injoignable : lvlkey peut prendre la commande. */ }
 
   const itemId = JSON.parse(env.FOWGAME_FF_ITEMS || '{}')[job.pack_kind === 'diamonds' ? String(job.pack_quantity) : job.pack_code];
   const down = e => ({ reason: 'indisponible (' + e.message + ')' });
   const fits = min => q => q.price >= cost * min && q.price <= cost * MAX ? q
-    : { reason: q.reason || 'prix trop élevé ou anormal (' + q.price + ')', short: q.short };
+    : q.gone || q.none ? q : { reason: q.reason || 'prix trop élevé ou anormal (' + q.price + ')', short: q.short };
   const [f, l] = await Promise.all([
     claimed === 'lvl' ? { reason: 'non consulté' } : fowQuote(env, fetchImpl, itemId).then(fits(FOW_MIN)).catch(down),
     lvlQuote(env, fetchImpl, job, game).then(fits(FOW_MIN)).catch(down)
@@ -162,6 +167,12 @@ async function route(env, sql, fetchImpl, job, checkAccount, checkFow, game) {
   // À prix égal, FowGame : sa clé anti-doublon est plus sûre.
   if (f.price && !(l.price < f.price)) return (await claim('fow')) === 'fow' ? viaFow(checked) : { skipped: 'other_supplier' };
   if (l.price) return (await claim('lvl')) === 'lvl' ? buyLvlkey(env, sql, fetchImpl, job, l) : { skipped: 'other_supplier' };
+  // Rupture sûre partout (ni solde, ni prix, ni panne) et aucun achat en cours : le client est remboursé.
+  const out = q => q.gone || q.none;
+  if (noFowOrder && out(f) && out(l) && (f.gone || l.gone) && Date.now() - Date.parse(job.created_at) > REFUND_AFTER) {
+    await sql`SELECT public.nova_ff_fail(${job.order_id}::uuid, ${'Rupture de stock chez les fournisseurs'}) AS r`;
+    return { refunded: true, reason: 'rupture de stock' };
+  }
   return hold(('Aucun fournisseur disponible. FowGame : ' + f.reason + ' ; lvlkey : ' + l.reason).slice(0, 300));
 }
 
