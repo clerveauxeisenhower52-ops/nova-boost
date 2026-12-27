@@ -1,7 +1,9 @@
 // Page « Mes Gift Codes » : code masqué, boutons Voir et Copier, mode d'emploi.
 const HELP = [
   [/netflix/i, 'Pour les comptes facturés en USD.', 'https://netflix.com/redeem', 'Utiliser sur netflix.com/redeem'],
-  [/robux|roblox/i, '', 'https://roblox.com/redeem', 'Utiliser sur roblox.com/redeem']
+  [/robux|roblox/i, '', 'https://roblox.com/redeem', 'Utiliser sur roblox.com/redeem'],
+  // Cartes Xbox liées à la région du compte (nos cartes sont US).
+  [/xbox/i, 'Compte Microsoft région États-Unis seulement.', 'https://redeem.microsoft.com', 'Utiliser sur redeem.microsoft.com']
 ];
 const mask = code => '••••••••' + (code.length > 8 ? code.slice(-4) : '');
 
