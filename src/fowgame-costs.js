@@ -1,44 +1,92 @@
-// Met à jour freefire_pack_costs.cost_usd avec les prix FowGame, une fois par heure. Les prix de vente HTG ne changent pas.
-// Baisse ou hausse jusqu'à 15 % : appliquée. Au-delà : rien ne change et une alerte ntfy est envoyée (une par jour et par pack).
-// La règle est appliquée par la fonction SQL nova_ff_update_cost (db/fowgame-costs.sql).
+// Relève les coûts chez les fournisseurs qui peuvent livrer chaque article, une fois par heure et par service.
+// Un service toutes les 15 minutes, pour rester sous la limite de requêtes d'un passage Cloudflare.
+// Jusqu'à 15 % de changement : appliqué. Au-delà : rien ne change et une alerte ntfy part (db/price-sync.sql).
+// lvlkey n'est compté que là où il peut livrer : Roblox (le moins cher des deux) et Netflix 75 USD.
 import { neon } from '@neondatabase/serverless';
 import { ntfyTopic } from './alerts.js';
+import { PUBG_ITEMS } from './fowgame-pubg.js';
+import { sameCards } from './fowgame-giftcards.js';
+import { cardOf, robloxCard } from './lvlkey-netflix.js';
 
-const API = 'https://b2b.fowgame.net/api/v1';
+const FOW = 'https://b2b.fowgame.net/api/v1';
+const LVL = 'https://lvlkey.com/api/v1';
+const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global'];
+const REGION = { netflix_card_usd: /^\s*(us|usa|united states)\s*$/i, roblox_global: /^\s*(global|worldwide)\s*$/i };
+
+async function get(fetchImpl, url, headers) {
+  const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
 
 async function alertBlocked(env, fetchImpl, code, oldCost, price) {
   const topic = ntfyTopic(env.NTFY_TOPIC);
   const key = 'fow_cost_alert_' + code;
   if (!topic || await env.WAKE.get(key)) return;
   const headers = env.NTFY_TOKEN ? { Authorization: 'Bearer ' + env.NTFY_TOKEN } : {};
-  const res = await fetchImpl('https://ntfy.sh/' + topic + '?title=' + encodeURIComponent('Nova Boost - Hausse FowGame') + '&priority=5', {
+  const res = await fetchImpl('https://ntfy.sh/' + topic + '?title=' + encodeURIComponent('Nova Boost - Prix fournisseur') + '&priority=5', {
     method: 'POST', headers, signal: AbortSignal.timeout(10000),
-    body: code + ' : ' + oldCost + ' $ -> ' + price + ' $ (plus de 15 %). Coût non modifié, commandes en attente. Vérifie ton prix de vente.'
+    body: code + ' : ' + oldCost + ' $ -> ' + price + ' $ (plus de 15 %). Coût non modifié. Vérifie ton prix de vente.'
   });
   if (res.ok) await env.WAKE.put(key, '1', { expirationTtl: 86400 });
+}
+
+// Renvoie une fonction pack -> liste des prix disponibles.
+async function pricer(env, fetchImpl, service) {
+  const fow = path => get(fetchImpl, FOW + path, { Authorization: 'Bearer ' + env.FOWGAME_API_KEY });
+  const lvl = path => get(fetchImpl, LVL + path, { 'X-API-Key': env.LVLKEY_API_KEY });
+  if (service === 'free_fire' || service === 'pubg_mobile') {
+    const items = service === 'pubg_mobile' ? PUBG_ITEMS : JSON.parse(env.FOWGAME_FF_ITEMS || '{}');
+    return async pack => {
+      const id = items[pack.code] || items[pack.code.replace(/^ff-/, '')];
+      return id ? [Number((await fow('/catalog/' + encodeURIComponent(id))).item?.priceUsd)] : [];
+    };
+  }
+  const catalog = (await fow('/catalog?q=' + (service === 'roblox_global' ? 'Roblox' : 'Netflix') + '&limit=200')).items || [];
+  let list;
+  const categories = {};
+  const lvlPrice = async card => {
+    list ||= (await lvl('/giftcards')).items || [];
+    const found = list.filter(c => card.category.test(c.name) && card.region.test(c.name));
+    if (found.length !== 1) return [];
+    const id = found[0].category_id;
+    categories[id] ||= (await lvl('/giftcards/' + encodeURIComponent(id))).offers || [];
+    const offers = categories[id].filter(o => card.offer.test(o.name));
+    return offers.length === 1 && Number(offers[0].stock) >= 1 ? [Number(offers[0].price)] : [];
+  };
+  return async pack => {
+    const job = { service_code: service, pack_code: pack.code, pack_label: pack.label };
+    // Netflix 75 USD est acheté chez lvlkey seulement.
+    if (cardOf(job) && service === 'netflix_card_usd') return env.LVLKEY_API_KEY ? lvlPrice(cardOf(job)) : [];
+    const hits = sameCards(catalog, job).filter(i => REGION[service].test(i.regionEn || '') && i.method !== 'gift'
+      && !(i.fields || []).length && i.inStock !== false && i.purchasable !== false);
+    const prices = hits.length === 1 ? [Number(hits[0].priceUsd)] : [];
+    const card = service === 'roblox_global' && env.LVLKEY_API_KEY ? robloxCard(job) : null;
+    return card ? prices.concat(await lvlPrice(card)) : prices;
+  };
 }
 
 export async function syncFowgameCosts(env, fetchImpl = fetch, sqlImpl = null) {
   const url = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
   if (!env.FOWGAME_API_KEY || !env.WAKE || (!url && !sqlImpl)) return { skipped: 'not_configured' };
-  if (await env.WAKE.get('fow_costs')) return { skipped: 'recent' };
-  await env.WAKE.put('fow_costs', '1', { expirationTtl: 3600 });
+  if (await env.WAKE.get('price_lock')) return { skipped: 'recent' };
+  await env.WAKE.put('price_lock', '1', { expirationTtl: 900 });
+  const turn = (Number(await env.WAKE.get('price_turn')) || 0) % SERVICES.length;
+  await env.WAKE.put('price_turn', String(turn + 1));
+  const service = SERVICES[turn];
   const sql = sqlImpl || neon(url);
-  const items = JSON.parse(env.FOWGAME_FF_ITEMS || '{}');
+  const packs = (await sql`SELECT public.nova_sync_packs(${service}::text) AS r`)[0]?.r || [];
+  const pricesOf = await pricer(env, fetchImpl, service);
   const out = {};
-  for (const [key, itemId] of Object.entries(items)) {
-    const code = /^\d+$/.test(key) ? 'ff-' + key : key;
+  for (const pack of packs) {
     try {
-      const res = await fetchImpl(API + '/catalog/' + encodeURIComponent(itemId), {
-        headers: { Authorization: 'Bearer ' + env.FOWGAME_API_KEY }, signal: AbortSignal.timeout(15000)
-      });
-      const price = Number((await res.json())?.item?.priceUsd);
-      if (!res.ok || !(price > 0)) { out[code] = 'no_price_' + res.status; continue; }
-      const rows = await sql`SELECT public.nova_ff_update_cost(${code}::text, ${price}::numeric) AS r`;
-      const r = rows[0]?.r || {};
-      out[code] = r.status;
-      if (r.status === 'blocked') await alertBlocked(env, fetchImpl, code, r.old, price);
-    } catch (e) { out[code] = 'error'; console.warn('Coût FowGame', code, e?.message || e); }
+      const prices = (await pricesOf(pack)).filter(p => p > 0);
+      if (!prices.length) { out[pack.code] = 'no_price'; continue; }
+      const price = Math.min(...prices);
+      const r = (await sql`SELECT public.nova_sync_cost(${service}::text, ${pack.code}::text, ${price}::numeric) AS r`)[0]?.r || {};
+      out[pack.code] = r.status;
+      if (r.status === 'blocked') await alertBlocked(env, fetchImpl, service + ' ' + pack.code, r.old, price);
+    } catch (e) { out[pack.code] = 'error'; console.warn('Coût', service, pack.code, e?.message || e); }
   }
-  return out;
+  return { service, ...out };
 }
