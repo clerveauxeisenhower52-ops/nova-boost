@@ -148,7 +148,8 @@ export async function routeCard(env, sql, fetchImpl, job) {
     const price = Number(item.priceUsd);
     if (!fits(price)) return { reason: 'prix trop élevé ou anormal (' + price + ')' };
     const balance = await fow(env, fetchImpl, 'GET', '/balance');
-    if (balance.paused || !(Number(balance.availableUsd) >= price)) return { reason: 'solde insuffisant' };
+    if (balance.paused) return { reason: 'achats suspendus' };
+    if (!(Number(balance.availableUsd) >= price)) return { reason: 'solde insuffisant', short: price };
     return { price };
   };
   const lvlQuote = async () => {
@@ -157,7 +158,7 @@ export async function routeCard(env, sql, fetchImpl, job) {
     if (!(Number(q.offer.stock) >= 1)) return { reason: 'rupture de stock', stock: true };
     const price = Number(q.offer.price);
     if (!fits(price)) return { reason: 'prix trop élevé ou anormal (' + price + ')' };
-    if (!(q.balance >= price)) return { reason: 'solde insuffisant' };
+    if (!(q.balance >= price)) return { reason: 'solde insuffisant', short: price };
     return { price };
   };
   const down = e => ({ reason: 'indisponible (' + (e.code || e.status || e.message) + ')' });
@@ -166,6 +167,8 @@ export async function routeCard(env, sql, fetchImpl, job) {
   // À prix égal, FowGame : sa clé anti-doublon est plus sûre.
   if (f.price && !(l.price < f.price)) return fulfil(env, sql, fetchImpl, job);
   if (l.price) return fulfilLvlkeyCard(env, sql, fetchImpl, job);
+  // Aucun des deux ne peut payer : la recharge va au moins cher. Ce texte sert au calcul de la recharge lvlkey.
+  if (f.short && l.short && f.short <= l.short) l.reason = 'solde bas, FowGame moins cher';
   const reason = ('Aucun fournisseur disponible. FowGame : ' + f.reason + ' ; lvlkey : ' + l.reason).slice(0, 300);
   if (f.stock && l.stock && Date.now() - new Date(job.created_at).getTime() > STOCK_WAIT_MS) return fail(sql, job, reason);
   return hold(sql, job, reason);
