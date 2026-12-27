@@ -8,7 +8,6 @@ import { ntfyTopic } from './alerts.js';
 // Table : sql/lvlkey_refills.sql. Un envoi non crédité bloque tout jusqu'à vérification :
 //   UPDATE public.lvlkey_refills SET reviewed = true WHERE id = '<id>';
 export const DEPOSIT = '0xCBbb0456f2d8aEEA8A86c527C1C5e0Edb7aF00e9';
-const MAX_ONE = 90, DAILY_MAX = 200;
 const API = 'https://lvlkey.com/api/v1';
 const USDT_BSC = '0x55d398326f99059ff775485246999027b3197955';
 const RPC = 'https://bsc-dataseed.binance.org';
@@ -112,13 +111,10 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
   if (needed - balance <= 0.0001) return { enough: true };
   // Même calcul que FowGame : le manque, 1 $ au minimum.
   const amount = Math.max(1, Math.ceil((needed - balance + 0.02) * 100 - 1e-9) / 100);
-  if (amount > MAX_ONE) { await alert('plafond', `Il manque ${amount} $, plafond ${MAX_ONE} $.`); return { error: 'plafond' }; }
   const recent = (await sql`SELECT
-    coalesce(sum(amount) FILTER (WHERE tx_hash IS NOT NULL AND created_at > now() - interval '24 hours'), 0) AS spent,
     coalesce(bool_or(status = 'failed' AND updated_at > now() - interval '15 minutes'), false) AS cooldown
     FROM public.lvlkey_refills`)[0];
   if (recent.cooldown) return { cooldown: true };
-  if (Number(recent.spent) + amount > DAILY_MAX) { await alert('jour', `Plafond de ${DAILY_MAX} $ par 24 h atteint.`); return { error: 'plafond_journalier' }; }
   const other = (await sql`SELECT public.nova_fow_refill_state() AS r`)[0]?.r || {};
   if (other.active || other.fazer_busy) return { waiting: true };
   if (!live) return { dry_run: true, would_refill_usd: amount };
