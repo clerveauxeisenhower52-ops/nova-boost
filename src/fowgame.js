@@ -2,7 +2,7 @@
 // Réglage FOWGAME_FF_ITEMS : JSON { "110": "itemId Fowgame", ... } (clé = nombre de diamants, ou pack_code).
 // La vérification du compte NA est faite avant, par la fonction reçue en paramètre (FazerCards).
 
-import { fulfil as fulfilFazer, sweepFreeFire } from './freefire.js';
+import { fulfil as fulfilFazer, offerMatchesPack, sweepFreeFire } from './freefire.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const FZ_API = 'https://api.fzr.cards/api/v2';
@@ -111,6 +111,8 @@ async function fazerQuote(env, fetchImpl, job) {
   const offer = offers.find(o => job.fazer_offer_id && String(o.offer_id) === String(job.fazer_offer_id))
     || offers.find(o => job.fazer_product && norm(o.name) === norm(job.fazer_product));
   if (!offer) return { reason: 'offre introuvable' };
+  // Même contrôle qu'à la livraison : sinon la commande resterait bloquée chez FazerCards.
+  if (!offerMatchesPack(offer.name, job)) return { reason: 'offre différente du pack' };
   const price = Number(offer.price_usd);
   const balance = Number((await fazerGet(env, fetchImpl, '/balance')).balance);
   if (!(balance >= price)) return { reason: 'solde insuffisant' };
