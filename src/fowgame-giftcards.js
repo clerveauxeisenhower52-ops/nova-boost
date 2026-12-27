@@ -2,7 +2,7 @@
 // Seule une carte de région US est achetée ; au moindre doute la commande reste en attente.
 import { neon } from '@neondatabase/serverless';
 import { sweepGiftCards } from './giftcards.js';
-import { fulfilLvlkeyCard, isLvlCard, isLvlRef } from './lvlkey-netflix.js';
+import { fulfilLvlkeyCard, isLvlCard, isLvlRef, quoteLvlkeyCard, robloxCard } from './lvlkey-netflix.js';
 
 const API = 'https://b2b.fowgame.net/api/v1';
 const REF = 'fow:';
@@ -110,6 +110,10 @@ async function fulfil(env, sql, fetchImpl, job) {
     const balance = await fow(env, fetchImpl, 'GET', '/balance');
     if (balance.paused || !(Number(balance.availableUsd) >= price)) return hold(sql, job, 'Solde Fowgame insuffisant ou achats suspendus');
 
+    if (job.service_code === 'roblox_global') {
+      const owner = (await sql`SELECT public.nova_gc_claim(${job.order_id}::uuid, ${'fow'}) AS r`)[0]?.r;
+      if (owner !== 'fow') return { skipped: 'other_supplier' };
+    }
     const order = await fow(env, fetchImpl, 'POST', '/orders', { itemId: item.id, qty: 1, clientOrderId: job.order_id, expectedPriceUsd: price });
     if (!order.id) return hold(sql, job, 'Réponse Fowgame sans numéro de commande');
     await setRef(order);
@@ -118,6 +122,53 @@ async function fulfil(env, sql, fetchImpl, job) {
     if (e.status === 400 && e.code === 'VALIDATION') return fail(sql, job, 'Fowgame a refusé la commande');
     return hold(sql, job, 'Erreur Fowgame (' + (e.code || e.status || 'réseau') + ')');
   }
+}
+
+// Roblox : à chaque commande, le moins cher qui a le stock et le solde. Au plus 10 % au-dessus du coût de référence.
+// Une fois l'achat tenté chez un fournisseur (nova_gc_claim), la commande n'en change plus.
+const ROUTE_MAX = 1.10;
+
+export async function routeRoblox(env, sql, fetchImpl, job) {
+  const cost = Number(job.cost_usd);
+  const card = robloxCard(job);
+  if (!env.LVLKEY_API_KEY || !card || !(cost > 0)) return fulfil(env, sql, fetchImpl, job);
+  const claimed = (await sql`SELECT public.nova_gc_claim(${job.order_id}::uuid, ${null}) AS r`)[0]?.r;
+  if (claimed === 'lvl') return fulfilLvlkeyCard(env, sql, fetchImpl, job);
+  if (claimed === 'fow') return fulfil(env, sql, fetchImpl, job);
+
+  const fits = price => price >= cost * 0.9 && price <= cost * ROUTE_MAX;
+  const fowQuote = async () => {
+    const found = await fow(env, fetchImpl, 'GET', '/orders?clientOrderId=' + encodeURIComponent(job.order_id));
+    if (found.orders?.[0]) return { existing: true };
+    let items = [];
+    for (const q of SEARCH.roblox_global) items = (await fow(env, fetchImpl, 'GET', '/catalog?q=' + q + '&limit=200')).items || [];
+    const item = findCard(items, job);
+    if (!item) return { reason: 'carte introuvable' };
+    if (item.inStock === false || item.purchasable === false) return { reason: 'rupture de stock', stock: true };
+    const price = Number(item.priceUsd);
+    if (!fits(price)) return { reason: 'prix trop élevé ou anormal (' + price + ')' };
+    const balance = await fow(env, fetchImpl, 'GET', '/balance');
+    if (balance.paused || !(Number(balance.availableUsd) >= price)) return { reason: 'solde insuffisant' };
+    return { price };
+  };
+  const lvlQuote = async () => {
+    const q = await quoteLvlkeyCard(env, fetchImpl, card);
+    if (q.reason) return { reason: 'carte introuvable' };
+    if (!(Number(q.offer.stock) >= 1)) return { reason: 'rupture de stock', stock: true };
+    const price = Number(q.offer.price);
+    if (!fits(price)) return { reason: 'prix trop élevé ou anormal (' + price + ')' };
+    if (!(q.balance >= price)) return { reason: 'solde insuffisant' };
+    return { price };
+  };
+  const down = e => ({ reason: 'indisponible (' + (e.code || e.status || e.message) + ')' });
+  const [f, l] = await Promise.all([fowQuote().catch(down), lvlQuote().catch(down)]);
+  if (f.existing) return fulfil(env, sql, fetchImpl, job);
+  // À prix égal, FowGame : sa clé anti-doublon est plus sûre.
+  if (f.price && !(l.price < f.price)) return fulfil(env, sql, fetchImpl, job);
+  if (l.price) return fulfilLvlkeyCard(env, sql, fetchImpl, job);
+  const reason = ('Aucun fournisseur disponible. FowGame : ' + f.reason + ' ; lvlkey : ' + l.reason).slice(0, 300);
+  if (f.stock && l.stock && Date.now() - new Date(job.created_at).getTime() > STOCK_WAIT_MS) return fail(sql, job, reason);
+  return hold(sql, job, reason);
 }
 
 export async function sweepGiftCardsFowgame(env, fetchImpl = fetch, sqlImpl = null) {
@@ -133,7 +184,7 @@ export async function sweepGiftCardsFowgame(env, fetchImpl = fetch, sqlImpl = nu
   }
   const out = [];
   for (const job of (work.new || []).filter(j => BRANDS[j.service_code])) {
-    const buy = isLvlCard(env, job) ? fulfilLvlkeyCard : fulfil;
+    const buy = job.service_code === 'roblox_global' ? routeRoblox : isLvlCard(env, job) ? fulfilLvlkeyCard : fulfil;
     out.push({ id: job.order_id, ...(await buy(env, sql, fetchImpl, job)) });
   }
   for (const job of (work.track || []).filter(isFow)) {

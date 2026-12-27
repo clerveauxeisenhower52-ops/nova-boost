@@ -1,7 +1,7 @@
 // Retrouve le numéro d'un achat lvlkey quand la réponse s'est perdue (ex. HTTP 500 alors que la commande existe).
 // N'achète jamais rien : il rattache seulement le numéro, puis lvlkey-suivi.js récupère le code ou la livraison.
 // Au moindre doute (deux achats possibles), rien n'est rattaché et la commande reste « à vérifier ».
-import { cardOf } from './lvlkey-netflix.js';
+import { cardOf, robloxCard } from './lvlkey-netflix.js';
 import { ntfyTopic } from './alerts.js';
 
 const API = 'https://lvlkey.com/api/v1';
@@ -37,7 +37,7 @@ async function alertLostSeasonPass(env, sql, fetchImpl, lost) {
 export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
   const lost = (await sql`SELECT public.nova_lvl_lost() AS r`)[0]?.r || [];
   await alertLostSeasonPass(env, sql, fetchImpl, lost);
-  const due = lost.filter(j => (cardOf(j) || isPass(j)) && Date.now() - Date.parse(j.since) >= WAIT_MS);
+  const due = lost.filter(j => (cardOf(j) || robloxCard(j) || isPass(j)) && Date.now() - Date.parse(j.since) >= WAIT_MS);
   if (!due.length) return 0;
   const get = async path => {
     const res = await fetchImpl(API + path, { headers: { 'X-API-Key': env.LVLKEY_API_KEY }, signal: AbortSignal.timeout(25000) });
@@ -52,7 +52,7 @@ export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
     // Deux commandes identiques sans numéro au même moment : impossible de savoir à qui est l'achat.
     if (lost.some(o => o.order_id !== job.order_id && keyOf(o) === keyOf(job) && Math.abs(Date.parse(o.since) - since) <= BEFORE_MS + AFTER_MS)) continue;
     const pass = isPass(job);
-    const card = pass ? PASS : cardOf(job);
+    const card = pass ? PASS : cardOf(job) || robloxCard(job);
     const near = list.filter(o => o.token && Date.parse(o.created_at) >= since - BEFORE_MS && Date.parse(o.created_at) <= since + AFTER_MS);
     const matches = [];
     for (const item of near) {
