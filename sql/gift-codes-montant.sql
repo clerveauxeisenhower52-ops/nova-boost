@@ -1,0 +1,4 @@
+-- À exécuter à la publication : la page Gift Codes affiche le nom du pack (« Netflix 15 USD ») au lieu du service.
+CREATE OR REPLACE FUNCTION public.nova_my_gift_codes() RETURNS jsonb
+ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public'
+AS $function$ DECLARE v_uid uuid := public.current_auth_user_id(); BEGIN IF v_uid IS NULL THEN RETURN jsonb_build_object('ok',false,'status','unauthenticated'); END IF; RETURN jsonb_build_object('ok',true,'items',(SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.created_at DESC),'[]'::jsonb) FROM (SELECT g.order_id, g.codes, g.created_at, coalesce(o.metadata #>> '{pack,label}', s.name) AS service_name FROM public.gift_codes g JOIN public.orders o ON o.id = g.order_id LEFT JOIN public.services s ON s.id = o.service_id WHERE g.user_id = v_uid ORDER BY g.created_at DESC LIMIT 100) t)); END $function$;
