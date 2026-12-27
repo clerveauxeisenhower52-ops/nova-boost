@@ -258,7 +258,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   // Cartes cadeaux (Apple, Netflix, Nintendo) : pas d'e-mail ni d'identifiant, le code arrive dans « Mes Gift Codes ».
   const isGift = service.category === 'gift';
   // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
-  const stocked = isApple || service.code === 'netflix_card_usd' || service.code === 'nintendo_eshop_usa';
+  const stocked = isApple;
   const root = document.createElement('div');
   root.className = 'nbo';
   const leave = openPage(root, service.code);
