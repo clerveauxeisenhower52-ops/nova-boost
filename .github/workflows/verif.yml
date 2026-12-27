@@ -20,24 +20,18 @@ jobs:
           out=/tmp/resultat.txt
           start=$(git rev-parse HEAD)
           {
-            echo "== fusion locale de route-netflix =="
+            echo "base pubg=$(git rev-parse --short origin/route-pubg-lvlkey) netflix=$(git rev-parse --short origin/route-netflix)"
+            git merge --no-edit origin/route-pubg-lvlkey 2>&1; echo "code=$?"
             git merge --no-edit origin/route-netflix 2>&1; echo "code=$?"
             git diff --name-only --diff-filter=U
-            echo "== installation =="
             npm install --no-audit --no-fund 2>&1 | tail -3
-            echo "== tests (deux branches) =="
+            echo "== tests =="
             node --test > /tmp/t.txt 2>&1; echo "code=$?"
-            grep -E "^# (tests|pass|fail|skipped)|^not ok|^ *not ok|Error \[|error:" /tmp/t.txt | head -60
-            echo "== verification syntaxe =="
-            npm run check 2>&1 | tail -8; echo "code=${PIPESTATUS[0]}"
-            echo "== construction production =="
+            grep -E "^# (tests|pass|fail)|^not ok|error:" /tmp/t.txt | head -40
+            echo "== syntaxe =="
+            npm run check > /tmp/c.txt 2>&1; echo "code=$?"
+            echo "== construction =="
             npm run build:prod > /tmp/b.txt 2>&1; echo "code=$?"
-            tail -15 /tmp/b.txt
-            echo "== tests sur main =="
-            git worktree add /tmp/main origin/main >/dev/null 2>&1
-            cd /tmp/main && npm install --no-audit --no-fund >/dev/null 2>&1
-            node --test > /tmp/m.txt 2>&1; echo "code=$?"
-            grep -E "^# (tests|pass|fail)|^not ok" /tmp/m.txt | head -30
           } > $out 2>&1
           cd $GITHUB_WORKSPACE
           git merge --abort 2>/dev/null
