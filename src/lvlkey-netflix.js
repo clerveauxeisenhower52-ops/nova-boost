@@ -93,7 +93,7 @@ export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
   if (!marked?.ok) return { skipped: 'not_marked' };
   let token = '', saved = false;
   try {
-    let { order } = await call(env, fetchImpl, '/orders', { items: [{ category_id: category.category_id, card_id: offer.card_id, quantity: 1 }] });
+    let { order } = await call(env, fetchImpl, '/orders', { client_ref: id, items: [{ category_id: category.category_id, card_id: offer.card_id, quantity: 1 }] });
     token = order?.token || '';
     saved = await saveLvlToken(sql, id, token, 'gc');
     const codesOf = o => (o?.lines || []).flatMap(l => l.codes || []).map(c => String(c).trim()).filter(c => c && c.length <= 200);

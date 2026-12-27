@@ -58,7 +58,7 @@ export async function fulfilLvlkey(env, sql, fetchImpl, job) {
   const marked = (await sql`SELECT public.nova_bs_set_ref(${id}::uuid, ${LVL_REF + id}) AS r`)[0]?.r;
   if (!marked?.ok) return { skipped: 'not_marked' };
   try {
-    const { order } = await call(env, fetchImpl, '/orders', { items: [{
+    const { order } = await call(env, fetchImpl, '/orders', { client_ref: id, items: [{
       kind: 'topup', category_id: found.category.category_id, offer_id: found.offer.offer_id,
       quantity: 1, fields: { [found.fields[0].key]: playerId }
     }] });
