@@ -1,0 +1,20 @@
+name: Recherche des achats perdus (une seule fois)
+on:
+  push:
+    branches: [route-pubg-lvlkey]
+    paths: ['.github/workflows/perdus-edit.yml']
+permissions:
+  contents: write
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 .github/perdus/edit.py
+          git rm -rq .github/perdus
+          git add src
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Retrouver les achats lvlkey perdus : Free Fire, PUBG et Season Pass'
+          git push
