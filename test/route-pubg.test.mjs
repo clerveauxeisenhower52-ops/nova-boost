@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routePubg } from '../src/route-pubg.js';
+import { routePubg } from '../src/route-lvlkey.js';
 
 const job = { order_id: 'o1', player_id: '5123456789', pack_code: 'pubg-60', pack_label: '60 UC', pack_quantity: '60', fazer_product: '60 UC', fazer_offer_id: '60_uc', cost_usd: 1 };
 const env = { FOWGAME_API_KEY: 'essai', LVLKEY_API_KEY: 'essai', FOWGAME_FF_ITEMS: '{"pubg-60":"item"}' };
