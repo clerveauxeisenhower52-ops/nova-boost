@@ -1,12 +1,13 @@
 // Relève les coûts chez les fournisseurs qui peuvent livrer chaque article, une fois par heure et par service.
 // Un service toutes les 15 minutes, pour rester sous la limite de requêtes d'un passage Cloudflare.
 // Jusqu'à 15 % de changement : appliqué. Au-delà : rien ne change et une alerte ntfy part (db/price-sync.sql).
-// lvlkey n'est compté que là où il peut livrer : Roblox (le moins cher des deux) et Netflix 75 USD.
+// Le coût retenu est le moins cher entre FowGame et lvlkey, là où les deux peuvent livrer.
 import { neon } from '@neondatabase/serverless';
 import { ntfyTopic } from './alerts.js';
 import { PUBG_ITEMS } from './fowgame-pubg.js';
 import { sameCards } from './fowgame-giftcards.js';
-import { cardOf, robloxCard } from './lvlkey-netflix.js';
+import { netflixCard, robloxCard } from './lvlkey-netflix.js';
+import { gameOf } from './lvlkey-retrouve.js';
 
 const FOW = 'https://b2b.fowgame.net/api/v1';
 const LVL = 'https://lvlkey.com/api/v1';
@@ -37,9 +38,26 @@ async function pricer(env, fetchImpl, service) {
   const lvl = path => get(fetchImpl, LVL + path, { 'X-API-Key': env.LVLKEY_API_KEY });
   if (service === 'free_fire' || service === 'pubg_mobile') {
     const items = service === 'pubg_mobile' ? PUBG_ITEMS : JSON.parse(env.FOWGAME_FF_ITEMS || '{}');
+    let topups;
+    const details = {};
+    // Mêmes offres lvlkey qu'à l'achat (Free Fire : diamants LATAM seulement).
+    const lvlGamePrice = async pack => {
+      const game = gameOf({ service_code: service, pack_kind: pack.kind, pack_quantity: pack.quantity, player_id: 'releve' });
+      if (!env.LVLKEY_API_KEY || !game) return [];
+      topups ||= (await lvl('/topups')).items || [];
+      let found = [];
+      for (const category of topups.filter(c => game.category.test(String(c.name)))) {
+        const id = category.category_id;
+        details[id] ||= (await lvl('/topups/' + encodeURIComponent(id))).offers || [];
+        for (const offer of details[id]) if (game.offer.test(offer.name)) found.push({ id, offer });
+      }
+      if (found.length > 1) found = found.filter(f => f.id === 'pubg_mobile_auto');
+      return found.length === 1 ? [Number(found[0].offer.price)] : [];
+    };
     return async pack => {
       const id = items[pack.code] || items[pack.code.replace(/^ff-/, '')];
-      return id ? [Number((await fow('/catalog/' + encodeURIComponent(id))).item?.priceUsd)] : [];
+      const prices = id ? [Number((await fow('/catalog/' + encodeURIComponent(id))).item?.priceUsd)] : [];
+      return prices.concat(await lvlGamePrice(pack));
     };
   }
   const catalog = (await fow('/catalog?q=' + (service === 'roblox_global' ? 'Roblox' : 'Netflix') + '&limit=200')).items || [];
@@ -56,12 +74,10 @@ async function pricer(env, fetchImpl, service) {
   };
   return async pack => {
     const job = { service_code: service, pack_code: pack.code, pack_label: pack.label };
-    // Netflix 75 USD est acheté chez lvlkey seulement.
-    if (cardOf(job) && service === 'netflix_card_usd') return env.LVLKEY_API_KEY ? lvlPrice(cardOf(job)) : [];
     const hits = sameCards(catalog, job).filter(i => REGION[service].test(i.regionEn || '') && i.method !== 'gift'
       && !(i.fields || []).length && i.inStock !== false && i.purchasable !== false);
     const prices = hits.length === 1 ? [Number(hits[0].priceUsd)] : [];
-    const card = service === 'roblox_global' && env.LVLKEY_API_KEY ? robloxCard(job) : null;
+    const card = env.LVLKEY_API_KEY ? robloxCard(job) || netflixCard(job) : null;
     return card ? prices.concat(await lvlPrice(card)) : prices;
   };
 }
