@@ -1,17 +1,43 @@
 // Retrouve le numéro d'un achat lvlkey quand la réponse s'est perdue (ex. HTTP 500 alors que la commande existe).
-// N'achète jamais rien : il rattache seulement le numéro, puis lvlkey-suivi.js récupère le code.
+// N'achète jamais rien : il rattache seulement le numéro, puis lvlkey-suivi.js récupère le code ou la livraison.
 // Au moindre doute (deux achats possibles), rien n'est rattaché et la commande reste « à vérifier ».
 import { cardOf } from './lvlkey-netflix.js';
+import { ntfyTopic } from './alerts.js';
 
 const API = 'https://lvlkey.com/api/v1';
 const WAIT_MS = 2 * 60 * 1000;      // l'appel d'achat (25 s au plus) est sûrement terminé
 const BEFORE_MS = 60 * 1000;        // écart d'horloge toléré
 const AFTER_MS = 3 * 60 * 1000;
-const keyOf = job => job.service_code + ':' + job.pack_code;
+const ALERT_MS = 10 * 60 * 1000;
+
+// Season Pass : l'achat est reconnu par l'ID du joueur (lines[].target).
+const PASS = { category: /blood\s*strike/i, region: /./, offer: /^\s*season\s*pass\s*$/i };
+const isPass = job => job.service_code === 'blood_strike' && job.pack_code === 'bs-season' && !!job.player_id;
+const samePlayer = (target, id) => String(target || '').replace(/^\D*/, '').trim() === String(id).replace(/\s/g, '');
+const keyOf = job => job.service_code + ':' + job.pack_code + ':' + (job.service_code === 'blood_strike' ? job.player_id : '');
+
+// Season Pass toujours introuvable après 10 minutes : alerte (au plus toutes les 6 h).
+async function alertLostSeasonPass(env, sql, fetchImpl, lost) {
+  const topic = ntfyTopic(env.NTFY_TOPIC);
+  if (!topic) return;
+  for (const job of lost) {
+    if (job.service_code !== 'blood_strike' || !(Date.now() - Date.parse(job.since) >= ALERT_MS)) continue;
+    try {
+      if (!(await sql`SELECT public.nova_refill_throttle(${'lvl_bs_' + job.order_id}::text, 360) AS r`)[0]?.r) continue;
+      const token = String(env.NTFY_TOKEN || '').trim();
+      await fetchImpl(`https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent('Nova Boost - Season Pass')}&priority=5&tags=warning`, {
+        method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {},
+        body: `Commande ${String(job.order_id).slice(0, 8)} : réponse lvlkey perdue. Vérifie l'achat sur lvlkey avant toute action, ne le refais pas s'il existe.`,
+        signal: AbortSignal.timeout(10000)
+      });
+    } catch (e) { console.error('Alerte Season Pass :', e?.message || e); }
+  }
+}
 
 export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
   const lost = (await sql`SELECT public.nova_lvl_lost() AS r`)[0]?.r || [];
-  const due = lost.filter(j => cardOf(j) && Date.now() - Date.parse(j.since) >= WAIT_MS);
+  await alertLostSeasonPass(env, sql, fetchImpl, lost);
+  const due = lost.filter(j => (cardOf(j) || isPass(j)) && Date.now() - Date.parse(j.since) >= WAIT_MS);
   if (!due.length) return 0;
   const get = async path => {
     const res = await fetchImpl(API + path, { headers: { 'X-API-Key': env.LVLKEY_API_KEY }, signal: AbortSignal.timeout(25000) });
@@ -23,9 +49,10 @@ export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
   let found = 0;
   for (const job of due) {
     const since = Date.parse(job.since);
-    // Deux commandes de la même carte sans numéro au même moment : impossible de savoir à qui est l'achat.
+    // Deux commandes identiques sans numéro au même moment : impossible de savoir à qui est l'achat.
     if (lost.some(o => o.order_id !== job.order_id && keyOf(o) === keyOf(job) && Math.abs(Date.parse(o.since) - since) <= BEFORE_MS + AFTER_MS)) continue;
-    const card = cardOf(job);
+    const pass = isPass(job);
+    const card = pass ? PASS : cardOf(job);
     const near = list.filter(o => o.token && Date.parse(o.created_at) >= since - BEFORE_MS && Date.parse(o.created_at) <= since + AFTER_MS);
     const matches = [];
     for (const item of near) {
@@ -34,12 +61,13 @@ export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
       const line = lines[0];
       if (lines.length !== 1 || Number(line.qty) !== 1) continue;
       if (!card.category.test(line.category_name) || !card.region.test(line.category_name) || !card.offer.test(line.offer_name)) continue;
+      if (pass && !samePlayer(line.target, job.player_id)) continue;
       const codes = (line.codes || []).map(c => String(c).trim()).filter(Boolean);
       const free = (await sql`SELECT public.nova_lvl_libre(${item.token}, ${JSON.stringify(codes)}::jsonb) AS r`)[0]?.r;
       if (free === true) matches.push(item.token);
     }
     if (matches.length !== 1) continue;
-    await sql`SELECT public.nova_lvl_save(${job.order_id}::uuid, ${matches[0]}, 'gc') AS r`;
+    await sql`SELECT public.nova_lvl_save(${job.order_id}::uuid, ${matches[0]}, ${pass ? 'bs' : 'gc'}) AS r`;
     console.log('lvlkey achat retrouvé :', job.order_id);
     found++;
   }
