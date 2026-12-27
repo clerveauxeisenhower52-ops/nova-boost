@@ -1,6 +1,7 @@
 // Cartes achetées chez lvlkey : Netflix 75 USD, Xbox 1 USD et les montants Roblox où il est moins cher. API : https://lvlkey.com/api-docs
 // Pas de clé anti-doublon : la commande est marquée AVANT l'achat et n'est jamais rachetée.
 import { neon } from '@neondatabase/serverless';
+import { saveLvlToken } from './lvlkey-suivi.js';
 
 const API = 'https://lvlkey.com/api/v1';
 const REF = 'lvl:';
@@ -67,19 +68,22 @@ export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
 
   const marked = (await sql`SELECT public.nova_gc_set_ref(${id}::uuid, ${REF + id}) AS r`)[0]?.r;
   if (!marked?.ok) return { skipped: 'not_marked' };
-  let token = '';
+  let token = '', saved = false;
   try {
     let { order } = await call(env, fetchImpl, '/orders', { items: [{ category_id: category.category_id, card_id: offer.card_id, quantity: 1 }] });
     token = order?.token || '';
+    saved = await saveLvlToken(sql, id, token, 'gc');
     const codesOf = o => (o?.lines || []).flatMap(l => l.codes || []).map(c => String(c).trim()).filter(c => c && c.length <= 200);
     // « paid » : relire la commande termine une livraison interrompue.
     if (token && !codesOf(order).length) order = (await call(env, fetchImpl, '/orders/' + encodeURIComponent(token))).order;
     const codes = codesOf(order);
+    if (!codes.length && saved) return { done: false, status: 'en_attente' };
     if (!codes.length) return flag('Commande lvlkey sans code, à vérifier : ' + token);
     const r = (await sql`SELECT public.nova_gc_complete(${id}::uuid, ${REF + id}, ${JSON.stringify(codes)}::jsonb) AS r`)[0]?.r;
     return r?.ok ? { done: true } : flag('Code lvlkey non enregistré, commande : ' + token);
   } catch (e) {
     if (e.refused && !token) return fail('lvlkey a refusé : ' + e.message);
+    if (saved) return { done: false, status: 'en_attente' };
     return flag('Résultat lvlkey incertain, à vérifier : ' + (token || e.message));
   }
 }
