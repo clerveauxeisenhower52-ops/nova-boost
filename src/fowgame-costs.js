@@ -11,8 +11,10 @@ import { gameOf } from './lvlkey-retrouve.js';
 
 const FOW = 'https://b2b.fowgame.net/api/v1';
 const LVL = 'https://lvlkey.com/api/v1';
-const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global'];
-const REGION = { netflix_card_usd: /^\s*(us|usa|united states)\s*$/i, roblox_global: /^\s*(global|worldwide)\s*$/i };
+const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa'];
+const US = /^\s*(us|usa|united states)\s*$/i;
+const REGION = { netflix_card_usd: US, nintendo_eshop_usa: US, roblox_global: /^\s*(global|worldwide)\s*$/i };
+const QUERY = { netflix_card_usd: 'Netflix', nintendo_eshop_usa: 'Nintendo', roblox_global: 'Roblox' };
 
 async function get(fetchImpl, url, headers) {
   const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(15000) });
@@ -68,7 +70,7 @@ async function pricer(env, fetchImpl, service) {
       return { prices: (id ? [Number(item?.priceUsd)] : []).concat(other.prices), states: states.concat(other.states) };
     };
   }
-  const catalog = (await fow('/catalog?q=' + (service === 'roblox_global' ? 'Roblox' : 'Netflix') + '&limit=200')).items || [];
+  const catalog = (await fow('/catalog?q=' + QUERY[service] + '&limit=200')).items || [];
   let list;
   const categories = {};
   const lvlPrice = async card => {
@@ -92,7 +94,8 @@ async function pricer(env, fetchImpl, service) {
     // Catalogue vide : on ne sait pas. Carte absente d'un catalogue rempli : FowGame ne la vend pas.
     const states = hits.length ? [true] : cards.length ? [false] : catalog.length ? [] : [null];
     const card = env.LVLKEY_API_KEY ? robloxCard(job) || netflixCard(job) : null;
-    if (!card) return { prices, states };
+    // Sans lvlkey (Nintendo), une carte absente chez FowGame n'est livrable nulle part.
+    if (!card) return { prices, states: states.length ? states : [false] };
     const other = await lvlPrice(card);
     return { prices: prices.concat(other.prices), states: states.concat(other.states) };
   };
