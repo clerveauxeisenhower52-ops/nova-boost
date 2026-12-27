@@ -2,15 +2,36 @@
 // N'achète jamais rien : il rattache seulement le numéro, puis lvlkey-suivi.js récupère le code.
 // Au moindre doute (deux achats possibles), rien n'est rattaché et la commande reste « à vérifier ».
 import { cardOf } from './lvlkey-netflix.js';
+import { ntfyTopic } from './alerts.js';
 
 const API = 'https://lvlkey.com/api/v1';
 const WAIT_MS = 2 * 60 * 1000;      // l'appel d'achat (25 s au plus) est sûrement terminé
 const BEFORE_MS = 60 * 1000;        // écart d'horloge toléré
 const AFTER_MS = 3 * 60 * 1000;
+const ALERT_MS = 10 * 60 * 1000;
 const keyOf = job => job.service_code + ':' + job.pack_code;
+
+// Season Pass : pas de recherche automatique, seulement une alerte (au plus toutes les 6 h).
+async function alertLostSeasonPass(env, sql, fetchImpl, lost) {
+  const topic = ntfyTopic(env.NTFY_TOPIC);
+  if (!topic) return;
+  for (const job of lost) {
+    if (job.service_code !== 'blood_strike' || !(Date.now() - Date.parse(job.since) >= ALERT_MS)) continue;
+    try {
+      if (!(await sql`SELECT public.nova_refill_throttle(${'lvl_bs_' + job.order_id}::text, 360) AS r`)[0]?.r) continue;
+      const token = String(env.NTFY_TOKEN || '').trim();
+      await fetchImpl(`https://ntfy.sh/${encodeURIComponent(topic)}?title=${encodeURIComponent('Nova Boost - Season Pass')}&priority=5&tags=warning`, {
+        method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {},
+        body: `Commande ${String(job.order_id).slice(0, 8)} : réponse lvlkey perdue. Vérifie l'achat sur lvlkey avant toute action, ne le refais pas s'il existe.`,
+        signal: AbortSignal.timeout(10000)
+      });
+    } catch (e) { console.error('Alerte Season Pass :', e?.message || e); }
+  }
+}
 
 export async function retrieveLostLvlOrders(env, sql, fetchImpl = fetch) {
   const lost = (await sql`SELECT public.nova_lvl_lost() AS r`)[0]?.r || [];
+  await alertLostSeasonPass(env, sql, fetchImpl, lost);
   const due = lost.filter(j => cardOf(j) && Date.now() - Date.parse(j.since) >= WAIT_MS);
   if (!due.length) return 0;
   const get = async path => {
