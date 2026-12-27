@@ -23,6 +23,11 @@ const CARDS = {
 };
 export const cardOf = job => CARDS[job.service_code + ':' + job.pack_code];
 export const isLvlCard = (env, job) => !!env.LVLKEY_API_KEY && !!cardOf(job);
+// Roblox : tout montant peut venir de lvlkey quand il est le moins cher à l'achat.
+export const robloxCard = job => {
+  const m = job.service_code === 'roblox_global' && String(job.pack_code || '').match(/^robux_(\d+)$/);
+  return m ? robux(Number(m[1])) : undefined;
+};
 
 async function call(env, fetchImpl, path, body) {
   const res = await fetchImpl(API + path, {
@@ -38,26 +43,33 @@ async function call(env, fetchImpl, path, body) {
   return data;
 }
 
+// Lecture seule : carte, prix, stock et solde, sans rien acheter.
+export async function quoteLvlkeyCard(env, fetchImpl, card) {
+  const { brand } = card;
+  const list = await call(env, fetchImpl, '/giftcards');
+  const seen = (list.items || []).filter(c => card.category.test(c.name));
+  const us = seen.filter(c => card.region.test(c.name));
+  if (us.length !== 1) return { reason: brand + ' lvlkey introuvable ou ambigu (vu : ' + (seen.map(c => c.name).join(', ') || 'aucun') + ')' };
+  const category = us[0];
+  const d = await call(env, fetchImpl, '/giftcards/' + encodeURIComponent(category.category_id));
+  const offers = (d.offers || []).filter(o => card.offer.test(o.name));
+  if (offers.length !== 1) return { reason: 'Carte ' + card.label + ' lvlkey introuvable ou ambiguë' };
+  const balance = Number((await call(env, fetchImpl, '/balance')).balance);
+  return { category, offer: offers[0], balance };
+}
+
 export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
   const id = job.order_id;
-  const card = cardOf(job);
-  const { brand } = card;
+  const card = cardOf(job) || robloxCard(job);
   const hold = async reason => { await sql`SELECT public.nova_gc_hold(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { held: true, reason }; };
   const fail = async reason => { await sql`SELECT public.nova_gc_fail(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { refunded: true, reason }; };
   const flag = async reason => { await sql`SELECT public.nova_gc_flag(${id}::uuid, ${reason.slice(0, 300)}) AS r`; return { done: false, status: 'a_verifier' }; };
   const cost = Number(job.cost_usd);
   let category, offer, balance;
   try {
-    const list = await call(env, fetchImpl, '/giftcards');
-    const seen = (list.items || []).filter(c => card.category.test(c.name));
-    const us = seen.filter(c => card.region.test(c.name));
-    if (us.length !== 1) return hold(brand + ' lvlkey introuvable ou ambigu (vu : ' + (seen.map(c => c.name).join(', ') || 'aucun') + ')');
-    category = us[0];
-    const d = await call(env, fetchImpl, '/giftcards/' + encodeURIComponent(category.category_id));
-    const offers = (d.offers || []).filter(o => card.offer.test(o.name));
-    if (offers.length !== 1) return hold('Carte ' + card.label + ' lvlkey introuvable ou ambiguë');
-    offer = offers[0];
-    balance = Number((await call(env, fetchImpl, '/balance')).balance);
+    const quote = await quoteLvlkeyCard(env, fetchImpl, card);
+    if (quote.reason) return hold(quote.reason);
+    ({ category, offer, balance } = quote);
   } catch (e) { return hold('lvlkey indisponible : ' + e.message); }
   const price = Number(offer.price);
   if (!(cost > 0 && price >= cost * 0.9 && price <= cost * 1.15)) return hold('Prix lvlkey anormal : ' + offer.price);
@@ -67,6 +79,10 @@ export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
   }
   if (!(balance >= price)) return hold('Solde lvlkey insuffisant');
 
+  if (job.service_code === 'roblox_global') {
+    const owner = (await sql`SELECT public.nova_gc_claim(${id}::uuid, ${'lvl'}) AS r`)[0]?.r;
+    if (owner !== 'lvl') return { skipped: 'other_supplier' };
+  }
   const marked = (await sql`SELECT public.nova_gc_set_ref(${id}::uuid, ${REF + id}) AS r`)[0]?.r;
   if (!marked?.ok) return { skipped: 'not_marked' };
   let token = '', saved = false;
