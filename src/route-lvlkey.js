@@ -73,7 +73,7 @@ async function lvlQuote(env, fetchImpl, job, game) {
   if (fields.length !== 1 || fields[0].key !== 'player_id') return { reason: 'champs inattendus' };
   const balance = Number((await lvl(env, fetchImpl, '/balance')).balance);
   const price = Number(offer.price);
-  if (!(balance >= price)) return { reason: 'solde insuffisant' };
+  if (!(balance >= price)) return { reason: 'solde insuffisant', short: price };
   return { price, category, offer };
 }
 
@@ -146,11 +146,16 @@ async function route(env, sql, fetchImpl, job, checkAccount, checkFow, game) {
   const itemId = JSON.parse(env.FOWGAME_FF_ITEMS || '{}')[job.pack_kind === 'diamonds' ? String(job.pack_quantity) : job.pack_code];
   const down = e => ({ reason: 'indisponible (' + e.message + ')' });
   const fits = min => q => q.price >= cost * min && q.price <= cost * MAX ? q
-    : { reason: q.reason || 'prix trop élevé ou anormal (' + q.price + ')' };
+    : { reason: q.reason || 'prix trop élevé ou anormal (' + q.price + ')', short: q.short };
   const [f, l] = await Promise.all([
     claimed === 'lvl' ? { reason: 'non consulté' } : fowQuote(env, fetchImpl, itemId).then(fits(FOW_MIN)).catch(down),
     lvlQuote(env, fetchImpl, job, game).then(fits(FOW_MIN)).catch(down)
   ]);
+  // lvlkey serait choisi mais son solde manque : on le note pour la recharge, sans faire attendre le client.
+  if (l.short >= cost * FOW_MIN && l.short <= cost * MAX && !(f.price <= l.short)) {
+    try { await sql`SELECT public.nova_lvl_missed(${job.order_id}::uuid, ${l.short}) AS r`; }
+    catch (e) { console.error('lvlkey manque non noté :', e?.message || e); }
+  }
   // À prix égal, FowGame : sa clé anti-doublon est plus sûre.
   if (f.price && !(l.price < f.price)) return (await claim('fow')) === 'fow' ? viaFow(checked) : { skipped: 'other_supplier' };
   if (l.price) return (await claim('lvl')) === 'lvl' ? buyLvlkey(env, sql, fetchImpl, job, l) : { skipped: 'other_supplier' };

@@ -113,8 +113,13 @@ export function lvlSqlWithNetflix75(env, base = null) {
   return (strings, ...values) => {
     if (!strings[0].includes('nova_lvl_needed')) return sql(strings, ...values);
     return (async () => {
-      const [bs, nf] = await Promise.all([sql(strings, ...values), sql`SELECT public.nova_lvl_netflix_needed() AS r`]);
-      return [{ r: (Number(bs[0]?.r) || 0) + (Number(nf[0]?.r) || 0) }];
+      const [bs, nf, games] = await Promise.all([
+        sql(strings, ...values),
+        sql`SELECT public.nova_lvl_netflix_needed() AS r`,
+        // Free Fire et PUBG ; 0 si la fonction n'existe pas encore.
+        Promise.resolve(sql`SELECT public.nova_lvl_jeux_needed() AS r`).catch(() => [])
+      ]);
+      return [{ r: (Number(bs[0]?.r) || 0) + (Number(nf[0]?.r) || 0) + (Number(games[0]?.r) || 0) }];
     })();
   };
 }
