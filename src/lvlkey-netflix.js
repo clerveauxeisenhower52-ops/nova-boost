@@ -1,4 +1,4 @@
-// Cartes achetées chez lvlkey : Netflix 75 USD, Xbox 1 USD et les montants Roblox où il est moins cher. API : https://lvlkey.com/api-docs
+// Cartes achetées chez lvlkey : Netflix et Roblox quand il est le moins cher, et Xbox 1 USD. API : https://lvlkey.com/api-docs
 // Pas de clé anti-doublon : la commande est marquée AVANT l'achat et n'est jamais rachetée.
 import { neon } from '@neondatabase/serverless';
 import { saveLvlToken } from './lvlkey-suivi.js';
@@ -8,26 +8,32 @@ const REF = 'lvl:';
 const STOCK_WAIT_MS = 10 * 60 * 1000;
 
 export const isLvlRef = job => String(job.provider_reference || '').startsWith(REF);
-const usd = value => ({ brand: value === 75 ? 'Netflix' : 'Xbox', category: value === 75 ? /netflix/i : /^(?!.*game ?pass).*xbox/i,
+const usd = (brand, value) => ({ brand, category: brand === 'Netflix' ? /netflix/i : /^(?!.*game ?pass).*xbox/i,
   region: /\((us|usa|united states)\)/i, offer: new RegExp('^\\s*(\\$\\s*' + value + '|' + value + '\\s*(USD|\\$))\\s*$', 'i'), label: value + ' USD' });
 const robux = value => ({ brand: 'Roblox', category: /^roblox(?!\s*robux)/i, region: /\(global\)/i,
   offer: new RegExp('^\\s*' + value + '\\s*Robux\\s*$', 'i'), label: value + ' Robux' });
 const CARDS = {
-  'netflix_card_usd:nf75': usd(75),
-  'xbox_usa:xbox_1_usd': usd(1),
+  'xbox_usa:xbox_1_usd': usd('Xbox', 1),
   'roblox_global:robux_100': robux(100),
   'roblox_global:robux_300': robux(300),
   'roblox_global:robux_800': robux(800),
   'roblox_global:robux_1000': robux(1000),
   'roblox_global:robux_2500': robux(2500)
 };
-export const cardOf = job => CARDS[job.service_code + ':' + job.pack_code];
+// Netflix : tout montant « nf<valeur> ».
+export const netflixCard = job => {
+  const m = job.service_code === 'netflix_card_usd' && String(job.pack_code || '').match(/^nf(\d+)$/);
+  return m ? usd('Netflix', Number(m[1])) : undefined;
+};
+export const cardOf = job => CARDS[job.service_code + ':' + job.pack_code] || netflixCard(job);
 export const isLvlCard = (env, job) => !!env.LVLKEY_API_KEY && !!cardOf(job);
 // Roblox : tout montant peut venir de lvlkey quand il est le moins cher à l'achat.
 export const robloxCard = job => {
   const m = job.service_code === 'roblox_global' && String(job.pack_code || '').match(/^robux_(\d+)$/);
   return m ? robux(Number(m[1])) : undefined;
 };
+// Cartes dont le fournisseur est choisi au prix (nova_gc_claim).
+export const isRouted = job => job.service_code === 'roblox_global' || job.service_code === 'netflix_card_usd';
 
 async function call(env, fetchImpl, path, body) {
   const res = await fetchImpl(API + path, {
@@ -79,7 +85,7 @@ export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
   }
   if (!(balance >= price)) return hold('Solde lvlkey insuffisant');
 
-  if (job.service_code === 'roblox_global') {
+  if (isRouted(job)) {
     const owner = (await sql`SELECT public.nova_gc_claim(${id}::uuid, ${'lvl'}) AS r`)[0]?.r;
     if (owner !== 'lvl') return { skipped: 'other_supplier' };
   }
