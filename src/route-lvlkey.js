@@ -38,7 +38,8 @@ async function fowQuote(env, fetchImpl, itemId) {
   if (!item || item.purchasable === false || item.inStock === false) return { reason: 'article indisponible' };
   const price = Number(item.priceUsd);
   const balance = await fow(env, fetchImpl, '/balance');
-  if (balance.paused || !(Number(balance.availableUsd) >= price)) return { reason: 'solde insuffisant' };
+  if (balance.paused) return { reason: 'achats suspendus' };
+  if (!(Number(balance.availableUsd) >= price)) return { reason: 'solde insuffisant', short: price };
   return { price };
 }
 
@@ -152,7 +153,9 @@ async function route(env, sql, fetchImpl, job, checkAccount, checkFow, game) {
     lvlQuote(env, fetchImpl, job, game).then(fits(FOW_MIN)).catch(down)
   ]);
   // lvlkey serait choisi mais son solde manque : on le note pour la recharge, sans faire attendre le client.
-  if (l.short >= cost * FOW_MIN && l.short <= cost * MAX && !(f.price <= l.short)) {
+  // Jamais quand FowGame est moins cher ou égal, même si son solde manque aussi : la recharge va au moins cher.
+  const fowCheaper = f.price <= l.short || (f.short >= cost * FOW_MIN && f.short <= l.short);
+  if (l.short >= cost * FOW_MIN && l.short <= cost * MAX && !fowCheaper) {
     try { await sql`SELECT public.nova_lvl_missed(${job.order_id}::uuid, ${l.short}) AS r`; }
     catch (e) { console.error('lvlkey manque non noté :', e?.message || e); }
   }
