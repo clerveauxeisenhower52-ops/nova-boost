@@ -45,7 +45,7 @@ async function fz(env, fetchImpl, method, path, body, idem) {
 }
 
 // Catégorie d'achat « PUBG Mobile » (Global en priorité), jamais un autre jeu ni une version régionale (KR, JP, VN, TW).
-async function getCategory(env, fetchImpl) {
+export async function getCategory(env, fetchImpl) {
   let cursor = null;
   for (let i = 0; i < 10; i++) {
     const d = await fz(env, fetchImpl, 'GET', '/topups?limit=100' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
