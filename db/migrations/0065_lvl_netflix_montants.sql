@@ -10,5 +10,19 @@ LANGUAGE sql SECURITY DEFINER SET search_path TO 'pg_catalog', 'public' AS $$
     OR (s.code IN ('netflix_card_usd','roblox_global')
       AND o.metadata #>> '{fulfil,reason}' ~* '(lvlkey : solde insuffisant|solde lvlkey insuffisant)'))
     AND o.status IN ('pending','processing') AND o.provider_reference IS NULL
-    AND o.created_at > now() - interval '3 days'
+    AND o.created_at > now() - interval '3 days' AND o.created_at <= now() - interval '3 minutes'
 $$;
+
+-- nova_gc_work effaçait le motif en prenant la commande : la recharge lancée au même moment se trompait
+-- de fournisseur. Le motif est maintenant gardé, avec l'heure de prise en charge.
+DO $do$
+DECLARE d text; n text;
+BEGIN
+  d := pg_get_functiondef('public.nova_gc_work(integer)'::regprocedure);
+  IF position('o.metadata->''fulfil''' in d) = 0 THEN
+    n := replace(d, 'jsonb_build_object(''fulfil'', jsonb_build_object(''locked_at'', now()))',
+      'jsonb_build_object(''fulfil'', COALESCE(o.metadata->''fulfil'', ''{}''::jsonb) || jsonb_build_object(''locked_at'', now()))');
+    IF n = d THEN RAISE EXCEPTION 'condition introuvable dans nova_gc_work'; END IF;
+    EXECUTE n;
+  END IF;
+END $do$;
