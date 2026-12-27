@@ -98,7 +98,7 @@ async function buyLvlkey(env, sql, fetchImpl, job, { category, offer }) {
   if (!marked?.ok) return { skipped: 'not_marked' };
   let token = '', saved = false;
   try {
-    const { order } = await lvl(env, fetchImpl, '/orders', { items: [{
+    const { order } = await lvl(env, fetchImpl, '/orders', { client_ref: id, items: [{
       kind: 'topup', category_id: category.category_id, offer_id: offer.offer_id, quantity: 1, fields: { player_id: String(job.player_id) }
     }] });
     token = order?.token || '';
