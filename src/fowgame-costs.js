@@ -8,10 +8,12 @@ import { PUBG_ITEMS } from './fowgame-pubg.js';
 import { sameCards } from './fowgame-giftcards.js';
 import { cardOf, isRouted, robloxCard } from './lvlkey-netflix.js';
 import { gameOf } from './lvlkey-retrouve.js';
+import { BS_ITEMS } from './fowgame-bloodstrike.js';
+import { LVL_PACK } from './lvlkey-bloodstrike.js';
 
 const FOW = 'https://b2b.fowgame.net/api/v1';
 const LVL = 'https://lvlkey.com/api/v1';
-const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa'];
+const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa', 'blood_strike'];
 const US = /^\s*(us|usa|united states)\s*$/i;
 const REGION = { netflix_card_usd: US, nintendo_eshop_usa: US, playstation_usa: US, xbox_usa: US, roblox_global: /^\s*(global|worldwide)\s*$/i };
 // Mêmes recherches qu'à la livraison (src/fowgame-giftcards.js).
@@ -113,6 +115,44 @@ async function pricer(env, fetchImpl, service) {
   };
 }
 
+// Échec ignoré : le relevé continue même sans la migration 0067.
+async function saveAvailability(sql, service, code, available) {
+  if (available === null) return;
+  try { await sql`SELECT public.nova_sync_availability(${service}::text, ${code}::text, ${available}::boolean)`; }
+  catch (e) { console.warn('Stock', service, code, e?.message || e); }
+}
+
+// Blood Strike : disponibilité seulement, les coûts ne sont pas touchés.
+// Packs BS_ITEMS chez FowGame, Season Pass chez lvlkey (comme à la livraison).
+export async function syncBloodStrikeStock(env, fetchImpl, sql) {
+  const out = { service: 'blood_strike' };
+  // Retour à FazerCards : ce relevé ne s'applique plus, rien n'est gelé.
+  if (env.BLOODSTRIKE_PROVIDER === 'fazercards') return out;
+  const fow = path => get(fetchImpl, FOW + path, { Authorization: 'Bearer ' + env.FOWGAME_API_KEY });
+  const lvl = path => get(fetchImpl, LVL + path, { 'X-API-Key': env.LVLKEY_API_KEY });
+  const save = async (code, available) => {
+    out[code] = available;
+    await saveAvailability(sql, 'blood_strike', code, available);
+  };
+  for (const [code, id] of Object.entries(BS_ITEMS)) {
+    try {
+      const item = (await fow('/catalog/' + encodeURIComponent(id))).item;
+      await save(code, item ? item.inStock !== false && item.purchasable !== false : null);
+    } catch (e) { out[code] = 'error'; console.warn('Stock blood_strike', code, e?.message || e); }
+  }
+  if (!env.LVLKEY_API_KEY) return out;
+  try {
+    const cats = ((await lvl('/topups')).items || []).filter(c => /blood\s*strike/i.test(c.name));
+    let sold = false;
+    for (const c of cats) {
+      const offers = (await lvl('/topups/' + encodeURIComponent(c.category_id))).offers || [];
+      sold ||= offers.some(o => /^season\s*pass$/i.test(String(o.name).trim()));
+    }
+    await save(LVL_PACK, sold ? true : cats.length ? false : null);
+  } catch (e) { out[LVL_PACK] = 'error'; console.warn('Stock blood_strike', LVL_PACK, e?.message || e); }
+  return out;
+}
+
 export async function syncFowgameCosts(env, fetchImpl = fetch, sqlImpl = null) {
   const url = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
   if (!env.FOWGAME_API_KEY || !env.WAKE || (!url && !sqlImpl)) return { skipped: 'not_configured' };
@@ -122,18 +162,14 @@ export async function syncFowgameCosts(env, fetchImpl = fetch, sqlImpl = null) {
   await env.WAKE.put('price_turn', String(turn + 1));
   const service = SERVICES[turn];
   const sql = sqlImpl || neon(url);
+  if (service === 'blood_strike') return syncBloodStrikeStock(env, fetchImpl, sql);
   const packs = (await sql`SELECT public.nova_sync_packs(${service}::text) AS r`)[0]?.r || [];
   const pricesOf = await pricer(env, fetchImpl, service);
   const out = {};
   for (const pack of packs) {
     try {
       const found = await pricesOf(pack);
-      const available = availability(found.states);
-      if (available !== null) {
-        // Échec ignoré : le relevé des coûts continue même sans la migration 0067.
-        try { await sql`SELECT public.nova_sync_availability(${service}::text, ${pack.code}::text, ${available}::boolean)`; }
-        catch (e) { console.warn('Stock', service, pack.code, e?.message || e); }
-      }
+      await saveAvailability(sql, service, pack.code, availability(found.states));
       const prices = found.prices.filter(p => p > 0);
       if (!prices.length) { out[pack.code] = 'no_price'; continue; }
       const price = Math.min(...prices);
