@@ -5,7 +5,7 @@
 import { neon } from '@neondatabase/serverless';
 import { ntfyTopic } from './alerts.js';
 import { PUBG_ITEMS } from './fowgame-pubg.js';
-import { sameCards } from './fowgame-giftcards.js';
+import { catalogItems, sameCards } from './fowgame-giftcards.js';
 import { cardOf, isRouted, robloxCard } from './lvlkey-netflix.js';
 import { gameOf } from './lvlkey-retrouve.js';
 import { BS_ITEMS } from './fowgame-bloodstrike.js';
@@ -77,7 +77,7 @@ async function pricer(env, fetchImpl, service) {
   const catalogFor = async job => {
     let items = [];
     for (const q of QUERIES[service]) {
-      items = catalogs[q] ||= (await fow('/catalog?q=' + q + '&limit=200')).items || [];
+      items = catalogs[q] ||= await catalogItems(fow, q);
       if (sameCards(items, job).length) break;
     }
     return items;

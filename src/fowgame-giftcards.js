@@ -31,6 +31,18 @@ async function fow(env, fetchImpl, method, path, body) {
   return data;
 }
 
+// Le catalogue est servi par pages de 200 articles au plus : on les lit toutes.
+export async function catalogItems(get, q) {
+  const items = [];
+  for (let offset = 0; offset < 2000; offset += 200) {
+    const page = await get('/catalog?q=' + q + '&limit=200&offset=' + offset);
+    const got = page.items || [];
+    items.push(...got);
+    if (got.length < 200 || items.length >= Number(page.total)) break;
+  }
+  return items;
+}
+
 // Valeur faciale : « 15 USD », « $15 », « 15$ », suivie au plus d'un nom « … gift card ».
 export function faceValue(label) {
   const m = String(label || '').match(/^\s*(?:(?:\$|USD)\s*(\d+)|(\d+)\s*(?:USD|\$))(?:\s+\D*gift\s*card)?\s*$/i);
@@ -94,7 +106,7 @@ async function fulfil(env, sql, fetchImpl, job) {
 
     let items = [];
     for (const q of SEARCH[job.service_code]) {
-      items = (await fow(env, fetchImpl, 'GET', '/catalog?q=' + q + '&limit=200')).items || [];
+      items = await catalogItems(path => fow(env, fetchImpl, 'GET', path), q);
       if (sameCards(items, job).length) break;
     }
     const item = findCard(items, job);
@@ -141,7 +153,7 @@ export async function routeCard(env, sql, fetchImpl, job) {
     const found = await fow(env, fetchImpl, 'GET', '/orders?clientOrderId=' + encodeURIComponent(job.order_id));
     if (found.orders?.[0]) return { existing: true };
     let items = [];
-    for (const q of SEARCH[job.service_code]) items = (await fow(env, fetchImpl, 'GET', '/catalog?q=' + q + '&limit=200')).items || [];
+    for (const q of SEARCH[job.service_code]) items = await catalogItems(path => fow(env, fetchImpl, 'GET', path), q);
     const item = findCard(items, job);
     if (!item) return { reason: 'carte introuvable' };
     if (item.inStock === false || item.purchasable === false) return { reason: 'rupture de stock', stock: true };
