@@ -86,7 +86,7 @@ export async function checkPlayerWithProvider(env, playerId, fetchImpl = fetch) 
 // ---------- Route /api/freefire/validate ----------
 
 // Mêmes règles que api.js : exécution sous le rôle nova_boost_api, avec les claims du JWT vérifié, dans une seule transaction.
-async function runAs(env, userId, build) {
+export async function runAs(env, userId, build) {
   if (!env.API_DATABASE_URL) throw new Error('backend_not_configured');
   const sql = neon(env.API_DATABASE_URL);
   const results = await sql.transaction([
@@ -97,7 +97,7 @@ async function runAs(env, userId, build) {
   return results[2];
 }
 
-async function readPlayerId(request) {
+export async function readPlayerId(request) {
   const declared = Number(request.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > 1024) return '';
   try { const b = await request.json(); return cleanPlayerId(b?.player_id); } catch { return ''; }
