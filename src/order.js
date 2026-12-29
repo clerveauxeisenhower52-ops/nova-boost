@@ -44,6 +44,7 @@ const PACK_MSG = {
   id_not_verified: 'Vérifie ton ID joueur avant de payer.',
   player_not_found: 'Aucun joueur trouvé avec cet ID.',
   region_not_supported: 'Ce service est réservé aux comptes du serveur NA.',
+  ffm_region_not_supported: 'Ce service est réservé aux comptes du serveur Moyen-Orient et Afrique du Nord (MENA).',
   pubg_region_not_supported: 'Ce service est réservé aux comptes PUBG Mobile version Global.',
   id_mismatch: 'Les deux ID ne sont pas identiques. Vérifie ton ID utilisateur.',
   rate_limited: 'Trop de vérifications. Réessaie dans quelques minutes.',
@@ -239,13 +240,15 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   injectStyle();
   const cfg = TARGET[service.category] || TARGET.finance;
   const isBS = service.code === 'blood_strike';
-  const isFF = service.code === 'free_fire';
+  const isMena = service.code === 'free_fire_mena';
+  // Free Fire MENA partage la page de Free Fire ; seuls le serveur, les textes et la vérification changent.
+  const isFF = service.code === 'free_fire' || isMena;
   const isPUBG = service.code === 'pubg_mobile';
   const isPoppo = service.code === 'poppo_live';
   // Jeux dont l'ID joueur est vérifié côté serveur avant l'achat (Blood Strike, Free Fire serveur NA, PUBG Mobile Global, Poppo Live).
   const needsId = isBS || isFF || isPUBG || isPoppo;
   const gameName = isFF ? 'Free Fire' : isPUBG ? 'PUBG Mobile' : isPoppo ? 'Poppo Live' : 'Blood Strike';
-  const validatePath = isFF ? '/api/freefire/validate' : isPUBG ? '/api/pubg/validate' : isPoppo ? '/api/poppo/validate' : '/api/bloodstrike/validate';
+  const validatePath = isMena ? '/api/freefire-mena/validate' : isFF ? '/api/freefire/validate' : isPUBG ? '/api/pubg/validate' : isPoppo ? '/api/poppo/validate' : '/api/bloodstrike/validate';
   const idMax = isFF ? 15 : 20;
   const isApple = service.code === 'apple_gift_card';
   const isNetflix = service.code === 'netflix_card_usd';
@@ -276,7 +279,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   window.addEventListener(BAL_EVENT, onBal);
   window.addEventListener(CLOSE_EVENT, close);
 
-  const title = isGift ? esc(service.name) : isFF ? 'Free Fire Automatique' : `Recharger ${esc(service.name)}`;
+  const title = isGift ? esc(service.name) : isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Automatique' : `Recharger ${esc(service.name)}`;
   const targetLabel = isPoppo ? 'ID utilisateur Poppo Live' : needsId ? `ID joueur ${gameName}` : cfg.label;
   const confText = isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.'
     : isNetflix ? 'Je confirme que mon compte Netflix est un compte des États-Unis (facturé en USD).'
@@ -304,7 +307,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       ${needsId ? '<div class="nbo-ffbadge" id="nboFFBadge">Vérification requise</div>' : ''}
       <label class="nbo-field" id="nboAmountField" hidden>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       ${needsId
-        ? `<label class="nbo-field"><span>${esc(targetLabel)}</span><div class="nbo-ffin"><input id="nboTarget" type="text" inputmode="numeric" maxlength="${idMax}" autocomplete="off" placeholder="ID"><span class="nbo-ffdot" id="nboFFDot"></span></div><p class="nbo-help">Vérification ID automatique requise pour ${isFF ? 'Free Fire Automatique' : esc(gameName)}.</p>${isFF ? '<p class="nbo-help">Réservé aux comptes du serveur Nord-Amérique (NA).</p>' : ''}${isPUBG ? '<p class="nbo-help">Réservé aux comptes PUBG Mobile version Global.</p>' : ''}</label><div id="nboFFV"></div>`
+        ? `<label class="nbo-field"><span>${esc(targetLabel)}</span><div class="nbo-ffin"><input id="nboTarget" type="text" inputmode="numeric" maxlength="${idMax}" autocomplete="off" placeholder="ID"><span class="nbo-ffdot" id="nboFFDot"></span></div><p class="nbo-help">Vérification ID automatique requise pour ${isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Automatique' : esc(gameName)}.</p>${isFF ? `<p class="nbo-help">Réservé aux comptes du serveur ${isMena ? 'Moyen-Orient et Afrique du Nord (MENA)' : 'Nord-Amérique (NA)'}.</p>` : ''}${isPUBG ? '<p class="nbo-help">Réservé aux comptes PUBG Mobile version Global.</p>' : ''}</label><div id="nboFFV"></div>`
         : !isGift ? `<label class="nbo-field"><span>${esc(cfg.label)}</span><input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>` : ''}
       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
       <label class="nbo-conf" id="nboConfBox"${isFF ? ' hidden' : ''}><input type="checkbox" id="nboConf"><span>${confText}</span></label>
@@ -355,7 +358,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     bd.textContent = ffState === 'load' ? 'Vérification en cours…' : 'Vérification requise';
     const v = $('nboFFV');
     if (ffState === 'load') v.innerHTML = '<div class="nbo-ffcard load">Vérification du compte en cours…</div>';
-    else if (ok) v.innerHTML = `<div class="nbo-ffcard ok"><b>✓ Compte ${esc(gameName)} confirmé</b><small>Nom du joueur</small><b>${esc(ffName || '—')}</b><small>ID joueur</small>${esc(bsChecked)}${isFF ? '<small>Serveur</small>NA' : ''}${isPUBG ? '<small>Version</small>Global' : ''}</div>`;
+    else if (ok) v.innerHTML = `<div class="nbo-ffcard ok"><b>✓ Compte ${esc(gameName)} confirmé</b><small>Nom du joueur</small><b>${esc(ffName || '—')}</b><small>ID joueur</small>${esc(bsChecked)}${isFF ? `<small>Serveur</small>${isMena ? 'MENA' : 'NA'}` : ''}${isPUBG ? '<small>Version</small>Global' : ''}</div>`;
     else if (ffState === 'err') {
       v.innerHTML = `<div class="nbo-ffcard err">${esc(ffMsg)}${ffRetry ? '<br><button type="button" class="nbo-ffretry" id="nboFFRetry">Réessayer</button>' : ''}</div>`;
       if (ffRetry) $('nboFFRetry').onclick = ffCheck;
@@ -429,7 +432,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       ffState = 'err'; ffName = '';
       const code = d.ok ? 'unavailable' : (d.status === 'invalid_format' ? 'invalid_input' : d.status);
       ffMsg = code === 'player_not_found' ? `Aucun compte ${game} trouvé avec cet ID.` : msgOf(code);
-      ffRetry = !['player_not_found', 'region_not_supported', 'pubg_region_not_supported', 'invalid_input'].includes(code);
+      ffRetry = !['player_not_found', 'region_not_supported', 'pubg_region_not_supported', 'ffm_region_not_supported', 'invalid_input'].includes(code);
     }
     paint();
   }
