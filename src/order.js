@@ -22,6 +22,7 @@
 // en 0,2 s ; « EFFACER » le replie vers le haut en 0,2 s (même comportement que la vidéo de référence).
 import { api, esc, htg, messageFor, date } from './live.js';
 import { openPlasma } from './plasma.js';
+import { ffPassImage } from './ff-pass-images.js';
 
 // Services payés en USDT envoyés automatiquement (taux et frais dans crypto_payout_config).
 const USDT_PAYOUT = new Set(['plasma_one', 'pocket_option']);
@@ -153,6 +154,7 @@ const CSS = `
 .nbo .nbo-pack-wrap{gap:2px}
 .nbo .nbo-packs.grid .nbo-pack{padding:5px 12px}
 .nbo .nbo-sep{margin:0}
+.nbo-passimg{display:block;width:auto;height:48px;margin:0 auto;object-fit:contain}.nbo .nbo-packs.grid .nbo-pack:disabled .nbo-passimg{opacity:.35}
 .nbo .nbo-clear{margin:0;padding:0}
 .nbo .nbo-disclaimer{padding:10px 12px}
 .nbo .nbo-card{padding:14px;gap:10px;border-radius:20px}
@@ -341,7 +343,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const box = $('nboPacks');
     if (packMode) {
       box.className = 'nbo-packs grid';
-      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = p.unavailable ? 'Indisponible' : Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = p.unavailable || (stocked && (!Number.isInteger(p.stock) || p.stock < 1)); const labelHtml = isFF ? ffLabel(p.label) : esc(isApple || isNetflix || isNintendo || isPSN || isXbox ? appleLabel : p.label); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}" ${blocked ? 'disabled' : ''}><span>${labelHtml}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked || p.unavailable ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
+      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = p.unavailable ? 'Indisponible' : Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = p.unavailable || (stocked && (!Number.isInteger(p.stock) || p.stock < 1)); const labelHtml = isFF ? ffLabel(p.label) : esc(isApple || isNetflix || isNintendo || isPSN || isXbox ? appleLabel : p.label); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}" ${blocked ? 'disabled' : ''}>${isFF && ffPassImage(p.code) ? `<img class="nbo-passimg" src="${ffPassImage(p.code)}" alt="" >` : ''}<span>${labelHtml}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked || p.unavailable ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
       $('nboAmountField').hidden = true;
     } else {
       box.className = 'nbo-packs';
