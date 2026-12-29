@@ -1,0 +1,566 @@
+From 52c9b365bf890bb2d05fea5485d8d39de03c82ff Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 01:45:15 -0500
+Subject: [PATCH] Free Fire Europe en brouillon : service inactif, livraison
+ lvlkey
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01GzeFUZKq4ptcHkcNDPb34P
+---
+ db/migrations/0070_freefire_europe.sql | 131 +++++++++++++++++++++++++
+ src/entry-fow.js                       |  26 ++++-
+ src/fowgame-costs.js                   |   6 +-
+ src/freefire-eu.js                     |  78 +++++++++++++++
+ src/lvlkey-retrouve.js                 |  14 +++
+ src/main.js                            |   1 +
+ src/order.js                           |  14 +--
+ src/route-lvlkey.js                    |  14 ++-
+ test/freefire-eu.test.mjs              |  81 +++++++++++++++
+ 9 files changed, 352 insertions(+), 13 deletions(-)
+ create mode 100644 db/migrations/0070_freefire_europe.sql
+ create mode 100644 src/freefire-eu.js
+ create mode 100644 test/freefire-eu.test.mjs
+
+diff --git a/db/migrations/0070_freefire_europe.sql b/db/migrations/0070_freefire_europe.sql
+new file mode 100644
+index 0000000..26f6898
+--- /dev/null
++++ b/db/migrations/0070_freefire_europe.sql
+@@ -0,0 +1,131 @@
++-- 0070 : service « Free Fire Europe », livré par lvlkey seul, sur le modèle de 0069 (MENA).
++-- Créé INACTIF : aucun achat possible tant que services.is_active reste faux. Rejouable (ne remplace ni prix ni coûts).
++-- Prérequis : 0069.
++
++INSERT INTO public.services (code, name, category, description, is_active, display_order)
++VALUES ('free_fire_eu', 'Free Fire Europe', 'games', 'Recharge Free Fire — Europe', false, 52)
++ON CONFLICT (code) DO NOTHING;
++
++-- Prix de vente : environ 33 % de marge à 141 HTG pour 1 $.
++INSERT INTO public.service_packs (service_code, code, label, kind, quantity, price_htg, active, sort) VALUES
++  ('free_fire_eu', 'ffe-25', '25 💎', 'diamonds', 25, 60, true, 1),
++  ('free_fire_eu', 'ffe-100', '100 💎', 'diamonds', 100, 195, true, 2),
++  ('free_fire_eu', 'ffe-310', '310 💎', 'diamonds', 310, 580, true, 3),
++  ('free_fire_eu', 'ffe-520', '520 💎', 'diamonds', 520, 970, true, 4),
++  ('free_fire_eu', 'ffe-1060', '1060 💎', 'diamonds', 1060, 1935, true, 5),
++  ('free_fire_eu', 'ffe-2180', '2180 💎', 'diamonds', 2180, 3870, true, 6),
++  ('free_fire_eu', 'ffe-5600', '5600 💎', 'diamonds', 5600, 9675, true, 7),
++  ('free_fire_eu', 'ffe-11500', '11500 💎', 'diamonds', 11500, 21175, true, 8),
++  ('free_fire_eu', 'ffe-lite', 'Abonnement Semaine Lite', 'subscription', NULL, 65, true, 9),
++  ('free_fire_eu', 'ffe-weekly', 'Abonnement Semaine', 'subscription', NULL, 365, true, 10),
++  ('free_fire_eu', 'ffe-monthly', 'Abonnement Mois', 'subscription', NULL, 1690, true, 11),
++  ('free_fire_eu', 'ffe-evo3', 'Evo Access 3 jours', 'pass', NULL, 120, true, 12),
++  ('free_fire_eu', 'ffe-evo7', 'Evo Access 7 jours', 'pass', NULL, 180, true, 13),
++  ('free_fire_eu', 'ffe-evo30', 'Evo Access 30 jours', 'pass', NULL, 470, true, 14)
++ON CONFLICT (service_code, code) DO NOTHING;
++
++-- Coûts lvlkey (USD) relevés par le propriétaire ; ensuite suivis par src/fowgame-costs.js.
++INSERT INTO public.freefire_pack_costs (pack_code, cost_usd) VALUES
++  ('ffe-25', 0.27),
++  ('ffe-100', 0.92),
++  ('ffe-310', 2.76),
++  ('ffe-520', 4.60),
++  ('ffe-1060', 9.20),
++  ('ffe-2180', 18.39),
++  ('ffe-5600', 45.97),
++  ('ffe-11500', 100.62),
++  ('ffe-lite', 0.29),
++  ('ffe-weekly', 1.72),
++  ('ffe-monthly', 8.03),
++  ('ffe-evo3', 0.57),
++  ('ffe-evo7', 0.85),
++  ('ffe-evo30', 2.22)
++ON CONFLICT (pack_code) DO NOTHING;
++
++-- Vérifications de compte à part : un compte validé pour un autre serveur n'autorise jamais un achat Europe.
++CREATE TABLE IF NOT EXISTS public.freefire_eu_player_checks (
++  id bigserial PRIMARY KEY,
++  user_id uuid NOT NULL,
++  player_id text NOT NULL CHECK (player_id ~ '^[0-9]{5,15}$'),
++  status text NOT NULL CHECK (status IN ('valid','invalid','wrong_region','unavailable')),
++  player_name text,
++  region text,
++  created_at timestamptz NOT NULL DEFAULT now()
++);
++CREATE INDEX IF NOT EXISTS freefire_eu_player_checks_idx ON public.freefire_eu_player_checks (user_id, player_id, created_at DESC);
++ALTER TABLE public.freefire_eu_player_checks ENABLE ROW LEVEL SECURITY;
++REVOKE ALL ON public.freefire_eu_player_checks FROM PUBLIC;
++
++CREATE OR REPLACE FUNCTION public.nova_ffe_record_check(p_user uuid, p_player_id text, p_status text, p_player_name text, p_region text) RETURNS boolean
++LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public' AS $function$
++BEGIN
++  IF p_user IS NULL OR public.current_auth_user_id() IS DISTINCT FROM p_user THEN RETURN false; END IF;
++  IF p_player_id IS NULL OR p_player_id !~ '^[0-9]{5,15}$' OR p_status IS NULL OR p_status NOT IN ('valid','invalid','wrong_region','unavailable') THEN RETURN false; END IF;
++  DELETE FROM public.freefire_eu_player_checks WHERE user_id = p_user AND created_at < now() - interval '7 days';
++  INSERT INTO public.freefire_eu_player_checks(user_id, player_id, status, player_name, region) VALUES (p_user, p_player_id, p_status, left(p_player_name, 40), left(p_region, 20));
++  RETURN true;
++END $function$;
++
++-- Commandes à livrer (mêmes règles que nova_ff_work ; le suivi passe par nova_lvl_pending).
++CREATE OR REPLACE FUNCTION public.nova_ffe_work(p_limit integer DEFAULT 5) RETURNS jsonb
++LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public' AS $function$
++DECLARE v_svc uuid; v_new jsonb;
++BEGIN
++  SELECT id INTO v_svc FROM public.services WHERE code = 'free_fire_eu';
++  IF v_svc IS NULL THEN RETURN jsonb_build_object('new', '[]'::jsonb); END IF;
++  WITH picked AS (
++    SELECT o.id FROM public.orders o
++    WHERE o.service_id = v_svc AND o.created_at > now() - interval '3 days'
++      AND ((o.status = 'pending' AND COALESCE((o.metadata #>> '{fulfil,held_at}')::timestamptz, 'epoch'::timestamptz) < now() - interval '2 minutes')
++        OR (o.status = 'processing' AND o.provider_reference IS NULL AND (o.metadata #>> '{fulfil,locked_at}') IS NOT NULL AND (o.metadata #>> '{fulfil,locked_at}')::timestamptz < now() - interval '3 minutes'))
++    ORDER BY o.created_at LIMIT greatest(1, least(coalesce(p_limit, 5), 20)) FOR UPDATE SKIP LOCKED
++  ), upd AS (
++    UPDATE public.orders o SET status = 'processing', updated_at = now(), metadata = o.metadata || jsonb_build_object('fulfil', jsonb_build_object('locked_at', now()))
++    FROM picked WHERE o.id = picked.id RETURNING o.id, o.created_at, o.metadata
++  )
++  SELECT COALESCE(jsonb_agg(jsonb_build_object('order_id', upd.id, 'created_at', upd.created_at, 'service_code', 'free_fire_eu', 'player_id', upd.metadata #>> '{target,player_id}', 'pack_code', upd.metadata #>> '{pack,code}', 'pack_label', upd.metadata #>> '{pack,label}', 'pack_kind', upd.metadata #>> '{pack,kind}', 'pack_quantity', upd.metadata #>> '{pack,quantity}', 'cost_usd', c.cost_usd)), '[]'::jsonb)
++  INTO v_new FROM upd LEFT JOIN public.freefire_pack_costs c ON c.pack_code = upd.metadata #>> '{pack,code}';
++  RETURN jsonb_build_object('new', v_new);
++END $function$;
++
++REVOKE ALL ON FUNCTION public.nova_ffe_record_check(uuid, text, text, text, text), public.nova_ffe_work(integer) FROM PUBLIC;
++GRANT EXECUTE ON FUNCTION public.nova_ffe_record_check(uuid, text, text, text, text) TO nova_boost_api;
++GRANT EXECUTE ON FUNCTION public.nova_ffe_work(integer) TO nova_boost_backend;
++
++-- Fonctions existantes complétées sur place (leurs droits sont conservés). Arrêt net si le texte attendu a changé.
++DO $do$
++DECLARE d text; n text;
++BEGIN
++  -- Achat : ID vérifié (Europe) depuis moins de 30 minutes et coût configuré.
++  d := pg_get_functiondef('public.nova_wallet_purchase_pack_core(uuid,uuid,text,text,jsonb,uuid)'::regprocedure);
++  IF position('free_fire_eu' in d) = 0 THEN
++    n := replace(d, 'v_res := nova_private.wallet_purchase_core(', $new$IF p_service_code = 'free_fire_eu' THEN
++    v_pid := regexp_replace(COALESCE(p_target->>'player_id', ''), '\s', '', 'g');
++    IF v_pid !~ '^[0-9]{5,15}$' THEN RETURN jsonb_build_object('ok', false, 'status', 'invalid_input'); END IF;
++    SELECT status INTO v_chk FROM public.freefire_eu_player_checks WHERE user_id = p_user AND player_id = v_pid AND created_at > now() - interval '30 minutes' ORDER BY created_at DESC, id DESC LIMIT 1;
++    IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'status', 'id_not_verified'); END IF;
++    IF v_chk <> 'valid' THEN IF v_chk = 'invalid' THEN RETURN jsonb_build_object('ok', false, 'status', 'player_not_found'); END IF; IF v_chk = 'wrong_region' THEN RETURN jsonb_build_object('ok', false, 'status', 'ffe_region_not_supported'); END IF; RETURN jsonb_build_object('ok', false, 'status', 'id_not_verified'); END IF;
++    IF NOT EXISTS (SELECT 1 FROM public.freefire_pack_costs WHERE pack_code = v_pack.code) THEN RETURN jsonb_build_object('ok', false, 'status', 'service_unavailable'); END IF;
++    v_target := jsonb_build_object('player_id', v_pid);
++  END IF;
++  v_res := nova_private.wallet_purchase_core($new$);
++    IF n = d THEN RAISE EXCEPTION 'point d''insertion introuvable dans nova_wallet_purchase_pack_core'; END IF;
++    EXECUTE n;
++  END IF;
++
++  -- Coût d'un pack (prix admin, relevé des coûts).
++  d := pg_get_functiondef('nova_private.pack_cost_usd(text,text)'::regprocedure);
++  IF position('free_fire_eu' in d) = 0 THEN
++    n := replace(d, 'WHEN ''pubg_mobile'' THEN', 'WHEN ''free_fire_eu'' THEN (SELECT cost_usd FROM public.freefire_pack_costs WHERE pack_code = p_code)
++    WHEN ''pubg_mobile'' THEN');
++    IF n = d THEN RAISE EXCEPTION 'condition introuvable dans pack_cost_usd'; END IF;
++    EXECUTE n;
++  END IF;
++
++  d := pg_get_functiondef('public.nova_sync_cost(text,text,numeric)'::regprocedure);
++  IF position('free_fire_eu' in d) = 0 THEN
++    n := replace(d, '''free_fire_mena''', '''free_fire_mena'',''free_fire_eu''');
++    IF n = d THEN RAISE EXCEPTION 'condition introuvable dans nova_sync_cost'; END IF;
++    EXECUTE n;
++  END IF;
++END $do$;
+diff --git a/src/entry-fow.js b/src/entry-fow.js
+index c783b8e..bf96bb4 100644
+--- a/src/entry-fow.js
++++ b/src/entry-fow.js
+@@ -7,8 +7,9 @@ import { neon } from '@neondatabase/serverless';
+ import entry, { PAYOUT_CRON } from './entry.js';
+ import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
+ import { handlePubgValidate } from './pubg.js';
+-import { sweepFreeFireRouted, sweepFreeFireMena } from './route-lvlkey.js';
++import { sweepFreeFireRouted, sweepFreeFireMena, sweepFreeFireEu } from './route-lvlkey.js';
+ import { checkMenaPlayer, handleFreeFireMenaValidate } from './freefire-mena.js';
++import { checkEuPlayer, handleFreeFireEuValidate } from './freefire-eu.js';
+ import { syncFowgameCosts } from './fowgame-costs.js';
+ import { poppoOnFowgame, sweepPoppoFowgame, refillSqlWithPoppo } from './fowgame-poppo.js';
+ import { giftOnFowgame, sweepGiftCardsFowgame, refillSqlWithGiftCards } from './fowgame-giftcards.js';
+@@ -54,6 +55,20 @@ async function sweepMena(env) {
+   if (r.processed) console.log('Free Fire MENA :', JSON.stringify(r));
+ }
+ 
++async function sweepEu(env) {
++  const url = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
++  if (!url || !env.LVLKEY_API_KEY) return;
++  const validate = async job => {
++    const v = await checkEuPlayer(env, job.player_id);
++    if (v.status === 'valid') return {};
++    if (v.status === 'invalid') return { invalid: 'Player ID introuvable chez Free Fire' };
++    if (v.status === 'wrong_region') return { invalid: 'Compte hors serveur Europe (serveur : ' + v.region + ')' };
++    return { wait: 'Vérification du compte impossible' };
++  };
++  const r = await sweepFreeFireEu(env, neon(url), validate);
++  if (r.processed) console.log('Free Fire Europe :', JSON.stringify(r));
++}
++
+ export default {
+   ...entry,
+   async fetch(request, env, ctx) {
+@@ -74,6 +89,14 @@ export default {
+         return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+       }
+     }
++    if (path === '/api/freefire-eu/validate') {
++      ctx.waitUntil(touchWake(env));
++      try { return await handleFreeFireEuValidate(request, env); }
++      catch (error) {
++        console.error('Free Fire Europe vérification échouée :', error?.message || error);
++        return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
++      }
++    }
+     if (path === '/api/pubg/validate') {
+       ctx.waitUntil(touchWake(env));
+       try { return await handlePubgValidate(request, pubgViaG2Bulk(env), g2bulkPubg(env)); }
+@@ -123,6 +146,7 @@ export default {
+     ctx.waitUntil(sweepLvlkeyTracking(env).catch(e => console.error('lvlkey suivi échoué :', e?.message || e)));
+     // Sans commande (service inactif), ce balayage ne fait rien. Muet tant que la migration 0069 n'est pas appliquée.
+     ctx.waitUntil(sweepMena(env).catch(e => { if (e?.code !== '42883') console.error('Free Fire MENA échoué :', e?.message || e); }));
++    ctx.waitUntil(sweepEu(env).catch(e => { if (e?.code !== '42883') console.error('Free Fire Europe échoué :', e?.message || e); }));
+     if (autoFF) {
+       ctx.waitUntil(sweep(env).catch(e => console.error('Free Fire Fowgame échoué :', e?.message || e)));
+     }
+diff --git a/src/fowgame-costs.js b/src/fowgame-costs.js
+index b9c8ae6..843074f 100644
+--- a/src/fowgame-costs.js
++++ b/src/fowgame-costs.js
+@@ -13,7 +13,7 @@ import { LVL_PACK } from './lvlkey-bloodstrike.js';
+ 
+ const FOW = 'https://b2b.fowgame.net/api/v1';
+ const LVL = 'https://lvlkey.com/api/v1';
+-const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa', 'blood_strike', 'free_fire_mena'];
++const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa', 'blood_strike', 'free_fire_mena', 'free_fire_eu'];
+ const US = /^\s*(us|usa|united states)\s*$/i;
+ const REGION = { netflix_card_usd: US, nintendo_eshop_usa: US, playstation_usa: US, xbox_usa: US, roblox_global: /^\s*(global|worldwide)\s*$/i };
+ // Mêmes recherches qu'à la livraison (src/fowgame-giftcards.js).
+@@ -45,8 +45,8 @@ export const availability = states => states.includes(true) ? true : states.leng
+ async function pricer(env, fetchImpl, service) {
+   const fow = path => get(fetchImpl, FOW + path, { Authorization: 'Bearer ' + env.FOWGAME_API_KEY });
+   const lvl = path => get(fetchImpl, LVL + path, { 'X-API-Key': env.LVLKEY_API_KEY });
+-  if (service === 'free_fire' || service === 'pubg_mobile' || service === 'free_fire_mena') {
+-    // Free Fire MENA : lvlkey seul, aucun article FowGame.
++  if (service === 'free_fire' || service === 'pubg_mobile' || service === 'free_fire_mena' || service === 'free_fire_eu') {
++    // Free Fire MENA et Europe : lvlkey seul, aucun article FowGame.
+     const items = service === 'pubg_mobile' ? PUBG_ITEMS : service === 'free_fire' ? JSON.parse(env.FOWGAME_FF_ITEMS || '{}') : {};
+     let topups;
+     const details = {};
+diff --git a/src/freefire-eu.js b/src/freefire-eu.js
+new file mode 100644
+index 0000000..f66bc55
+--- /dev/null
++++ b/src/freefire-eu.js
+@@ -0,0 +1,78 @@
++// Free Fire Europe : vérification du joueur par G2Bulk (API publique, sans clé).
++// La livraison est faite par lvlkey seul (src/route-lvlkey.js). La trace enregistrée autorise l'achat pendant 30 min.
++import { verifyBearer } from './api.js';
++import { runAs, readPlayerId, isPlayerId } from './freefire.js';
++
++const NO_STORE = { 'Cache-Control': 'no-store' };
++const reply = (body, status = 200) => Response.json(body, { status, headers: NO_STORE });
++
++// Régions acceptées : « EU » par défaut, À CONFIRMER avec un vrai compte Europe ; modifiable par FFE_REGIONS.
++const regions = env => String(env.FFE_REGIONS || 'EU').split(',').map(r => r.trim().toUpperCase()).filter(Boolean);
++
++async function askG2Bulk(env, game, playerId, fetchImpl) {
++  const base = String(env.G2BULK_API_BASE || 'https://api.g2bulk.com').replace(/\/+$/, '');
++  const res = await fetchImpl(base + '/v1/games/checkPlayerId', {
++    method: 'POST', signal: AbortSignal.timeout(12000),
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify({ game, user_id: playerId })
++  });
++  return { res, d: await res.json() };
++}
++
++// Supposé comme pour MENA (non vérifié) : « freefire_eu » répond « invalide » pour un autre serveur. On cherche alors sa région avec
++// « freefire_latam », seulement pour choisir le message : ce second essai ne permet jamais un achat.
++async function otherRegion(env, playerId, fetchImpl) {
++  try {
++    const { res, d } = await askG2Bulk(env, 'freefire_latam', playerId, fetchImpl);
++    const region = String(d?.region || '').trim().toUpperCase();
++    return res.ok && d?.valid === 'valid' && region && !regions(env).includes(region) ? region : '';
++  } catch {
++    return '';
++  }
++}
++
++// Retourne { status, player_name, region } avec status : valid | invalid | wrong_region | unavailable.
++export async function checkEuPlayer(env, playerId, fetchImpl = fetch) {
++  try {
++    const { res, d } = await askG2Bulk(env, env.G2BULK_FFE_GAME_CODE || 'freefire_eu', playerId, fetchImpl);
++    if (d?.valid === 'invalid' && res.status < 500) {
++      const elsewhere = await otherRegion(env, playerId, fetchImpl);
++      return elsewhere ? { status: 'wrong_region', region: elsewhere } : { status: 'invalid' };
++    }
++    const name = String(d?.name || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 40);
++    const region = String(d?.region || '').trim().toUpperCase();
++    if (!res.ok || d?.valid !== 'valid' || !name || !region) {
++      console.warn('G2Bulk Free Fire Europe : réponse sans pseudo ou région', res.status);
++      return { status: 'unavailable' };
++    }
++    if (!regions(env).includes(region)) {
++      console.warn('G2Bulk Free Fire Europe : région refusée', region);
++      return { status: 'wrong_region', region };
++    }
++    return { status: 'valid', player_name: name, region };
++  } catch {
++    return { status: 'unavailable' };
++  }
++}
++
++// Route /api/freefire-eu/validate. Ne déplace pas d'argent ; même limite de requêtes que Free Fire.
++export async function handleFreeFireEuValidate(request, env, fetchImpl = fetch) {
++  if (request.method !== 'POST') return reply({ ok: false, status: 'method_not_allowed' }, 405);
++  let userId;
++  try { userId = await verifyBearer(request, env); }
++  catch (error) { return reply({ ok: false, status: error?.code || 'unauthenticated' }, error?.status || 401); }
++
++  const playerId = await readPlayerId(request);
++  if (!isPlayerId(playerId)) return reply({ ok: false, status: 'invalid_format' });
++
++  const allowed = await runAs(env, userId, sql => sql`SELECT public.nova_freefire_allow_request(${userId}::uuid) AS r`);
++  if (allowed?.[0]?.r !== true) return reply({ ok: false, status: 'rate_limited' }, 429);
++
++  const check = await checkEuPlayer(env, playerId, fetchImpl);
++  const name = check.player_name || null;
++  const region = check.region || null;
++  const rec = await runAs(env, userId, sql => sql`SELECT public.nova_ffe_record_check(${userId}::uuid, ${playerId}::text, ${check.status}::text, ${name}::text, ${region}::text) AS r`);
++  if (rec?.[0]?.r !== true) return reply({ ok: false, status: 'unavailable' });
++  if (check.status === 'valid') return reply({ ok: true, status: 'valid', player_name: name });
++  return reply({ ok: false, status: check.status === 'invalid' ? 'player_not_found' : check.status === 'wrong_region' ? 'ffe_region_not_supported' : 'id_not_verified' });
++}
+diff --git a/src/lvlkey-retrouve.js b/src/lvlkey-retrouve.js
+index 8f81955..45f3c52 100644
+--- a/src/lvlkey-retrouve.js
++++ b/src/lvlkey-retrouve.js
+@@ -25,9 +25,23 @@ const MENA_PASSES = {
+   'ffm-booyah': /^\s*booyah\s*pass\s*$/i
+ };
+ const MENA_CATEGORY = { test: n => /free\s*fire/i.test(n) && /\bmena\b|middle\s*east/i.test(n) };
++// Free Fire Europe : mêmes règles que MENA, avec Weekly Lite et Evo Access en plus.
++const EU_PASSES = {
++  'ffe-lite': /^\s*weekly\s*lite\s*$/i,
++  'ffe-weekly': /^\s*weekly(\s*membership)?\s*$/i,
++  'ffe-monthly': /^\s*monthly(\s*membership)?\s*$/i,
++  'ffe-evo3': /^\s*evo\s*access\s*3\s*d(ays?)?\s*$/i,
++  'ffe-evo7': /^\s*evo\s*access\s*7\s*d(ays?)?\s*$/i,
++  'ffe-evo30': /^\s*evo\s*access\s*30\s*d(ays?)?\s*$/i
++};
++const EU_CATEGORY = { test: n => /free\s*fire/i.test(n) && /\beurope\b|\beu\b/i.test(n) };
+ export function gameOf(job) {
+   const quantity = Number(job.pack_quantity);
+   if (!job.player_id) return null;
++  if (job.service_code === 'free_fire_eu') {
++    const offer = EU_PASSES[job.pack_code] || (quantity > 0 ? diamonds(quantity) : null);
++    return offer ? { category: EU_CATEGORY, region: /./, offer } : null;
++  }
+   if (job.service_code === 'free_fire_mena') {
+     const offer = MENA_PASSES[job.pack_code] || (quantity > 0 ? diamonds(quantity) : null);
+     return offer ? { category: MENA_CATEGORY, region: /./, offer } : null;
+diff --git a/src/main.js b/src/main.js
+index f35a210..96ffcce 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -29,6 +29,7 @@ const services = [
+   {code:'pocket_option',isActive:false,name:'Pocket Option',category:'finance',symbol:'P',style:'pocket',auto:true},
+   {code:'free_fire',isActive:false,name:'Free Fire',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Nord-Amérique'},
+   {code:'free_fire_mena',isActive:false,name:'Free Fire MENA',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Moyen-Orient & Afrique du Nord'},
++  {code:'free_fire_eu',isActive:false,name:'Free Fire Europe',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Serveur Europe'},
+   {code:'pubg_mobile',isActive:false,name:'PUBG Mobile',category:'games',symbol:'PUBG',style:'games',auto:true},
+   {code:'blood_strike',isActive:false,name:'Blood Strike',category:'games',symbol:'BS',style:'games',auto:true},
+   {code:'poppo_live',isActive:false,name:'Poppo Live (User)',category:'games',symbol:'POP',style:'games'},
+diff --git a/src/order.js b/src/order.js
+index 20e3890..90e6d38 100644
+--- a/src/order.js
++++ b/src/order.js
+@@ -45,6 +45,7 @@ const PACK_MSG = {
+   player_not_found: 'Aucun joueur trouvé avec cet ID.',
+   region_not_supported: 'Ce service est réservé aux comptes du serveur NA.',
+   ffm_region_not_supported: 'Ce service est réservé aux comptes du serveur Moyen-Orient et Afrique du Nord (MENA).',
++  ffe_region_not_supported: 'Ce service est réservé aux comptes du serveur Europe.',
+   pubg_region_not_supported: 'Ce service est réservé aux comptes PUBG Mobile version Global.',
+   id_mismatch: 'Les deux ID ne sont pas identiques. Vérifie ton ID utilisateur.',
+   rate_limited: 'Trop de vérifications. Réessaie dans quelques minutes.',
+@@ -242,13 +243,14 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
+   const isBS = service.code === 'blood_strike';
+   const isMena = service.code === 'free_fire_mena';
+   // Free Fire MENA partage la page de Free Fire ; seuls le serveur, les textes et la vérification changent.
+-  const isFF = service.code === 'free_fire' || isMena;
++  const isEu = service.code === 'free_fire_eu';
++  const isFF = service.code === 'free_fire' || isMena || isEu;
+   const isPUBG = service.code === 'pubg_mobile';
+   const isPoppo = service.code === 'poppo_live';
+   // Jeux dont l'ID joueur est vérifié côté serveur avant l'achat (Blood Strike, Free Fire serveur NA, PUBG Mobile Global, Poppo Live).
+   const needsId = isBS || isFF || isPUBG || isPoppo;
+   const gameName = isFF ? 'Free Fire' : isPUBG ? 'PUBG Mobile' : isPoppo ? 'Poppo Live' : 'Blood Strike';
+-  const validatePath = isMena ? '/api/freefire-mena/validate' : isFF ? '/api/freefire/validate' : isPUBG ? '/api/pubg/validate' : isPoppo ? '/api/poppo/validate' : '/api/bloodstrike/validate';
++  const validatePath = isEu ? '/api/freefire-eu/validate' : isMena ? '/api/freefire-mena/validate' : isFF ? '/api/freefire/validate' : isPUBG ? '/api/pubg/validate' : isPoppo ? '/api/poppo/validate' : '/api/bloodstrike/validate';
+   const idMax = isFF ? 15 : 20;
+   const isApple = service.code === 'apple_gift_card';
+   const isNetflix = service.code === 'netflix_card_usd';
+@@ -279,7 +281,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
+   window.addEventListener(BAL_EVENT, onBal);
+   window.addEventListener(CLOSE_EVENT, close);
+ 
+-  const title = isGift ? esc(service.name) : isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Automatique' : `Recharger ${esc(service.name)}`;
++  const title = isGift ? esc(service.name) : isEu ? 'Free Fire Europe' : isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Automatique' : `Recharger ${esc(service.name)}`;
+   const targetLabel = isPoppo ? 'ID utilisateur Poppo Live' : needsId ? `ID joueur ${gameName}` : cfg.label;
+   const confText = isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.'
+     : isNetflix ? 'Je confirme que mon compte Netflix est un compte des États-Unis (facturé en USD).'
+@@ -307,7 +309,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
+       ${needsId ? '<div class="nbo-ffbadge" id="nboFFBadge">Vérification requise</div>' : ''}
+       <label class="nbo-field" id="nboAmountField" hidden>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
+       ${needsId
+-        ? `<label class="nbo-field"><span>${esc(targetLabel)}</span><div class="nbo-ffin"><input id="nboTarget" type="text" inputmode="numeric" maxlength="${idMax}" autocomplete="off" placeholder="ID"><span class="nbo-ffdot" id="nboFFDot"></span></div><p class="nbo-help">Vérification ID automatique requise pour ${isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Automatique' : esc(gameName)}.</p>${isFF ? `<p class="nbo-help">Réservé aux comptes du serveur ${isMena ? 'Moyen-Orient et Afrique du Nord (MENA)' : 'Nord-Amérique (NA)'}.</p>` : ''}${isPUBG ? '<p class="nbo-help">Réservé aux comptes PUBG Mobile version Global.</p>' : ''}</label><div id="nboFFV"></div>`
++        ? `<label class="nbo-field"><span>${esc(targetLabel)}</span><div class="nbo-ffin"><input id="nboTarget" type="text" inputmode="numeric" maxlength="${idMax}" autocomplete="off" placeholder="ID"><span class="nbo-ffdot" id="nboFFDot"></span></div><p class="nbo-help">Vérification ID automatique requise pour ${isEu ? 'Free Fire Europe' : isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Automatique' : esc(gameName)}.</p>${isFF ? `<p class="nbo-help">Réservé aux comptes du serveur ${isEu ? 'Europe' : isMena ? 'Moyen-Orient et Afrique du Nord (MENA)' : 'Nord-Amérique (NA)'}.</p>` : ''}${isPUBG ? '<p class="nbo-help">Réservé aux comptes PUBG Mobile version Global.</p>' : ''}</label><div id="nboFFV"></div>`
+         : !isGift ? `<label class="nbo-field"><span>${esc(cfg.label)}</span><input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>` : ''}
+       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
+       <label class="nbo-conf" id="nboConfBox"${isFF ? ' hidden' : ''}><input type="checkbox" id="nboConf"><span>${confText}</span></label>
+@@ -358,7 +360,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
+     bd.textContent = ffState === 'load' ? 'Vérification en cours…' : 'Vérification requise';
+     const v = $('nboFFV');
+     if (ffState === 'load') v.innerHTML = '<div class="nbo-ffcard load">Vérification du compte en cours…</div>';
+-    else if (ok) v.innerHTML = `<div class="nbo-ffcard ok"><b>✓ Compte ${esc(gameName)} confirmé</b><small>Nom du joueur</small><b>${esc(ffName || '—')}</b><small>ID joueur</small>${esc(bsChecked)}${isFF ? `<small>Serveur</small>${isMena ? 'MENA' : 'NA'}` : ''}${isPUBG ? '<small>Version</small>Global' : ''}</div>`;
++    else if (ok) v.innerHTML = `<div class="nbo-ffcard ok"><b>✓ Compte ${esc(gameName)} confirmé</b><small>Nom du joueur</small><b>${esc(ffName || '—')}</b><small>ID joueur</small>${esc(bsChecked)}${isFF ? `<small>Serveur</small>${isEu ? 'Europe' : isMena ? 'MENA' : 'NA'}` : ''}${isPUBG ? '<small>Version</small>Global' : ''}</div>`;
+     else if (ffState === 'err') {
+       v.innerHTML = `<div class="nbo-ffcard err">${esc(ffMsg)}${ffRetry ? '<br><button type="button" class="nbo-ffretry" id="nboFFRetry">Réessayer</button>' : ''}</div>`;
+       if (ffRetry) $('nboFFRetry').onclick = ffCheck;
+@@ -432,7 +434,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
+       ffState = 'err'; ffName = '';
+       const code = d.ok ? 'unavailable' : (d.status === 'invalid_format' ? 'invalid_input' : d.status);
+       ffMsg = code === 'player_not_found' ? `Aucun compte ${game} trouvé avec cet ID.` : msgOf(code);
+-      ffRetry = !['player_not_found', 'region_not_supported', 'pubg_region_not_supported', 'ffm_region_not_supported', 'invalid_input'].includes(code);
++      ffRetry = !['player_not_found', 'region_not_supported', 'pubg_region_not_supported', 'ffm_region_not_supported', 'ffe_region_not_supported', 'invalid_input'].includes(code);
+     }
+     paint();
+   }
+diff --git a/src/route-lvlkey.js b/src/route-lvlkey.js
+index e3b9dce..e600a6e 100644
+--- a/src/route-lvlkey.js
++++ b/src/route-lvlkey.js
+@@ -180,13 +180,13 @@ async function route(env, sql, fetchImpl, job, checkAccount, checkFow, game) {
+ export const routePubg = (env, sql, fetchImpl, job, checkAccount, checkFow) => route(env, sql, fetchImpl, job, checkAccount, checkFow, PUBG);
+ export const routeFreeFire = (env, sql, fetchImpl, job, validate) => route(env, sql, fetchImpl, job, validate, validate, FREE_FIRE);
+ 
+-// Free Fire MENA : lvlkey seul, mêmes garde-fous de prix et de solde.
++// Free Fire MENA et Europe : lvlkey seul, mêmes garde-fous de prix et de solde.
+ export async function routeFreeFireMena(env, sql, fetchImpl, job, checkAccount) {
+   const cost = Number(job.cost_usd);
+   const hold = async reason => { await sql`SELECT public.nova_ff_hold(${job.order_id}::uuid, ${reason}) AS r`; return { held: true, reason }; };
+   const refund = async reason => { await sql`SELECT public.nova_ff_fail(${job.order_id}::uuid, ${reason}) AS r`; return { refunded: true, reason }; };
+   const known = gameOf(job);
+-  if (!env.LVLKEY_API_KEY || !(cost > 0) || !known) return hold('Livraison MENA non configurée');
++  if (!env.LVLKEY_API_KEY || !(cost > 0) || !known) return hold('Livraison lvlkey non configurée');
+   const account = await checkAccount(job);
+   if (account.invalid) return refund(account.invalid);
+   if (account.wait) return hold(account.wait);
+@@ -199,7 +199,7 @@ export async function routeFreeFireMena(env, sql, fetchImpl, job, checkAccount)
+     try { await sql`SELECT public.nova_lvl_missed(${job.order_id}::uuid, ${q.short}) AS r`; }
+     catch (e) { console.error('lvlkey manque non noté :', e?.message || e); }
+   }
+-  // Offre absente d'une catégorie MENA existante depuis plus de 10 minutes : le client est remboursé.
++  // Offre absente d'une catégorie existante depuis plus de 10 minutes : le client est remboursé.
+   if (q.gone && Date.now() - Date.parse(job.created_at) > REFUND_AFTER) return refund('Rupture de stock chez le fournisseur');
+   return hold(('lvlkey : ' + (q.reason || 'prix trop élevé ou anormal (' + q.price + ')')).slice(0, 300));
+ }
+@@ -212,6 +212,14 @@ export async function sweepFreeFireMena(env, sql, checkAccount, fetchImpl = fetc
+   return { ok: true, processed: out.length, results: out };
+ }
+ 
++// Même livraison que MENA, sur les commandes Europe.
++export async function sweepFreeFireEu(env, sql, checkAccount, fetchImpl = fetch) {
++  const work = (await sql`SELECT public.nova_ffe_work(5) AS r`)[0]?.r || {};
++  const out = [];
++  for (const job of work.new || []) out.push({ id: job.order_id, ...(await routeFreeFireMena(env, sql, fetchImpl, job, checkAccount)) });
++  return { ok: true, processed: out.length, results: out };
++}
++
+ // Remplace sweepFreeFireFowgame dans entry-fow.js : nouvelles commandes routées, suivi FowGame inchangé.
+ export async function sweepFreeFireRouted(env, sql, validate, fetchImpl = fetch) {
+   const work = (await sql`SELECT public.nova_ff_work(5) AS r`)[0]?.r || {};
+diff --git a/test/freefire-eu.test.mjs b/test/freefire-eu.test.mjs
+new file mode 100644
+index 0000000..37bcf89
+--- /dev/null
++++ b/test/freefire-eu.test.mjs
+@@ -0,0 +1,81 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { routeFreeFireMena, sweepFreeFireEu } from '../src/route-lvlkey.js';
++import { gameOf } from '../src/lvlkey-retrouve.js';
++import { checkEuPlayer } from '../src/freefire-eu.js';
++
++const job = { order_id: 'o1', service_code: 'free_fire_eu', player_id: '123456789', pack_code: 'ffe-100', pack_kind: 'diamonds', pack_quantity: '100', cost_usd: 0.92, created_at: new Date().toISOString() };
++const env = { LVLKEY_API_KEY: 'essai' };
++const ok = async () => ({});
++
++function world({ category = 'Free Fire (Europe)', name = '100 Diamonds', price = 0.92, balance = 100, account = ok, patch = {} } = {}) {
++  const bought = [], calls = {};
++  const sql = async (strings, ...v) => {
++    const fn = strings[0].match(/nova_\w+/)[0];
++    calls[fn] = v;
++    return [{ r: { ok: true } }];
++  };
++  const res = data => ({ ok: true, status: 200, json: async () => data });
++  const fetchImpl = async (url, opt = {}) => {
++    assert.ok(url.startsWith('https://lvlkey.com/'), 'lvlkey seul');
++    if (opt.method === 'POST') { bought.push(JSON.parse(opt.body)); return res({ ok: true, order: { token: 't1', status: 'delivered' } }); }
++    if (url.endsWith('/topups')) return res({ ok: true, items: [{ category_id: 'la', name: 'Free Fire (Latin America)' }, { category_id: 'me', name: category }] });
++    if (url.includes('/topups/la')) assert.fail('jamais le serveur LATAM');
++    if (url.includes('/topups/')) return res({ ok: true, fields: [{ key: 'player_id' }], offers: [{ offer_id: 'a', name, price }] });
++    return res({ ok: true, balance });
++  };
++  const j = { ...job, ...patch };
++  return { bought, calls, sql, fetchImpl, run: () => routeFreeFireMena(env, sql, fetchImpl, j, account) };
++}
++
++test('diamants : achat lvlkey avec référence anti-doublon', async () => {
++  const w = world(); await w.run();
++  assert.equal(w.bought.length, 1);
++  assert.equal(w.bought[0].client_ref, 'o1');
++  assert.ok(w.calls.nova_ff_complete);
++});
++for (const [code, name] of [['ffe-lite', 'Weekly Lite'], ['ffe-weekly', 'Weekly Membership'], ['ffe-monthly', 'Monthly Membership'], ['ffe-evo3', 'Evo Access 3D'], ['ffe-evo7', 'Evo Access 7D'], ['ffe-evo30', 'Evo Access 30D']]) {
++  test(code + ' reconnu', async () => {
++    const w = world({ name, price: 2, patch: { pack_code: code, pack_kind: 'subscription', pack_quantity: null, cost_usd: 2 } });
++    await w.run(); assert.equal(w.bought.length, 1);
++  });
++}
++test('autre montant : rien acheté, commande en attente', async () => {
++  const w = world({ name: '231 Diamonds' }); await w.run();
++  assert.deepEqual(w.bought, []); assert.ok(w.calls.nova_ff_hold); assert.ok(!w.calls.nova_ff_fail);
++});
++test('offre disparue depuis plus de 10 minutes : remboursement', async () => {
++  const w = world({ name: '231 Diamonds', patch: { created_at: new Date(Date.now() - 11 * 60000).toISOString() } }); await w.run();
++  assert.ok(w.calls.nova_ff_fail);
++});
++test('prix trop élevé : rien acheté', async () => {
++  const w = world({ price: 1.5 }); await w.run(); assert.deepEqual(w.bought, []);
++});
++test('solde insuffisant : noté pour la recharge', async () => {
++  const w = world({ balance: 0.2 }); await w.run();
++  assert.deepEqual(w.bought, []); assert.equal(w.calls.nova_lvl_missed[1], 0.92);
++});
++test('compte invalide : remboursé sans achat', async () => {
++  const w = world({ account: async () => ({ invalid: 'x' }) }); await w.run();
++  assert.deepEqual(w.bought, []); assert.ok(w.calls.nova_ff_fail);
++});
++test('balayage', async () => {
++  const w = world();
++  const sql = async (s, ...v) => s[0].includes('nova_ffe_work') ? [{ r: { new: [job] } }] : w.sql(s, ...v);
++  const r = await sweepFreeFireEu(env, sql, ok, w.fetchImpl);
++  assert.equal(r.processed, 1); assert.equal(w.bought.length, 1);
++});
++test('achat perdu retrouvable', () => {
++  assert.ok(gameOf(job).category.test('Free Fire Europe'));
++  assert.ok(!gameOf(job).category.test('Free Fire (Latin America)'));
++  assert.ok(gameOf({ ...job, pack_code: 'ffe-evo7', pack_kind: 'pass', pack_quantity: null }).offer.test('Evo Access 7D'));
++});
++test('vérification du joueur : région EU seulement', async () => {
++  const g2 = region => async (url, opt) => {
++    assert.equal(JSON.parse(opt.body).game, 'freefire_eu');
++    return { ok: true, status: 200, json: async () => ({ valid: 'valid', name: 'Ali', region }) };
++  };
++  assert.equal((await checkEuPlayer({}, '123456789', g2('EU'))).status, 'valid');
++  assert.equal((await checkEuPlayer({}, '123456789', g2('NA'))).status, 'wrong_region');
++  assert.equal((await checkEuPlayer({}, '123456789', g2(''))).status, 'unavailable');
++});
+-- 
+2.43.0
+
