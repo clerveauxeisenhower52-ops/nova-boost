@@ -65,12 +65,14 @@ const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
 const FF_PACK_IMAGES = {
   booyah: '/anxx3DL4ZRjk2Ey9UCq4rl7WxnaROmJYp1EILoPvB8zS2cZs.png',
   month: '/anxx3DL4ZRjkWP0muEBVRYVAeKTW64sXHNUkG3JpF2Bgjnq8.png',
-  week: '/anxx3DL4ZRjkYnCEOU8H7Z5TRSstwFCKNGv8idOmfWx4A10o.png'
+  week: '/anxx3DL4ZRjkYnCEOU8H7Z5TRSstwFCKNGv8idOmfWx4A10o.png',
+  weekLite: '/w-lite-96.webp'
 };
 const ffLabel = l => {
   const label = String(l ?? '');
   const image = /booyah\s*pass/i.test(label) ? FF_PACK_IMAGES.booyah
     : /abonnement\s*(?:du\s*)?mois|mensuel|monthly|\bmonth\b/i.test(label) ? FF_PACK_IMAGES.month
+    : /abonnement\s*(?:de\s*)?semaine.*lite|\bweek\b.*lite/i.test(label) ? FF_PACK_IMAGES.weekLite
     : /abonnement\s*(?:de\s*)?semaine|hebdomadaire|weekly|\bweek\b/i.test(label) ? FF_PACK_IMAGES.week
     : '';
   if (image) {
