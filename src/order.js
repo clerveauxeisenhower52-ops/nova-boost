@@ -73,9 +73,9 @@ const ffLabel = l => {
     : /abonnement\s*(?:du\s*)?mois|mensuel|monthly|\bmonth\b/i.test(label) ? FF_PACK_IMAGES.month
     : /abonnement\s*(?:de\s*)?semaine|hebdomadaire|weekly|\bweek\b/i.test(label) ? FF_PACK_IMAGES.week
     : '';
-  if (image) return \`<span class="nbo-ff-pack"><img class="nbo-ff-pack-icon" src="\${image}" alt="" aria-hidden="true"><span>\${esc(label)}</span></span>\`;
+  if (image) return `<span class="nbo-ff-pack"><img class="nbo-ff-pack-icon" src="${image}" alt="" aria-hidden="true"><span>${esc(label)}</span></span>`;
   const m = /^\s*(\d+)\s*(?:💎|diamants?)\s*$/iu.exec(label);
-  return m ? \`<span class="nbo-gem" aria-hidden="true">💎</span>\${esc(m[1])}\` : esc(label);
+  return m ? `<span class="nbo-gem" aria-hidden="true">💎</span>${esc(m[1])}` : esc(label);
 };
 
 const CSS = `
