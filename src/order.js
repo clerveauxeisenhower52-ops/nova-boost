@@ -145,7 +145,7 @@ const CSS = `
 .nbo-description p{color:var(--nb-muted,#aeb4c2);font-size:13px;line-height:1.55}
 /* Free Fire : même page que Cash Boost */
 .nbo-gem{flex:none;display:inline-block;font-size:13px;line-height:1;margin-right:5px;pointer-events:none}
-.nbo-ff-pack{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.nbo-ff-pack-icon{display:block;width:34px;height:34px;flex:none;object-fit:contain;border-radius:5px}.nbo-ff-pack-icon--lite{width:42px;height:42px}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon){display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;flex:0 1 auto;min-height:44px;padding:4px 10px;text-align:left}
+.nbo-ff-pack{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-width:0}.nbo-ff-pack-icon{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:contain;border-radius:5px}.nbo-ff-pack-icon--lite{width:32px;height:32px;flex-basis:32px}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon){display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;flex:0 0 auto;width:fit-content;max-width:100%;min-height:44px;padding:4px 10px;text-align:left}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon) > span{display:inline-flex;align-items:center;min-width:0}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon--lite){flex:0 0 auto;width:fit-content;max-width:100%;padding:4px 10px}
 .nbo-ffbadge{display:block;padding:10px 14px;border-radius:999px;font-size:14px;font-weight:700;background:rgba(245,190,60,.16);border:1px solid rgba(245,190,60,.5);color:#f8f8fb}
 .nbo-ffbadge.load{background:#12375a;border-color:#2b5f96;color:#8fc0ff}
 .nbo-ffin{position:relative}
