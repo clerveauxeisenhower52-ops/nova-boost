@@ -7,7 +7,8 @@ import { neon } from '@neondatabase/serverless';
 import entry, { PAYOUT_CRON } from './entry.js';
 import { checkPlayerWithProvider, handleFreeFireValidate } from './freefire.js';
 import { handlePubgValidate } from './pubg.js';
-import { sweepFreeFireRouted } from './route-lvlkey.js';
+import { sweepFreeFireRouted, sweepFreeFireMena } from './route-lvlkey.js';
+import { checkMenaPlayer, handleFreeFireMenaValidate } from './freefire-mena.js';
 import { syncFowgameCosts } from './fowgame-costs.js';
 import { poppoOnFowgame, sweepPoppoFowgame, refillSqlWithPoppo } from './fowgame-poppo.js';
 import { giftOnFowgame, sweepGiftCardsFowgame, refillSqlWithGiftCards } from './fowgame-giftcards.js';
@@ -39,6 +40,20 @@ async function sweep(env) {
   console.log('Free Fire Fowgame :', JSON.stringify(r));
 }
 
+async function sweepMena(env) {
+  const url = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
+  if (!url || !env.LVLKEY_API_KEY) return;
+  const validate = async job => {
+    const v = await checkMenaPlayer(env, job.player_id);
+    if (v.status === 'valid') return {};
+    if (v.status === 'invalid') return { invalid: 'Player ID introuvable chez Free Fire' };
+    if (v.status === 'wrong_region') return { invalid: 'Compte hors serveur Moyen-Orient (serveur : ' + v.region + ')' };
+    return { wait: 'Vérification du compte impossible' };
+  };
+  const r = await sweepFreeFireMena(env, neon(url), validate);
+  if (r.processed) console.log('Free Fire MENA :', JSON.stringify(r));
+}
+
 export default {
   ...entry,
   async fetch(request, env, ctx) {
@@ -48,6 +63,14 @@ export default {
       try { return await handleFreeFireValidate(request, viaG2Bulk(env), g2bulkAsFazer(env)); }
       catch (error) {
         console.error('Free Fire vérification échouée :', error?.message || error);
+        return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+      }
+    }
+    if (path === '/api/freefire-mena/validate') {
+      ctx.waitUntil(touchWake(env));
+      try { return await handleFreeFireMenaValidate(request, env); }
+      catch (error) {
+        console.error('Free Fire MENA vérification échouée :', error?.message || error);
         return Response.json({ ok: false, status: 'server_error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
       }
     }
@@ -98,6 +121,8 @@ export default {
     }
     if (!(await shouldRunSweep(env, 'main'))) return;
     ctx.waitUntil(sweepLvlkeyTracking(env).catch(e => console.error('lvlkey suivi échoué :', e?.message || e)));
+    // Sans commande (service inactif), ce balayage ne fait rien. Muet tant que la migration 0069 n'est pas appliquée.
+    ctx.waitUntil(sweepMena(env).catch(e => { if (e?.code !== '42883') console.error('Free Fire MENA échoué :', e?.message || e); }));
     if (autoFF) {
       ctx.waitUntil(sweep(env).catch(e => console.error('Free Fire Fowgame échoué :', e?.message || e)));
     }
