@@ -180,13 +180,13 @@ async function route(env, sql, fetchImpl, job, checkAccount, checkFow, game) {
 export const routePubg = (env, sql, fetchImpl, job, checkAccount, checkFow) => route(env, sql, fetchImpl, job, checkAccount, checkFow, PUBG);
 export const routeFreeFire = (env, sql, fetchImpl, job, validate) => route(env, sql, fetchImpl, job, validate, validate, FREE_FIRE);
 
-// Free Fire MENA : lvlkey seul, mêmes garde-fous de prix et de solde.
+// Free Fire MENA et Europe : lvlkey seul, mêmes garde-fous de prix et de solde.
 export async function routeFreeFireMena(env, sql, fetchImpl, job, checkAccount) {
   const cost = Number(job.cost_usd);
   const hold = async reason => { await sql`SELECT public.nova_ff_hold(${job.order_id}::uuid, ${reason}) AS r`; return { held: true, reason }; };
   const refund = async reason => { await sql`SELECT public.nova_ff_fail(${job.order_id}::uuid, ${reason}) AS r`; return { refunded: true, reason }; };
   const known = gameOf(job);
-  if (!env.LVLKEY_API_KEY || !(cost > 0) || !known) return hold('Livraison MENA non configurée');
+  if (!env.LVLKEY_API_KEY || !(cost > 0) || !known) return hold('Livraison lvlkey non configurée');
   const account = await checkAccount(job);
   if (account.invalid) return refund(account.invalid);
   if (account.wait) return hold(account.wait);
@@ -199,7 +199,7 @@ export async function routeFreeFireMena(env, sql, fetchImpl, job, checkAccount) 
     try { await sql`SELECT public.nova_lvl_missed(${job.order_id}::uuid, ${q.short}) AS r`; }
     catch (e) { console.error('lvlkey manque non noté :', e?.message || e); }
   }
-  // Offre absente d'une catégorie MENA existante depuis plus de 10 minutes : le client est remboursé.
+  // Offre absente d'une catégorie existante depuis plus de 10 minutes : le client est remboursé.
   if (q.gone && Date.now() - Date.parse(job.created_at) > REFUND_AFTER) return refund('Rupture de stock chez le fournisseur');
   return hold(('lvlkey : ' + (q.reason || 'prix trop élevé ou anormal (' + q.price + ')')).slice(0, 300));
 }
@@ -207,6 +207,14 @@ export async function routeFreeFireMena(env, sql, fetchImpl, job, checkAccount) 
 // Nouvelles commandes MENA seulement ; le suivi est fait par lvlkey-suivi.js.
 export async function sweepFreeFireMena(env, sql, checkAccount, fetchImpl = fetch) {
   const work = (await sql`SELECT public.nova_ffm_work(5) AS r`)[0]?.r || {};
+  const out = [];
+  for (const job of work.new || []) out.push({ id: job.order_id, ...(await routeFreeFireMena(env, sql, fetchImpl, job, checkAccount)) });
+  return { ok: true, processed: out.length, results: out };
+}
+
+// Même livraison que MENA, sur les commandes Europe.
+export async function sweepFreeFireEu(env, sql, checkAccount, fetchImpl = fetch) {
+  const work = (await sql`SELECT public.nova_ffe_work(5) AS r`)[0]?.r || {};
   const out = [];
   for (const job of work.new || []) out.push({ id: job.order_id, ...(await routeFreeFireMena(env, sql, fetchImpl, job, checkAccount)) });
   return { ok: true, processed: out.length, results: out };
