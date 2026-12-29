@@ -73,7 +73,10 @@ const ffLabel = l => {
     : /abonnement\s*(?:du\s*)?mois|mensuel|monthly|\bmonth\b/i.test(label) ? FF_PACK_IMAGES.month
     : /abonnement\s*(?:de\s*)?semaine|hebdomadaire|weekly|\bweek\b/i.test(label) ? FF_PACK_IMAGES.week
     : '';
-  if (image) return `<span class="nbo-ff-pack"><img class="nbo-ff-pack-icon" src="${image}" alt="" aria-hidden="true"><span>${esc(label)}</span></span>`;
+  if (image) {
+    const iconClass = /lite/i.test(label) ? ' nbo-ff-pack-icon--lite' : '';
+    return `<span class="nbo-ff-pack"><img class="nbo-ff-pack-icon${iconClass}" src="${image}" alt="" aria-hidden="true"><span>${esc(label)}</span></span>`;
+  }
   const m = /^\s*(\d+)\s*(?:💎|diamants?)\s*$/iu.exec(label);
   return m ? `<span class="nbo-gem" aria-hidden="true">💎</span>${esc(m[1])}` : esc(label);
 };
@@ -140,7 +143,7 @@ const CSS = `
 .nbo-description p{color:var(--nb-muted,#aeb4c2);font-size:13px;line-height:1.55}
 /* Free Fire : même page que Cash Boost */
 .nbo-gem{flex:none;display:inline-block;font-size:13px;line-height:1;margin-right:5px;pointer-events:none}
-.nbo-ff-pack{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.nbo-ff-pack-icon{display:block;width:34px;height:34px;flex:none;object-fit:contain;border-radius:5px}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon){display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;flex:0 1 auto;min-height:44px;padding:4px 10px;text-align:left}
+.nbo-ff-pack{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.nbo-ff-pack-icon{display:block;width:34px;height:34px;flex:none;object-fit:contain;border-radius:5px}.nbo-ff-pack-icon--lite{width:26px;height:26px}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon){display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;flex:0 1 auto;min-height:44px;padding:4px 10px;text-align:left}
 .nbo-ffbadge{display:block;padding:10px 14px;border-radius:999px;font-size:14px;font-weight:700;background:rgba(245,190,60,.16);border:1px solid rgba(245,190,60,.5);color:#f8f8fb}
 .nbo-ffbadge.load{background:#12375a;border-color:#2b5f96;color:#8fc0ff}
 .nbo-ffin{position:relative}
