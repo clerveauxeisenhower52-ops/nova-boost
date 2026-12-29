@@ -63,9 +63,9 @@ const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
 // Icônes Free Fire : Booyah Pass, abonnement mensuel (M) et hebdomadaire (W).
 // Les packs de diamants conservent leur icône diamant.
 const FF_PACK_IMAGES = {
-  booyah: '/freefire-booyah-pass.jpg',
-  month: '/freefire-membership-month.jpg',
-  week: '/freefire-membership-week.jpg'
+  booyah: '/freefire-booyah-pass.svg',
+  month: '/freefire-membership-month.svg',
+  week: '/freefire-membership-week.svg'
 };
 const ffLabel = l => {
   const label = String(l ?? '');
