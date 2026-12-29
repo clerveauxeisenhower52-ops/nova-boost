@@ -5,6 +5,7 @@
 // apparaîtrait en haut, au-dessus de « Retour aux services ».
 // La bande verte « Authentification sécurisée par Neon Auth… » de la fenêtre de connexion est masquée (demande du propriétaire).
 import './gift-view.js';
+import './pass-icons.js';
 
 if (typeof document !== 'undefined' && !document.getElementById('nb-legal-style')) {
   const st = document.createElement('style');
