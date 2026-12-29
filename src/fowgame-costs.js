@@ -13,7 +13,7 @@ import { LVL_PACK } from './lvlkey-bloodstrike.js';
 
 const FOW = 'https://b2b.fowgame.net/api/v1';
 const LVL = 'https://lvlkey.com/api/v1';
-const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa', 'blood_strike'];
+const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa', 'blood_strike', 'free_fire_mena'];
 const US = /^\s*(us|usa|united states)\s*$/i;
 const REGION = { netflix_card_usd: US, nintendo_eshop_usa: US, playstation_usa: US, xbox_usa: US, roblox_global: /^\s*(global|worldwide)\s*$/i };
 // Mêmes recherches qu'à la livraison (src/fowgame-giftcards.js).
@@ -45,13 +45,14 @@ export const availability = states => states.includes(true) ? true : states.leng
 async function pricer(env, fetchImpl, service) {
   const fow = path => get(fetchImpl, FOW + path, { Authorization: 'Bearer ' + env.FOWGAME_API_KEY });
   const lvl = path => get(fetchImpl, LVL + path, { 'X-API-Key': env.LVLKEY_API_KEY });
-  if (service === 'free_fire' || service === 'pubg_mobile') {
-    const items = service === 'pubg_mobile' ? PUBG_ITEMS : JSON.parse(env.FOWGAME_FF_ITEMS || '{}');
+  if (service === 'free_fire' || service === 'pubg_mobile' || service === 'free_fire_mena') {
+    // Free Fire MENA : lvlkey seul, aucun article FowGame.
+    const items = service === 'pubg_mobile' ? PUBG_ITEMS : service === 'free_fire' ? JSON.parse(env.FOWGAME_FF_ITEMS || '{}') : {};
     let topups;
     const details = {};
-    // Mêmes offres lvlkey qu'à l'achat (Free Fire : diamants LATAM seulement).
+    // Mêmes offres lvlkey qu'à l'achat (Free Fire : diamants LATAM seulement ; MENA : tous les packs).
     const lvlGamePrice = async pack => {
-      const game = gameOf({ service_code: service, pack_kind: pack.kind, pack_quantity: pack.quantity, player_id: 'releve' });
+      const game = gameOf({ service_code: service, pack_code: pack.code, pack_kind: pack.kind, pack_quantity: pack.quantity, player_id: 'releve' });
       if (!env.LVLKEY_API_KEY || !game) return { prices: [], states: [] };
       topups ||= (await lvl('/topups')).items || [];
       let found = [];
