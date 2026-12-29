@@ -28,6 +28,7 @@ const services = [
   {code:'meru',isActive:false,name:'Meru',category:'finance',symbol:'M',style:'pocket'},
   {code:'pocket_option',isActive:false,name:'Pocket Option',category:'finance',symbol:'P',style:'pocket',auto:true},
   {code:'free_fire',isActive:false,name:'Free Fire',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Nord-Amérique'},
+  {code:'free_fire_mena',isActive:false,name:'Free Fire MENA',category:'games',symbol:'FF',style:'games',auto:true,subtitle:'Moyen-Orient & Afrique du Nord'},
   {code:'pubg_mobile',isActive:false,name:'PUBG Mobile',category:'games',symbol:'PUBG',style:'games',auto:true},
   {code:'blood_strike',isActive:false,name:'Blood Strike',category:'games',symbol:'BS',style:'games',auto:true},
   {code:'poppo_live',isActive:false,name:'Poppo Live (User)',category:'games',symbol:'POP',style:'games'},

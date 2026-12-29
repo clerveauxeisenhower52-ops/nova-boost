@@ -17,12 +17,25 @@ const isPass = job => job.service_code === 'blood_strike' && job.pack_code === '
 const samePlayer = (target, id) => String(target || '').replace(/^\D*/, '').trim() === String(id).replace(/\s/g, '');
 // Free Fire et PUBG : mêmes offres que src/route-lvlkey.js, reconnues aussi par l'ID du joueur.
 const plain = name => String(name).replace(/(\d),(\d)/g, '$1$2');
+const diamonds = quantity => ({ test: n => Number(plain(n).match(/^\s*(\d+)\s*diamonds?\s*$/i)?.[1]) === quantity });
+// Free Fire MENA : diamants au montant exact ; abonnements et Booyah Pass reconnus par leur nom.
+const MENA_PASSES = {
+  'ffm-weekly': /^\s*weekly(\s*membership)?\s*$/i,
+  'ffm-monthly': /^\s*monthly(\s*membership)?\s*$/i,
+  'ffm-booyah': /^\s*booyah\s*pass\s*$/i
+};
+const MENA_CATEGORY = { test: n => /free\s*fire/i.test(n) && /\bmena\b|middle\s*east/i.test(n) };
 export function gameOf(job) {
   const quantity = Number(job.pack_quantity);
-  if (!job.player_id || !(quantity > 0)) return null;
+  if (!job.player_id) return null;
+  if (job.service_code === 'free_fire_mena') {
+    const offer = MENA_PASSES[job.pack_code] || (quantity > 0 ? diamonds(quantity) : null);
+    return offer ? { category: MENA_CATEGORY, region: /./, offer } : null;
+  }
+  if (!(quantity > 0)) return null;
   if (job.service_code === 'free_fire' && job.pack_kind === 'diamonds') return {
     category: { test: n => /free\s*fire/i.test(n) && /latam|latin\s*america/i.test(n) }, region: /./,
-    offer: { test: n => Number(plain(n).match(/^\s*(\d+)\s*diamonds?\s*$/i)?.[1]) === quantity }
+    offer: diamonds(quantity)
   };
   if (job.service_code === 'pubg_mobile') return {
     category: { test: n => /pubg\s*mobile/i.test(n) && !/\b(kr|korea|japan|jp|vietnam|vn|tw|taiwan|bgmi|india)\b/i.test(n) }, region: /./,
