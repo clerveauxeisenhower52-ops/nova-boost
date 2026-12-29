@@ -6,8 +6,8 @@ import { runAs, readPlayerId, isPlayerId } from './freefire.js';
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const reply = (body, status = 200) => Response.json(body, { status, headers: NO_STORE });
 
-// Régions acceptées : « EU » par défaut, À CONFIRMER avec un vrai compte Europe ; modifiable par FFE_REGIONS.
-const regions = env => String(env.FFE_REGIONS || 'EU').split(',').map(r => r.trim().toUpperCase()).filter(Boolean);
+// Régions acceptées : G2Bulk répond « EUROPE » (constaté avec un vrai compte), « EU » gardé par prudence ; modifiable par FFE_REGIONS.
+const regions = env => String(env.FFE_REGIONS || 'EU,EUROPE').split(',').map(r => r.trim().toUpperCase()).filter(Boolean);
 
 async function askG2Bulk(env, game, playerId, fetchImpl) {
   const base = String(env.G2BULK_API_BASE || 'https://api.g2bulk.com').replace(/\/+$/, '');
