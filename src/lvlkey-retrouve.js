@@ -25,9 +25,23 @@ const MENA_PASSES = {
   'ffm-booyah': /^\s*booyah\s*pass\s*$/i
 };
 const MENA_CATEGORY = { test: n => /free\s*fire/i.test(n) && /\bmena\b|middle\s*east/i.test(n) };
+// Free Fire Europe : mêmes règles que MENA, avec Weekly Lite et Evo Access en plus.
+const EU_PASSES = {
+  'ffe-lite': /^\s*weekly\s*lite\s*$/i,
+  'ffe-weekly': /^\s*weekly(\s*membership)?\s*$/i,
+  'ffe-monthly': /^\s*monthly(\s*membership)?\s*$/i,
+  'ffe-evo3': /^\s*evo\s*access\s*3\s*d(ays?)?\s*$/i,
+  'ffe-evo7': /^\s*evo\s*access\s*7\s*d(ays?)?\s*$/i,
+  'ffe-evo30': /^\s*evo\s*access\s*30\s*d(ays?)?\s*$/i
+};
+const EU_CATEGORY = { test: n => /free\s*fire/i.test(n) && /\beurope\b|\beu\b/i.test(n) };
 export function gameOf(job) {
   const quantity = Number(job.pack_quantity);
   if (!job.player_id) return null;
+  if (job.service_code === 'free_fire_eu') {
+    const offer = EU_PASSES[job.pack_code] || (quantity > 0 ? diamonds(quantity) : null);
+    return offer ? { category: EU_CATEGORY, region: /./, offer } : null;
+  }
   if (job.service_code === 'free_fire_mena') {
     const offer = MENA_PASSES[job.pack_code] || (quantity > 0 ? diamonds(quantity) : null);
     return offer ? { category: MENA_CATEGORY, region: /./, offer } : null;
