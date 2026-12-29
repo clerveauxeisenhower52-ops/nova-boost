@@ -66,7 +66,7 @@ const FF_PACK_IMAGES = {
   booyah: '/anxx3DL4ZRjk2Ey9UCq4rl7WxnaROmJYp1EILoPvB8zS2cZs.png',
   month: '/anxx3DL4ZRjkWP0muEBVRYVAeKTW64sXHNUkG3JpF2Bgjnq8.png',
   week: '/anxx3DL4ZRjkYnCEOU8H7Z5TRSstwFCKNGv8idOmfWx4A10o.png',
-  weekLite: '/w-lite-96.webp'
+  weekLite: '/w-lite-asset.webp'
 };
 const ffLabel = l => {
   const label = String(l ?? '');
