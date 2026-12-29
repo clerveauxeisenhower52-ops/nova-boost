@@ -6,20 +6,39 @@ import { runAs, readPlayerId, isPlayerId } from './freefire.js';
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const reply = (body, status = 200) => Response.json(body, { status, headers: NO_STORE });
 
-// Régions acceptées : « ME » par défaut (à confirmer avec un vrai compte), modifiable par FFM_REGIONS.
+// Régions acceptées : « ME » par défaut (confirmé avec un vrai compte), modifiable par FFM_REGIONS.
 const regions = env => String(env.FFM_REGIONS || 'ME').split(',').map(r => r.trim().toUpperCase()).filter(Boolean);
+
+async function askG2Bulk(env, game, playerId, fetchImpl) {
+  const base = String(env.G2BULK_API_BASE || 'https://api.g2bulk.com').replace(/\/+$/, '');
+  const res = await fetchImpl(base + '/v1/games/checkPlayerId', {
+    method: 'POST', signal: AbortSignal.timeout(12000),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ game, user_id: playerId })
+  });
+  return { res, d: await res.json() };
+}
+
+// « freefire_me » répond « invalide » pour un compte d'un autre serveur. On cherche alors sa région avec
+// « freefire_latam », seulement pour choisir le message : ce second essai ne permet jamais un achat.
+async function otherRegion(env, playerId, fetchImpl) {
+  try {
+    const { res, d } = await askG2Bulk(env, 'freefire_latam', playerId, fetchImpl);
+    const region = String(d?.region || '').trim().toUpperCase();
+    return res.ok && d?.valid === 'valid' && region && !regions(env).includes(region) ? region : '';
+  } catch {
+    return '';
+  }
+}
 
 // Retourne { status, player_name, region } avec status : valid | invalid | wrong_region | unavailable.
 export async function checkMenaPlayer(env, playerId, fetchImpl = fetch) {
   try {
-    const base = String(env.G2BULK_API_BASE || 'https://api.g2bulk.com').replace(/\/+$/, '');
-    const res = await fetchImpl(base + '/v1/games/checkPlayerId', {
-      method: 'POST', signal: AbortSignal.timeout(12000),
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ game: env.G2BULK_FFM_GAME_CODE || 'freefire_me', user_id: playerId })
-    });
-    const d = await res.json();
-    if (d?.valid === 'invalid' && res.status < 500) return { status: 'invalid' };
+    const { res, d } = await askG2Bulk(env, env.G2BULK_FFM_GAME_CODE || 'freefire_me', playerId, fetchImpl);
+    if (d?.valid === 'invalid' && res.status < 500) {
+      const elsewhere = await otherRegion(env, playerId, fetchImpl);
+      return elsewhere ? { status: 'wrong_region', region: elsewhere } : { status: 'invalid' };
+    }
     const name = String(d?.name || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 40);
     const region = String(d?.region || '').trim().toUpperCase();
     if (!res.ok || d?.valid !== 'valid' || !name || !region) {
