@@ -89,6 +89,7 @@ const ffLabel = l => {
 
 // Blood Strike : « 51 BC » devient « [lingot] 51 » ; les passes gardent leur nom, avec leur image devant.
 const BS_PASS_IMAGES = [
+  [/level\s*up\s*pass/i, '/bloodstrike-levelup.svg', 'nbo-bs-levelup'],
   [/^\s*season\s*pass\s*$/i, '/bloodstrike-season.svg', 'nbo-bs-card'],
   [/strike\s*pass\s*elite/i, '/bloodstrike-pass-elite.svg', 'nbo-bs-shield'],
   [/strike\s*pass\s*premium/i, '/bloodstrike-pass-premium.svg', 'nbo-bs-shield']
@@ -101,7 +102,7 @@ const bsLabel = l => {
 };
 
 const CSS = `
-.nbo-bs-card{display:inline-block;width:42px;height:24px;vertical-align:-7px;margin-right:7px}.nbo-bs-shield{display:inline-block;width:21px;height:24px;vertical-align:-6px;margin-right:6px}
+.nbo-bs-levelup{display:inline-block;width:34px;height:26px;object-fit:contain;vertical-align:-8px;margin-right:7px}.nbo-bs-card{display:inline-block;width:42px;height:24px;vertical-align:-7px;margin-right:7px}.nbo-bs-shield{display:inline-block;width:21px;height:24px;vertical-align:-6px;margin-right:6px}
 .nbo-gold{display:inline-block;width:22px;height:18px;object-fit:contain;vertical-align:-3px;margin-right:5px}
 .nbo{position:relative;min-height:100vh;min-height:100dvh;box-sizing:border-box;background:var(--nb-bg,#08090d);color:var(--nb-text,#f8f8fb);padding:16px 16px calc(40px + env(safe-area-inset-bottom));animation:nb-enter .2s ease both}
 .nbo-in{max-width:560px;margin:0 auto;display:grid;gap:14px}
