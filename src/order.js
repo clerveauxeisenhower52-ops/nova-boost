@@ -87,7 +87,23 @@ const ffLabel = l => {
   return m ? `<span class="nbo-gem" aria-hidden="true">💎</span>${esc(m[1])}` : esc(label);
 };
 
+// Blood Strike : « 51 BC » devient « [lingot] 51 » ; les passes gardent leur nom, avec leur image devant.
+const BS_PASS_IMAGES = [
+  [/level\s*up\s*pass/i, '/bloodstrike-levelup.svg', 'nbo-bs-levelup'],
+  [/^\s*season\s*pass\s*$/i, '/bloodstrike-season.svg', 'nbo-bs-card'],
+  [/strike\s*pass\s*elite/i, '/bloodstrike-pass-elite.svg', 'nbo-bs-shield'],
+  [/strike\s*pass\s*premium/i, '/bloodstrike-pass-premium.svg', 'nbo-bs-shield']
+];
+const bsLabel = l => {
+  const pass = BS_PASS_IMAGES.find(([re]) => re.test(String(l ?? '')));
+  if (pass) return `<img class="${pass[2]}" src="${pass[1]}" alt="" aria-hidden="true">${esc(l)}`;
+  const m = /^\s*(\d+)\s*BC\s*$/i.exec(String(l ?? ''));
+  return m ? `<img class="nbo-gold" src="/bloodstrike-gold.svg" alt="" aria-hidden="true">${esc(m[1])}` : esc(l);
+};
+
 const CSS = `
+.nbo-bs-levelup{display:inline-block;width:34px;height:26px;object-fit:contain;vertical-align:-8px;margin-right:7px}.nbo-bs-card{display:inline-block;width:42px;height:24px;vertical-align:-7px;margin-right:7px}.nbo-bs-shield{display:inline-block;width:21px;height:24px;vertical-align:-6px;margin-right:6px}
+.nbo-gold{display:inline-block;width:22px;height:18px;object-fit:contain;vertical-align:-3px;margin-right:5px}
 .nbo{position:relative;min-height:100vh;min-height:100dvh;box-sizing:border-box;background:var(--nb-bg,#08090d);color:var(--nb-text,#f8f8fb);padding:16px 16px calc(40px + env(safe-area-inset-bottom));animation:nb-enter .2s ease both}
 .nbo-in{max-width:560px;margin:0 auto;display:grid;gap:14px}
 .nbo-back{justify-self:start;border:0;background:none;color:#9db5d6;font:inherit;font-size:14px;padding:8px 0;cursor:pointer}
@@ -363,7 +379,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const box = $('nboPacks');
     if (packMode) {
       box.className = 'nbo-packs grid';
-      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = p.unavailable ? 'Indisponible' : Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = p.unavailable || (stocked && (!Number.isInteger(p.stock) || p.stock < 1)); const labelHtml = isFF ? ffLabel(p.label) : esc(isApple || isNetflix || isNintendo || isPSN || isXbox ? appleLabel : p.label); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}" ${blocked ? 'disabled' : ''}><span>${labelHtml}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked || p.unavailable ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
+      box.innerHTML = packs.map(p => { const appleLabel = String(p.label).match(/(\d+(?:\.\d+)?\s*USD)/i)?.[1] || p.label; const stockLabel = p.unavailable ? 'Indisponible' : Number.isInteger(p.stock) ? (p.stock < 1 ? 'Rupture de stock' : `${p.stock} en stock`) : 'Stock indisponible'; const blocked = p.unavailable || (stocked && (!Number.isInteger(p.stock) || p.stock < 1)); const labelHtml = isFF ? ffLabel(p.label) : isBS ? bsLabel(p.label) : esc(isApple || isNetflix || isNintendo || isPSN || isXbox ? appleLabel : p.label); return `<div class="nbo-pack-wrap"><button type="button" class="nbo-pack${packCode === p.code ? ' sel' : ''}" data-pack="${esc(p.code)}" aria-label="${esc(p.label)}" ${blocked ? 'disabled' : ''}><span>${labelHtml}</span><small>${esc(htg(p.price_htg))}</small></button>${stocked || p.unavailable ? `<span class="nbo-stock">${stockLabel}</span>` : ''}</div>`; }).join('');
       $('nboAmountField').hidden = true;
     } else {
       box.className = 'nbo-packs';
