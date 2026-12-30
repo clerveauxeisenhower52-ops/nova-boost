@@ -60,23 +60,27 @@ const TARGET = {
 
 const WALLET_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16.5" cy="14" r="1.2"/></svg>';
 
-// Icônes Free Fire : Booyah Pass, abonnement mensuel (M) et hebdomadaire (W).
+// Icônes Free Fire : Evo Access (une carte par durée), Booyah Pass, abonnement mensuel (M) et hebdomadaire (W).
 // Les packs de diamants conservent leur icône diamant.
 const FF_PACK_IMAGES = {
   booyah: '/anxx3DL4ZRjk2Ey9UCq4rl7WxnaROmJYp1EILoPvB8zS2cZs.png',
   month: '/anxx3DL4ZRjkWP0muEBVRYVAeKTW64sXHNUkG3JpF2Bgjnq8.png',
   week: '/anxx3DL4ZRjkYnCEOU8H7Z5TRSstwFCKNGv8idOmfWx4A10o.png',
-  weekLite: '/freefire-weekly-lite.svg'
+  weekLite: '/freefire-weekly-lite.svg',
+  evo3: '/freefire-evo-access.svg',
+  evo7: '/freefire-evo-access-7.svg',
+  evo30: '/freefire-evo-access-30.svg'
 };
 const ffLabel = l => {
   const label = String(l ?? '');
-  const image = /booyah\s*pass/i.test(label) ? FF_PACK_IMAGES.booyah
+  const image = /evo\s*access/i.test(label) ? FF_PACK_IMAGES['evo' + label.match(/\d+/)?.[0]]
+    : /booyah\s*pass/i.test(label) ? FF_PACK_IMAGES.booyah
     : /abonnement\s*(?:du\s*)?mois|mensuel|monthly|\bmonth\b/i.test(label) ? FF_PACK_IMAGES.month
     : /abonnement\s*(?:de\s*)?semaine.*lite|\bweek\b.*lite/i.test(label) ? FF_PACK_IMAGES.weekLite
     : /abonnement\s*(?:de\s*)?semaine|hebdomadaire|weekly|\bweek\b/i.test(label) ? FF_PACK_IMAGES.week
     : '';
   if (image) {
-    const iconClass = /lite/i.test(label) ? ' nbo-ff-pack-icon--lite' : '';
+    const iconClass = /lite/i.test(label) ? ' nbo-ff-pack-icon--lite' : /evo/i.test(label) ? ' nbo-ff-pack-icon--evo' : '';
     return `<span class="nbo-ff-pack"><img class="nbo-ff-pack-icon${iconClass}" src="${image}" alt="" aria-hidden="true"><span>${esc(label)}</span></span>`;
   }
   const m = /^\s*(\d+)\s*(?:💎|diamants?)\s*$/iu.exec(label);
@@ -145,7 +149,7 @@ const CSS = `
 .nbo-description p{color:var(--nb-muted,#aeb4c2);font-size:13px;line-height:1.55}
 /* Free Fire : même page que Cash Boost */
 .nbo-gem{flex:none;display:inline-block;font-size:13px;line-height:1;margin-right:5px;pointer-events:none}
-.nbo-ff-pack{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-width:0}.nbo-ff-pack-icon{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:contain;border-radius:5px}.nbo-ff-pack-icon--lite{width:42px;height:28px;flex:0 0 42px;object-fit:contain;border-radius:4px}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon){display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;flex:0 0 auto;width:fit-content;max-width:100%;min-height:44px;padding:4px 10px;text-align:left}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon) > span{display:inline-flex;align-items:center;min-width:0}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon--lite){flex:0 0 auto;width:fit-content;max-width:100%;padding:4px 10px}
+.nbo-ff-pack{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-width:0}.nbo-ff-pack-icon{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:contain;border-radius:5px}.nbo-ff-pack-icon--lite{width:42px;height:28px;flex:0 0 42px;object-fit:contain;border-radius:4px}.nbo-ff-pack-icon--evo{width:64px;height:32px;flex:0 0 64px;border-radius:4px}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon){display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;flex:0 0 auto;width:fit-content;max-width:100%;min-height:44px;padding:4px 10px;text-align:left}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon) > span{display:inline-flex;align-items:center;min-width:0}.nbo-packs.grid .nbo-pack:has(.nbo-ff-pack-icon--lite){flex:0 0 auto;width:fit-content;max-width:100%;padding:4px 10px}
 .nbo-ffbadge{display:block;padding:10px 14px;border-radius:999px;font-size:14px;font-weight:700;background:rgba(245,190,60,.16);border:1px solid rgba(245,190,60,.5);color:#f8f8fb}
 .nbo-ffbadge.load{background:#12375a;border-color:#2b5f96;color:#8fc0ff}
 .nbo-ffin{position:relative}
