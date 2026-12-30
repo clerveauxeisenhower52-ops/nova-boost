@@ -89,6 +89,7 @@ const ffLabel = l => {
 
 // Blood Strike : « 51 BC » devient « [lingot] 51 » ; les passes gardent leur nom, avec leur image devant.
 const BS_PASS_IMAGES = [
+  [/ultra\s*skin\s*lucky\s*chest/i, '/bloodstrike-chest.svg', 'nbo-bs-levelup'],
   [/level\s*up\s*pass/i, '/bloodstrike-levelup.svg', 'nbo-bs-levelup'],
   [/^\s*season\s*pass\s*$/i, '/bloodstrike-season.svg', 'nbo-bs-card'],
   [/strike\s*pass\s*elite/i, '/bloodstrike-pass-elite.svg', 'nbo-bs-shield'],
