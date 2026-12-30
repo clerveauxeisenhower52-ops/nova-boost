@@ -29,11 +29,12 @@ const navFix = () => ({
 });
 
 // Flex City : même affichage que Free Fire (fourchette de prix en haut, trait, « EFFACER », prix du pack
-// choisi sous les packs, 💎 devant le nombre). Modifie src/order.js au moment du build, sans toucher au paiement.
+// choisi sous les packs, 💎 devant le nombre). Les mots « Gold » et « Bucks » sont retirés des boutons :
+// l'image les remplace (src/flex-city-style.js). Modifie src/order.js au moment du build, sans toucher au paiement.
 // Si order.js change et qu'un repère n'est plus trouvé, le build échoue (le site en ligne reste tel quel).
 const FLEX_EDITS = [
   ['|| isFF || isBS || isPUBG || isPoppo;', "|| isFF || isBS || isPUBG || isPoppo || service.code === 'flex_city';"],
-  ['const labelHtml = isFF ? ffLabel(p.label) :', "const labelHtml = String(p.code).startsWith('fc-') && /💎/.test(p.label) ? '<span style=\"margin-right:5px\">💎</span>' + esc(String(p.label).replace('💎', '').trim()) : isFF ? ffLabel(p.label) :"]
+  ['const labelHtml = isFF ? ffLabel(p.label) :', "const labelHtml = String(p.code).startsWith('fc-') ? (/💎/.test(p.label) ? '<span style=\"margin-right:5px\">💎</span>' : '') + esc(String(p.label).replace(/💎|Gold$|Bucks$/, '').trim()) : isFF ? ffLabel(p.label) :"]
 ];
 
 const flexLikeFreeFire = () => ({
