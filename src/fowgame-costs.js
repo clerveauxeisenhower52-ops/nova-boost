@@ -10,10 +10,11 @@ import { cardOf, isRouted, robloxCard } from './lvlkey-netflix.js';
 import { gameOf } from './lvlkey-retrouve.js';
 import { BS_ITEMS } from './fowgame-bloodstrike.js';
 import { LVL_PACK } from './lvlkey-bloodstrike.js';
+import { findPoppoItem } from './fowgame-poppo.js';
 
 const FOW = 'https://b2b.fowgame.net/api/v1';
 const LVL = 'https://lvlkey.com/api/v1';
-const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa', 'blood_strike', 'free_fire_mena', 'free_fire_eu'];
+const SERVICES = ['free_fire', 'pubg_mobile', 'netflix_card_usd', 'roblox_global', 'nintendo_eshop_usa', 'playstation_usa', 'xbox_usa', 'blood_strike', 'free_fire_mena', 'free_fire_eu', 'poppo_live'];
 const US = /^\s*(us|usa|united states)\s*$/i;
 const REGION = { netflix_card_usd: US, nintendo_eshop_usa: US, playstation_usa: US, xbox_usa: US, roblox_global: /^\s*(global|worldwide)\s*$/i };
 // Mêmes recherches qu'à la livraison (src/fowgame-giftcards.js).
@@ -154,6 +155,31 @@ export async function syncBloodStrikeStock(env, fetchImpl, sql) {
   return out;
 }
 
+// Poppo Live : FowGame seul. Tous les packs partent en une seule requête (limite de requêtes d'un passage Cloudflare).
+export async function syncPoppoCosts(env, fetchImpl, sql) {
+  const out = { service: 'poppo_live' };
+  // Retour à FazerCards : les coûts FowGame ne s'appliquent plus.
+  if (env.POPPO_PROVIDER !== 'fowgame') return out;
+  const packs = (await sql`SELECT public.nova_sync_packs(${'poppo_live'}::text) AS r`)[0]?.r || [];
+  if (!packs.length) return out;
+  const items = await catalogItems(path => get(fetchImpl, FOW + path, { Authorization: 'Bearer ' + env.FOWGAME_API_KEY }), 'Poppo');
+  const found = [];
+  for (const pack of packs) {
+    const item = findPoppoItem(items, Number(pack.quantity));
+    const cost = Number(item?.priceUsd);
+    if (cost > 0 && item.inStock !== false && item.purchasable !== false) found.push({ code: pack.code, cost });
+    else out[pack.code] = 'no_price';
+  }
+  if (!found.length) return out;
+  const rows = await sql`SELECT e->>'code' AS code, e->>'cost' AS cost, public.nova_sync_cost('poppo_live', e->>'code', (e->>'cost')::numeric) AS r
+    FROM jsonb_array_elements(${JSON.stringify(found)}::jsonb) AS e`;
+  for (const row of rows) out[row.code] = row.r?.status;
+  // Une seule alerte par passage, même si plusieurs packs sont bloqués.
+  const blocked = rows.find(row => row.r?.status === 'blocked');
+  if (blocked) await alertBlocked(env, fetchImpl, 'poppo_live ' + blocked.code, blocked.r.old, Number(blocked.cost));
+  return out;
+}
+
 export async function syncFowgameCosts(env, fetchImpl = fetch, sqlImpl = null) {
   const url = env.BACKEND_DATABASE_URL || env.DATABASE_URL;
   if (!env.FOWGAME_API_KEY || !env.WAKE || (!url && !sqlImpl)) return { skipped: 'not_configured' };
@@ -164,6 +190,7 @@ export async function syncFowgameCosts(env, fetchImpl = fetch, sqlImpl = null) {
   const service = SERVICES[turn];
   const sql = sqlImpl || neon(url);
   if (service === 'blood_strike') return syncBloodStrikeStock(env, fetchImpl, sql);
+  if (service === 'poppo_live') return syncPoppoCosts(env, fetchImpl, sql);
   const packs = (await sql`SELECT public.nova_sync_packs(${service}::text) AS r`)[0]?.r || [];
   const pricesOf = await pricer(env, fetchImpl, service);
   const out = {};
