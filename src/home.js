@@ -63,12 +63,16 @@ const retitle = s => { if (s.code === 'xbox_usa') s.name = 'Xbox Gift Card - USA
 export function serviceRow(s, esc) {
   retitle(s);
   const canOrder = s.isActive && s.canOrder === true;
-  const isNew = /call of duty/i.test(s.name);
+  const isNew = /call of duty|flex city/i.test(s.name);
   const badge = !canOrder ? '<span class="nbh-card-badge off">Bientôt</span>' : isNew ? '<span class="nbh-card-badge new">Nouveau</span>' : s.auto ? '<span class="nbh-card-badge">Auto</span>' : '';
   return `<button type="button" class="nbh-card service-art ${esc(s.style)}" data-service="${esc(s.code)}" aria-label="${esc(s.name)}" ${canOrder ? '' : 'disabled'}>${badge}<span class="art-symbol" aria-hidden="true">${esc(s.symbol)}</span><span class="nbh-card-name">${esc(s.name)}${s.subtitle ? `<small>${esc(s.subtitle)}</small>` : ''}</span></button>`;
 }
 
+// Services ajoutés à la liste de main.js (l'accueil est dessiné avant la lecture du catalogue).
+const EXTRA = [{ code: 'flex_city', isActive: false, name: 'Flex City', category: 'games', symbol: 'FC', style: 'games' }];
+
 export function homePage({ services, esc }) {
+  EXTRA.forEach(x => { if (!services.some(s => s.code === x.code)) services.push(x); });
   services.forEach(retitle);
   // « Bientôt » suit le catalogue : affiché seulement une fois le catalogue chargé.
   const loaded = services.some(s => s.isActive);
