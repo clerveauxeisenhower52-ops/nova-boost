@@ -28,8 +28,30 @@ const navFix = () => ({
   transformIndexHtml: () => [{ tag: 'style', children: NAV_FIX, injectTo: 'head' }]
 });
 
+// Flex City : même affichage que Free Fire (fourchette de prix en haut, trait, « EFFACER », prix du pack
+// choisi sous les packs, 💎 devant le nombre). Modifie src/order.js au moment du build, sans toucher au paiement.
+// Si order.js change et qu'un repère n'est plus trouvé, le build échoue (le site en ligne reste tel quel).
+const FLEX_EDITS = [
+  ['|| isFF || isBS || isPUBG || isPoppo;', "|| isFF || isBS || isPUBG || isPoppo || service.code === 'flex_city';"],
+  ['const labelHtml = isFF ? ffLabel(p.label) :', "const labelHtml = String(p.code).startsWith('fc-') && /💎/.test(p.label) ? '<span style=\"margin-right:5px\">💎</span>' + esc(String(p.label).replace('💎', '').trim()) : isFF ? ffLabel(p.label) :"]
+];
+
+const flexLikeFreeFire = () => ({
+  name: 'nova-flex-like-free-fire',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.split('?')[0].endsWith('/src/order.js')) return null;
+    let out = code;
+    for (const [from, to] of FLEX_EDITS) {
+      if (!out.includes(from)) this.error('Flex City : repère introuvable dans src/order.js : ' + from);
+      out = out.replace(from, () => to);
+    }
+    return { code: out, map: null };
+  }
+});
+
 export default defineConfig({
-  plugins: [versionFile(), uuidFallback(), navFix()],
+  plugins: [flexLikeFreeFire(), versionFile(), uuidFallback(), navFix()],
   build: {
     outDir: 'dist',
     emptyOutDir: true
