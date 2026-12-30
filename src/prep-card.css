@@ -55,13 +55,15 @@ nav.bottomnav .navitem{letter-spacing:-.2px}
 /* Free Fire (NA, MENA, Europe) : packs en grille de 4 colonnes, bien rangés ; le pack choisi est entouré.
    Repère « Free Fire » : un pack avec 💎 (classe nbo-gem). Les packs de diamants prennent une case ; les abonnements,
    Evo Access et Booyah Pass (qui ont une image) prennent deux cases et commencent sur une nouvelle ligne ;
-   « Abonnement Semaine Lite » prend toute la ligne. Aucun changement dans order.js. Sans :has() (très vieux navigateur),
-   l'ancien affichage reste en place. */
+   « Abonnement Semaine Lite » prend toute la ligne, de même que le dernier pack de la liste (Evo Access 30 jours en Europe,
+   Booyah Pass en NA et MENA), pour qu'il ne reste pas seul avec un vide à côté.
+   Aucun changement dans order.js. Sans :has() (très vieux navigateur), l'ancien affichage reste en place. */
 .nbo .nbo-packs.grid:has(.nbo-gem){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:stretch;margin:6px 0 2px}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack-wrap{display:block;min-width:0}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack-wrap:has(.nbo-ff-pack-icon){grid-column:span 2}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack-wrap:not(:has(.nbo-ff-pack-icon)) + .nbo-pack-wrap:has(.nbo-ff-pack-icon){grid-column:1 / span 2}
 .nbo.nbo.nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack-wrap:has(.nbo-ff-pack-icon--lite){grid-column:1 / -1}
+.nbo.nbo.nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack-wrap:has(.nbo-ff-pack-icon):last-child{grid-column:1 / -1}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack{display:flex;align-items:center;justify-content:center;width:100%;max-width:none;min-width:0;min-height:48px;padding:8px 4px;border:1px solid #282b34;border-radius:12px;background:#090b10;color:#f8f8fb;font-size:15px;font-weight:700;transition:box-shadow .15s,border-color .15s,background .15s}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack:has(.nbo-ff-pack-icon){justify-content:flex-start;gap:8px;padding:6px 10px;font-size:14px;text-align:left}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-ff-pack{white-space:normal;line-height:1.2}
