@@ -18,7 +18,7 @@ test('Poppo : coûts envoyés en une seule requête, packs sans stock ignorés',
   const fetchImpl = async () => ({ ok: true, json: async () => ({ items, total: 2 }) });
   const out = await syncPoppoCosts(env, fetchImpl, sql);
   assert.equal(calls.length, 2);
-  assert.deepEqual(JSON.parse(calls[1][0]), [{ code: 'poppo-7000', cost: 0.75 }]);
+  assert.deepEqual(JSON.parse(calls[1][1]), [{ code: 'poppo-7000', cost: 0.75 }]);
   assert.equal(out['poppo-7000'], 'updated');
   assert.equal(out['poppo-21000'], 'no_price');
 });

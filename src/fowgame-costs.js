@@ -124,7 +124,19 @@ async function saveAvailability(sql, service, code, available) {
   catch (e) { console.warn('Stock', service, code, e?.message || e); }
 }
 
-// Blood Strike : disponibilité seulement, les coûts ne sont pas touchés.
+// Tous les coûts d'un service en une seule requête (limite de requêtes d'un passage Cloudflare).
+async function syncCostBatch(env, fetchImpl, sql, service, found, out) {
+  if (!found.length) return out;
+  const rows = await sql`SELECT e->>'code' AS code, e->>'cost' AS cost, public.nova_sync_cost(${service}::text, e->>'code', (e->>'cost')::numeric) AS r
+    FROM jsonb_array_elements(${JSON.stringify(found)}::jsonb) AS e`;
+  for (const row of rows) out[row.code] = row.r?.status;
+  // Une seule alerte par passage, même si plusieurs packs sont bloqués.
+  const blocked = rows.find(row => row.r?.status === 'blocked');
+  if (blocked) await alertBlocked(env, fetchImpl, service + ' ' + blocked.code, blocked.r.old, Number(blocked.cost));
+  return out;
+}
+
+// Blood Strike : disponibilité, puis coûts (et prix de vente par nova_sync_cost).
 // Packs BS_ITEMS chez FowGame, Season Pass chez lvlkey (comme à la livraison).
 export async function syncBloodStrikeStock(env, fetchImpl, sql) {
   const out = { service: 'blood_strike' };
@@ -132,27 +144,43 @@ export async function syncBloodStrikeStock(env, fetchImpl, sql) {
   if (env.BLOODSTRIKE_PROVIDER === 'fazercards') return out;
   const fow = path => get(fetchImpl, FOW + path, { Authorization: 'Bearer ' + env.FOWGAME_API_KEY });
   const lvl = path => get(fetchImpl, LVL + path, { 'X-API-Key': env.LVLKEY_API_KEY });
+  const stock = {};
+  const found = [];
+  const keep = (code, price, available) => { if (available && Number(price) > 0) found.push({ code, cost: Number(price) }); };
+  const finish = async () => {
+    const costs = {};
+    try { await syncCostBatch(env, fetchImpl, sql, 'blood_strike', found, costs); }
+    catch (e) { console.warn('Coût blood_strike', e?.message || e); }
+    return { ...out, costs };
+  };
   const save = async (code, available) => {
-    out[code] = available;
+    out[code] = stock[code] = available;
     await saveAvailability(sql, 'blood_strike', code, available);
   };
   for (const [code, id] of Object.entries(BS_ITEMS)) {
     try {
       const item = (await fow('/catalog/' + encodeURIComponent(id))).item;
-      await save(code, item ? item.inStock !== false && item.purchasable !== false : null);
+      const available = item ? item.inStock !== false && item.purchasable !== false : null;
+      await save(code, available);
+      keep(code, item?.priceUsd, available);
     } catch (e) { out[code] = 'error'; console.warn('Stock blood_strike', code, e?.message || e); }
   }
-  if (!env.LVLKEY_API_KEY) return out;
+  if (!env.LVLKEY_API_KEY) return finish();
   try {
     const cats = ((await lvl('/topups')).items || []).filter(c => /blood\s*strike/i.test(c.name));
     let sold = false;
+    const passes = [];
     for (const c of cats) {
       const offers = (await lvl('/topups/' + encodeURIComponent(c.category_id))).offers || [];
-      sold ||= offers.some(o => /^season\s*pass$/i.test(String(o.name).trim()));
+      for (const o of offers) if (/^season\s*pass$/i.test(String(o.name).trim())) passes.push({ category: c, offer: o });
+      sold = passes.length > 0;
     }
     await save(LVL_PACK, sold ? true : cats.length ? false : null);
+    // Même choix d'offre qu'à l'achat (src/lvlkey-bloodstrike.js) : serveur Global s'il y en a plusieurs.
+    const chosen = passes.length > 1 ? passes.filter(f => /global/i.test(f.category.name)) : passes;
+    if (chosen.length === 1) keep(LVL_PACK, chosen[0].offer.price, true);
   } catch (e) { out[LVL_PACK] = 'error'; console.warn('Stock blood_strike', LVL_PACK, e?.message || e); }
-  return out;
+  return finish();
 }
 
 // Poppo Live : FowGame seul. Tous les packs partent en une seule requête (limite de requêtes d'un passage Cloudflare).
@@ -170,14 +198,7 @@ export async function syncPoppoCosts(env, fetchImpl, sql) {
     if (cost > 0 && item.inStock !== false && item.purchasable !== false) found.push({ code: pack.code, cost });
     else out[pack.code] = 'no_price';
   }
-  if (!found.length) return out;
-  const rows = await sql`SELECT e->>'code' AS code, e->>'cost' AS cost, public.nova_sync_cost('poppo_live', e->>'code', (e->>'cost')::numeric) AS r
-    FROM jsonb_array_elements(${JSON.stringify(found)}::jsonb) AS e`;
-  for (const row of rows) out[row.code] = row.r?.status;
-  // Une seule alerte par passage, même si plusieurs packs sont bloqués.
-  const blocked = rows.find(row => row.r?.status === 'blocked');
-  if (blocked) await alertBlocked(env, fetchImpl, 'poppo_live ' + blocked.code, blocked.r.old, Number(blocked.cost));
-  return out;
+  return syncCostBatch(env, fetchImpl, sql, 'poppo_live', found, out);
 }
 
 export async function syncFowgameCosts(env, fetchImpl = fetch, sqlImpl = null) {
