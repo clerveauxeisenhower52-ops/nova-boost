@@ -6,6 +6,7 @@ import { fulfilFowgame, sweepFreeFireFowgame, REF } from './fowgame.js';
 import { saveLvlToken } from './lvlkey-suivi.js';
 import { gameOf } from './lvlkey-retrouve.js';
 import { ntfyTopic } from './alerts.js';
+import { isTemporary, retryLater } from './lvlkey-refus.js';
 
 const FOW_API = 'https://b2b.fowgame.net/api/v1';
 const LVL_API = 'https://lvlkey.com/api/v1';
@@ -30,7 +31,7 @@ async function lvl(env, fetchImpl, path, body) {
   });
   const data = await res.json().catch(() => null);
   // refused : « ok: false » explicite hors 5xx, rien n'a été débité.
-  if (!res.ok || data?.ok !== true) throw Object.assign(new Error(String(data?.error || 'HTTP ' + res.status)), { refused: data?.ok === false && !(res.status >= 500) });
+  if (!res.ok || data?.ok !== true) throw Object.assign(new Error(String(data?.error || 'HTTP ' + res.status)), { status: res.status, refused: data?.ok === false && !(res.status >= 500) });
   return data;
 }
 
@@ -116,6 +117,11 @@ async function buyLvlkey(env, sql, fetchImpl, job, { category, offer }) {
     if (!saved) await alertUncertain(env, fetchImpl, id, order?.status);
     return { done: false, status: saved ? 'en_attente' : 'uncertain' };
   } catch (e) {
+    if (!token && isTemporary(e.status) && await retryLater(sql, id, e.status)) {
+      // Solde insuffisant : noté pour que la recharge envoie le manque.
+      if (e.status === 402) await sql`SELECT public.nova_lvl_missed(${id}::uuid, ${Number(offer.price)}) AS r`;
+      return { held: true };
+    }
     if (e.refused && !token) {
       await sql`SELECT public.nova_ff_fail(${id}::uuid, ${'lvlkey a refusé : ' + e.message}) AS r`;
       return { refunded: true };
