@@ -82,6 +82,9 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
         .reduce((s, o) => s + (Number(o.total) || 0), 0);
       if (balance + spent >= Number(row.balance_before) + Number(row.amount) - 0.01) {
         await end(row.id, 'completed', null, true);
+        // L'argent est là : les commandes en attente repartent sans attendre les 2 minutes (migration 0073).
+        try { await sql`SELECT public.nova_lvl_release() AS r`; }
+        catch (e) { if (e?.code !== '42883') console.error('lvlkey commandes non relancées :', e?.message || e); }
         return { status: 'completed' };
       }
       if (age > 60 * 60000) {
@@ -105,6 +108,7 @@ export async function sweepLvlkeyRefill(env, deps = {}) {
     return { blocked: active.id };
   }
   if (active) return advance(active);
+  if (deps.confirmOnly) return { idle: true };
 
   const needed = Number((await sql`SELECT public.nova_lvl_needed() AS r`)[0]?.r) || 0;
   if (needed <= 0) return { idle: true };
