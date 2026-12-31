@@ -2,6 +2,7 @@
 // L'API n'a pas de clé anti-doublon : la commande est marquée AVANT l'achat et n'est jamais rachetée.
 // Solde lvlkey à recharger à la main (USDT).
 import { saveLvlToken } from './lvlkey-suivi.js';
+import { isTemporary, retryLater } from './lvlkey-refus.js';
 
 const API = 'https://lvlkey.com/api/v1';
 const MAX_DRIFT = 1.15;
@@ -70,6 +71,7 @@ export async function fulfilLvlkey(env, sql, fetchImpl, job) {
     console.error('lvlkey à vérifier à la main :', id, order?.status, order?.token);
     return { done: false, status: order?.status || 'unknown' };
   } catch (e) {
+    if (isTemporary(e.status) && await retryLater(sql, id, e.status)) return { held: true };
     // 400/402/409 : refus explicite, rien n'a été débité chez lvlkey.
     if (e.status === 400 || e.status === 402 || e.status === 409) {
       await sql`SELECT public.nova_bs_fail(${id}::uuid, ${'lvlkey a refusé : ' + e.message}) AS r`;

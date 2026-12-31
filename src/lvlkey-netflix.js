@@ -2,6 +2,7 @@
 // Pas de clé anti-doublon : la commande est marquée AVANT l'achat et n'est jamais rachetée.
 import { neon } from '@neondatabase/serverless';
 import { saveLvlToken } from './lvlkey-suivi.js';
+import { isTemporary, retryLater } from './lvlkey-refus.js';
 
 const API = 'https://lvlkey.com/api/v1';
 const REF = 'lvl:';
@@ -45,7 +46,7 @@ async function call(env, fetchImpl, path, body) {
   const data = await res.json().catch(() => null);
   // refused : réponse « ok: false » explicite, lvlkey ne débite jamais dans ce cas.
   // Une erreur 5xx n'est jamais un refus sûr : la commande a pu être créée quand même.
-  if (!res.ok || data?.ok !== true) throw Object.assign(new Error(String(data?.error || 'HTTP ' + res.status)), { refused: data?.ok === false && !(res.status >= 500) });
+  if (!res.ok || data?.ok !== true) throw Object.assign(new Error(String(data?.error || 'HTTP ' + res.status)), { status: res.status, refused: data?.ok === false && !(res.status >= 500) });
   return data;
 }
 
@@ -105,6 +106,7 @@ export async function fulfilLvlkeyCard(env, sql, fetchImpl, job) {
     const r = (await sql`SELECT public.nova_gc_complete(${id}::uuid, ${REF + id}, ${JSON.stringify(codes)}::jsonb) AS r`)[0]?.r;
     return r?.ok ? { done: true } : flag('Code lvlkey non enregistré, commande : ' + token);
   } catch (e) {
+    if (!token && isTemporary(e.status) && await retryLater(sql, id, e.status)) return { held: true };
     if (e.refused && !token) return fail('lvlkey a refusé : ' + e.message);
     if (saved) return { done: false, status: 'en_attente' };
     return flag('Résultat lvlkey incertain, à vérifier : ' + (token || e.message));
