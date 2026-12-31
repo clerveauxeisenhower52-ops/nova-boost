@@ -127,6 +127,13 @@ export default {
       .then(r => { if (!r.skipped) console.log('Coûts FowGame :', JSON.stringify(r)); })
       .catch(e => console.error('Coûts FowGame échoué :', e?.message || e)));
     const autoFF = env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true';
+    const mainDue = await shouldRunSweep(env, 'main');
+    // Recharge lvlkey en cours : vérifiée chaque minute, avant les livraisons. Aucun envoi d'USDT ici.
+    if (mainDue && (bsFow || giftFow)) {
+      await sweepLvlkeyRefill(env, { confirmOnly: true })
+        .then(r => { if (r && !r.skipped && !r.idle) console.log('Recharge lvlkey (vérification) :', JSON.stringify(r)); })
+        .catch(e => console.error('Recharge lvlkey (vérification) échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]')));
+    }
     // Recharge FowGame aux minutes impaires seulement, pour ne pas signer en même temps que le cron USDT.
     // La parité est testée avant le mode économie, qui garde pour elle son propre balayage de secours.
     if ((autoFF || pubgFow || bsFow || poppoFow || giftFow) && new Date(event.scheduledTime).getUTCMinutes() % 2 === 1 && await shouldRunSweep(env, 'fowrefill')) {
@@ -142,7 +149,7 @@ export default {
         .then(r => { if (r && !r.skipped && !r.enough) console.log('Recharge lvlkey :', JSON.stringify(r)); })
         .catch(e => console.error('Recharge lvlkey échouée :', String(e?.message || e).replace(/https?:\/\/\S+/g, '[url masquée]'))));
     }
-    if (!(await shouldRunSweep(env, 'main'))) return;
+    if (!mainDue) return;
     ctx.waitUntil(sweepLvlkeyTracking(env).catch(e => console.error('lvlkey suivi échoué :', e?.message || e)));
     // Sans commande (service inactif), ce balayage ne fait rien. Muet tant que la migration 0069 n'est pas appliquée.
     ctx.waitUntil(sweepMena(env).catch(e => { if (e?.code !== '42883') console.error('Free Fire MENA échoué :', e?.message || e); }));
