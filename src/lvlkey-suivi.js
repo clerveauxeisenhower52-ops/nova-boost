@@ -30,8 +30,19 @@ export async function sweepLvlkeyTracking(env, fetchImpl = fetch, sqlImpl = null
       if (!res.ok || data?.ok !== true) throw new Error(String(data?.error || 'HTTP ' + res.status));
       const order = data.order || {};
       const codes = (order.lines || []).flatMap(l => l.codes || []).map(c => String(c).trim()).filter(c => c && c.length <= 200);
+      // lvlkey a remboursé notre solde : le client est remboursé aussi.
+      if (order.status === 'refunded' && !codes.length) {
+        const why = 'lvlkey a remboursé la commande';
+        const r = job.kind === 'gc' ? await sql`SELECT public.nova_gc_fail(${id}::uuid, ${why}) AS r`
+          : job.kind === 'bs' ? await sql`SELECT public.nova_bs_fail(${id}::uuid, ${why}) AS r`
+          : job.kind === 'pubg' ? await sql`SELECT public.nova_ff_fail(${id}::uuid, ${why}) AS r` : null;
+        if (r?.[0]?.r?.ok !== true) await flag('lvlkey refunded, client à rembourser : ' + job.token);
+        continue;
+      }
       let done = false;
-      if (job.kind === 'gc' && codes.length) {
+      if (order.status === 'refunded') {
+        // Code présent mais achat remboursé : rien n'est livré, à vérifier.
+      } else if (job.kind === 'gc' && codes.length) {
         done = (await sql`SELECT public.nova_gc_complete(${id}::uuid, ${'lvl:' + id}, ${JSON.stringify(codes)}::jsonb) AS r`)[0]?.r?.ok === true;
       } else if (job.kind === 'bs' && order.status === 'delivered') {
         done = (await sql`SELECT public.nova_bs_complete(${id}::uuid, ${'lvl:' + id}) AS r`)[0]?.r?.ok === true;
