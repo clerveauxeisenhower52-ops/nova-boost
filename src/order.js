@@ -301,6 +301,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   const hasRange = isApple || isNetflix || isNintendo || isPSN || isXbox || isRoblox || isFF || isBS || isPUBG || isPoppo;
   // Cartes cadeaux (Apple, Netflix, Nintendo) : pas d'e-mail ni d'identifiant, le code arrive dans « Mes Gift Codes ».
   const isGift = service.category === 'gift';
+  // Flex City : le nom affiché sur le compte est demandé avec l'ID (la base ne vérifie pas cet ID).
+  const needsName = service.code === 'flex_city';
   // Services dont le stock fournisseur est suivi (synchronisation admin) : un pack sans stock connu est bloqué.
   const stocked = isApple;
   const root = document.createElement('div');
@@ -349,7 +351,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       <label class="nbo-field" id="nboAmountField" hidden>Montant (HTG)<input id="nboAmount" inputmode="decimal" autocomplete="off" placeholder="1000"></label>
       ${needsId
         ? `<label class="nbo-field"><span>${esc(targetLabel)}</span><div class="nbo-ffin"><input id="nboTarget" type="text" inputmode="numeric" maxlength="${idMax}" autocomplete="off" placeholder="ID"><span class="nbo-ffdot" id="nboFFDot"></span></div><p class="nbo-help">Vérification ID automatique requise pour ${isEu ? 'Free Fire Europe' : isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Automatique' : esc(gameName)}.</p>${isFF ? `<p class="nbo-help">Réservé aux comptes du serveur ${isEu ? 'Europe' : isMena ? 'Moyen-Orient et Afrique du Nord (MENA)' : 'Nord-Amérique (NA)'}.</p>` : ''}${isPUBG ? '<p class="nbo-help">Réservé aux comptes PUBG Mobile version Global.</p>' : ''}</label><div id="nboFFV"></div>`
-        : !isGift ? `<label class="nbo-field"><span>${esc(cfg.label)}</span><input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>` : ''}
+        : !isGift ? `${needsName ? '<label class="nbo-field"><span>Nom sur le compte</span><input id="nboName" type="text" maxlength="60" autocomplete="off" placeholder="Nom dans le jeu"></label>' : ''}<label class="nbo-field"><span>${esc(cfg.label)}</span><input id="nboTarget" type="${cfg.mode}" maxlength="120" autocomplete="off" placeholder="${esc(cfg.placeholder)}"><p class="nbo-help">${esc(cfg.help)}</p></label>` : ''}
       <div class="nbo-vrow" id="nboVerify" hidden><button type="button" class="nbo-add" id="nboVerifyBtn">Vérifier l’ID</button><span class="nbo-vstat" id="nboVStat" role="status"></span></div>
       <label class="nbo-conf" id="nboConfBox"${isFF ? ' hidden' : ''}><input type="checkbox" id="nboConf"><span>${confText}</span></label>
       <div class="nbo-wallet"><span class="nbo-wallet-icon" aria-hidden="true">${WALLET_ICON}</span><div class="info"><strong>Paiement avec ton portefeuille</strong><small id="nboBal">Solde : …</small></div><button type="button" class="nbo-add" id="nboAdd">+ Fonds</button></div>
@@ -598,6 +600,8 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
     const target = isGift ? '' : (needsId ? cleanId() : $('nboTarget').value.trim()), n = price(), pk = curPack();
     if (packMode && !pk) return msg('Choisis un pack.');
     if (!Number.isFinite(n) || n <= 0) return msg('Montant invalide (2 décimales maximum).');
+    const accountName = needsName ? $('nboName').value.trim() : '';
+    if (needsName && !accountName) return msg('Nom sur le compte requis.');
     if (!isGift && !target) return msg(`${cfg.label} requis.`);
     if (needsId && ffState === 'load') return msg('Vérification du compte en cours. Patiente un instant.');
     if (needsId && bsChecked !== target) return msg('Vérifie ton ID joueur avant de payer.');
@@ -611,9 +615,9 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
       const a = await authorizePurchase(auth, `${pk ? `${service.name} · ${pk.label}` : service.name} · ${htg(n)}`);
       if (a.error !== undefined) return msg(a.error);
       // Même requête rejouée = même request_id (idempotence côté serveur) ; nouvelle saisie = nouvel identifiant.
-      const key = `${service.code}|${pk ? `pack:${pk.code}` : amount}|${target}`;
+      const key = `${service.code}|${pk ? `pack:${pk.code}` : amount}|${target}|${accountName}`;
       if (!reqId || reqKey !== key) { reqId = crypto.randomUUID(); reqKey = key; }
-      const body = { request_id: reqId, service_code: service.code, target: isGift ? {} : (needsId ? { player_id: target } : { account: target }), pin_authorization: a.authorization };
+      const body = { request_id: reqId, service_code: service.code, target: isGift ? {} : (needsId ? { player_id: target } : { account: target, ...(needsName ? { account_name: accountName } : {}) }), pin_authorization: a.authorization };
       if (pk) body.pack_code = pk.code; else body.amount_htg = amount;
       const buy = await api(auth, '/api/purchase', { method: 'POST', body });
       if (!buy.data?.ok) {
@@ -650,6 +654,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   };
   $('nboAmount').addEventListener('input', e => { amount = e.target.value.trim().replace(',', '.'); msg(''); paint(); });
   $('nboConf').addEventListener('change', e => { conf = e.target.checked; warn = false; if (needsId) msg(''); paint(); });
+  $('nboName')?.addEventListener('input', () => msg(''));
   if (!isGift) $('nboTarget').addEventListener('input', () => {
     msg('');
     if (needsId) {

@@ -143,7 +143,7 @@ const copyField = (label, value) => `<div class="nba-f"><span>${esc(label)}</spa
 const plainField = (label, value) => `<div class="nba-f"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
 
 const TARGET_LABELS = {
-  account: 'Compte', player_id: 'ID joueur', playerId: 'ID joueur', uid: 'ID joueur', user_id: 'ID joueur', server: 'Serveur', zone_id: 'Zone',
+  account: 'Compte', account_name: 'Nom sur le compte', player_id: 'ID joueur', playerId: 'ID joueur', uid: 'ID joueur', user_id: 'ID joueur', server: 'Serveur', zone_id: 'Zone',
   email: 'E-mail', phone: 'Téléphone', username: 'Nom d’utilisateur', name: 'Nom', network: 'Réseau', memo: 'Mémo'
 };
 
