@@ -325,7 +325,7 @@ export function openOrder({ auth, service, getBalance, onPaid, onAddFunds }) {
   window.addEventListener(BAL_EVENT, onBal);
   window.addEventListener(CLOSE_EVENT, close);
 
-  const title = isGift ? esc(service.name) : isEu ? 'Free Fire Europe' : isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Automatique' : `Recharger ${esc(service.name)}`;
+  const title = isGift ? esc(service.name) : isEu ? 'Free Fire Europe' : isMena ? 'Free Fire MENA' : isFF ? 'Free Fire Nord-Amérique' : `Recharger ${esc(service.name)}`;
   const targetLabel = isPoppo ? 'ID utilisateur Poppo Live' : needsId ? `ID joueur ${gameName}` : cfg.label;
   const confText = isApple ? 'Je confirme que mon identifiant Apple utilise la région États-Unis.'
     : isNetflix ? 'Je confirme que mon compte Netflix est un compte des États-Unis (facturé en USD).'
