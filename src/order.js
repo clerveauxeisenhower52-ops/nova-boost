@@ -190,7 +190,10 @@ const CSS = `
 .nbo .nbo-range,.nbo .nbo-price{min-height:0;line-height:1.15;font-size:28px}
 .nbo .nbo-packs.grid{margin:2px 0 0;gap:6px 8px}
 .nbo .nbo-pack-wrap{gap:2px}
-.nbo .nbo-packs.grid .nbo-pack{padding:5px 12px}
+.nbo .nbo-packs.grid .nbo-pack{padding:5px 12px;flex-wrap:wrap;align-content:center;row-gap:1px}
+/* Prix affiché sur chaque pack */
+.nbo .nbo-packs.grid .nbo-pack small{display:block!important;flex:0 0 100%;text-align:center;font-size:12px;font-weight:600;line-height:1.2;color:#aeb4c2;white-space:nowrap}
+.nbo .nbo-packs.grid .nbo-pack.sel small{color:#8fc0ff}
 .nbo .nbo-sep{margin:0}
 .nbo .nbo-clear{margin:0;padding:0}
 .nbo .nbo-disclaimer{padding:10px 12px}
