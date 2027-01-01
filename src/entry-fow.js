@@ -122,12 +122,13 @@ export default {
       ctx.waitUntil(payoutCronWithAppleRefill({ ...off, GIFTCARDS_AUTOFULFIL: env.GIFTCARDS_AUTOFULFIL }));
       return;
     }
-    // Coûts FowGame : une fois par heure, même quand le mode économie saute le balayage.
-    ctx.waitUntil(syncFowgameCosts(env)
-      .then(r => { if (!r.skipped) console.log('Coûts FowGame :', JSON.stringify(r)); })
-      .catch(e => console.error('Coûts FowGame échoué :', e?.message || e)));
     const autoFF = env.FREEFIRE_AUTOFULFIL === 'true' && env.FREEFIRE_AUTOFULFIL_APPROVED === 'true';
     const mainDue = await shouldRunSweep(env, 'main');
+    // Coûts FowGame : un service à la fois, au plus toutes les 15 min. Suit le mode économie pour ne pas réveiller
+    // la base à part.
+    if (mainDue) ctx.waitUntil(syncFowgameCosts(env)
+      .then(r => { if (!r.skipped) console.log('Coûts FowGame :', JSON.stringify(r)); })
+      .catch(e => console.error('Coûts FowGame échoué :', e?.message || e)));
     // Recharge lvlkey en cours : vérifiée chaque minute, avant les livraisons. Aucun envoi d'USDT ici.
     if (mainDue && (bsFow || giftFow)) {
       await sweepLvlkeyRefill(env, { confirmOnly: true })
