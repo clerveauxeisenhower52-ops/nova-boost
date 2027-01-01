@@ -66,6 +66,8 @@ nav.bottomnav .navitem{letter-spacing:-.2px}
 .nbo.nbo.nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack-wrap:has(.nbo-ff-pack-icon):last-child{grid-column:1 / -1}
 /* 6 packs de diamants (le 7e pack a une image, pas le 6e) : les 5e et 6e prennent deux cases pour remplir la ligne. */
 .nbo .nbo-packs.grid:has(.nbo-gem):has(.nbo-pack-wrap:nth-child(7) .nbo-ff-pack-icon):not(:has(.nbo-pack-wrap:nth-child(6) .nbo-ff-pack-icon)) .nbo-pack-wrap:nth-child(n+5):nth-child(-n+6){grid-column:span 2}
+/* 5 packs de diamants (MENA : le 6e pack a une image, pas le 5e) : le 5e prend toute la ligne, sans vide à côté. */
+.nbo .nbo-packs.grid:has(.nbo-gem):has(.nbo-pack-wrap:nth-child(6) .nbo-ff-pack-icon):not(:has(.nbo-pack-wrap:nth-child(5) .nbo-ff-pack-icon)) .nbo-pack-wrap:nth-child(5){grid-column:1 / -1}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack{display:flex;align-items:center;justify-content:center;width:100%;max-width:none;min-width:0;min-height:48px;padding:8px 4px;border:1px solid #282b34;border-radius:12px;background:#090b10;color:#f8f8fb;font-size:15px;font-weight:700;transition:box-shadow .15s,border-color .15s,background .15s}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-pack:has(.nbo-ff-pack-icon){justify-content:flex-start;gap:8px;padding:6px 10px;font-size:14px;text-align:left}
 .nbo .nbo-packs.grid:has(.nbo-gem) .nbo-ff-pack{white-space:normal;line-height:1.2}
