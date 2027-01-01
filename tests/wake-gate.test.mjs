@@ -38,38 +38,23 @@ test('quelles requêtes ouvrent la fenêtre', () => {
   assert.equal(wakesGate('GET', '/'), false);
 });
 
-test('rien à faire : un seul balayage de secours, puis on saute jusqu\'au suivant', async () => {
-  const kv = fakeKv();
-  const env = envOn(kv);
-  const t0 = 10_000 * MIN;
-  assert.equal(await shouldRunSweep(env, 'main', t0), true);          // secours (premier passage)
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 1 * MIN), false);
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 19 * MIN), false);
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 20 * MIN), true); // secours suivant (20 min)
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 21 * MIN), false);
-});
-
-test('les secours « main » et « payout » sont indépendants', async () => {
+test('rien à faire : balayage de secours seulement dans le créneau commun (toutes les 30 min)', async () => {
   const env = envOn(fakeKv());
-  const t0 = 10_000 * MIN;
-  assert.equal(await shouldRunSweep(env, 'main', t0), true);
-  assert.equal(await shouldRunSweep(env, 'payout', t0), true);
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 2 * MIN), false);
-  assert.equal(await shouldRunSweep(env, 'payout', t0 + 2 * MIN), false);
+  const t0 = 10_020 * MIN; // multiple de 30 min
+  for (const kind of ['main', 'payout', 'stars']) assert.equal(await shouldRunSweep(env, kind, t0), true);
+  assert.equal(await shouldRunSweep(env, 'fowrefill', t0 + 1 * MIN), true);
+  for (const m of [2, 15, 29]) assert.equal(await shouldRunSweep(env, 'main', t0 + m * MIN), false);
+  assert.equal(await shouldRunSweep(env, 'main', t0 + 30 * MIN), true);
 });
 
 test('une action client ouvre une fenêtre de 15 min, puis retour au repos', async () => {
   const env = envOn(fakeKv());
-  const t0 = 10_000 * MIN;
-  await shouldRunSweep(env, 'main', t0 - 5 * MIN);                      // secours déjà consommé
+  const t0 = 10_025 * MIN;
   assert.equal(await shouldRunSweep(env, 'main', t0), false);
-  await touchWake(env, t0);                                             // commande créée
+  await touchWake(env, t0);
   assert.equal(await shouldRunSweep(env, 'main', t0 + 1 * MIN), true);
   assert.equal(await shouldRunSweep(env, 'main', t0 + 14 * MIN), true);
-  // Fenêtre finie à t0 + 15 : le secours (dernier passage à t0 - 5, donc dû dès t0 + 15) passe une fois, puis plus rien.
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 16 * MIN), true);
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 17 * MIN), false);
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 30 * MIN), false);
+  assert.equal(await shouldRunSweep(env, 'main', t0 + 16 * MIN), false);
 });
 
 test('la fenêtre est prolongée si l\'activité continue, avec peu d\'écritures KV', async () => {
@@ -87,13 +72,12 @@ test('la fenêtre est prolongée si l\'activité continue, avec peu d\'écriture
 
 test('réglages personnalisés', async () => {
   const env = envOn(fakeKv(), { ECONOMY_WAKE_MINUTES: '5', ECONOMY_BACKUP_MINUTES: '60' });
-  const t0 = 10_000 * MIN;
-  await shouldRunSweep(env, 'main', t0 - 1 * MIN);
+  const t0 = 10_020 * MIN; // multiple de 60 min
   await touchWake(env, t0);
   assert.equal(await shouldRunSweep(env, 'main', t0 + 4 * MIN), true);
   assert.equal(await shouldRunSweep(env, 'main', t0 + 6 * MIN), false);
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 58 * MIN), false);
-  assert.equal(await shouldRunSweep(env, 'main', t0 + 60 * MIN), true);   // secours dû 60 min après t0 - 1
+  assert.equal(await shouldRunSweep(env, 'main', t0 + 30 * MIN), false);
+  assert.equal(await shouldRunSweep(env, 'main', t0 + 60 * MIN), true);
   const bad = envOn(fakeKv(), { ECONOMY_WAKE_MINUTES: 'abc', ECONOMY_BACKUP_MINUTES: '-3' });
   await touchWake(bad, t0);
   assert.equal(await shouldRunSweep(bad, 'main', t0 + 14 * MIN), true, 'valeurs invalides : retour aux valeurs par défaut');
