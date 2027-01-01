@@ -3,14 +3,16 @@
 // Principe : une petite mémoire hors base (Cloudflare KV, liaison WAKE) retient « jusqu'à quand il peut y avoir du travail ».
 //  - Une action de client qui écrit (commande, dépôt, etc.) ou le suivi d'un envoi USDT ouvre une fenêtre (par défaut 15 min).
 //  - Pendant la fenêtre, les balayages tournent comme avant (chaque minute, et toutes les 2 minutes pour les USDT).
-//  - Hors fenêtre, ils sont sautés, SANS toucher à la base, sauf un balayage de secours espacé (par défaut 20 min)
-//    qui rattrape tout ce qui aurait été oublié.
+//  - Hors fenêtre, ils sont sautés, SANS toucher à la base, sauf un balayage de secours à heures fixes (par défaut
+//    toutes les 30 min) qui rattrape tout ce qui aurait été oublié. Tous les balayages passent dans le même créneau,
+//    pour que la base ne soit réveillée qu'une fois.
 //  - En cas de doute (mode éteint, KV absent ou en panne), on balaye comme avant : on préfère consommer que retarder une livraison.
 //
 // Interrupteur : ECONOMY_MODE = "true" dans wrangler.jsonc (éteint par défaut). Réglages : ECONOMY_WAKE_MINUTES, ECONOMY_BACKUP_MINUTES.
 
 const WAKE_KEY = 'wake_until';
-const backupKey = kind => 'backup_' + kind;
+// Durée du créneau commun : couvre une minute paire et une minute impaire.
+const BACKUP_SLOT_MS = 2 * 60000;
 
 const minutes = (value, fallback) => {
   const n = Number(value);
@@ -18,7 +20,7 @@ const minutes = (value, fallback) => {
 };
 
 export const wakeWindowMs = env => minutes(env?.ECONOMY_WAKE_MINUTES, 15) * 60000;
-export const backupEveryMs = env => minutes(env?.ECONOMY_BACKUP_MINUTES, 20) * 60000;
+export const backupEveryMs = env => minutes(env?.ECONOMY_BACKUP_MINUTES, 30) * 60000;
 
 // Le mode ne s'applique que s'il est allumé ET que la mémoire KV est branchée.
 export function economyEnabled(env) {
@@ -47,18 +49,13 @@ export async function touchWake(env, now = Date.now()) {
   }
 }
 
-// kind : 'main' (chaque minute) ou 'payout' (toutes les 2 minutes). Renvoie true si ce passage doit balayer.
+// kind : 'main', 'payout', 'stars' ou 'fowrefill' (même règle pour tous). Renvoie true si ce passage doit balayer.
 export async function shouldRunSweep(env, kind, now = Date.now()) {
   if (!economyEnabled(env)) return true;
   try {
     const until = Number(await env.WAKE.get(WAKE_KEY)) || 0;
     if (until > now) return true;
-    const last = Number(await env.WAKE.get(backupKey(kind))) || 0;
-    if (now - last >= backupEveryMs(env)) {
-      await env.WAKE.put(backupKey(kind), String(now), { expirationTtl: 86400 });
-      return true;
-    }
-    return false;
+    return now % backupEveryMs(env) < BACKUP_SLOT_MS;
   } catch (e) {
     console.error('Mode économie : lecture impossible, balayage normal :', e?.message || e);
     return true;

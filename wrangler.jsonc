@@ -54,10 +54,10 @@
     "REFILL_MODE": "LIVE",
     // Mode économie (src/wake-gate.js) : ALLUMÉ à la demande du propriétaire. Les balayages (cron) ne réveillent plus la base
     // Neon quand rien ne se passe. Pour l'éteindre : "false". Fenêtre ouverte par une écriture de client : 15 min ;
-    // balayage de secours : toutes les 20 min.
+    // balayage de secours : toutes les 30 min, à heures fixes.
     "ECONOMY_MODE": "true",
     "ECONOMY_WAKE_MINUTES": "15",
-    "ECONOMY_BACKUP_MINUTES": "20"
+    "ECONOMY_BACKUP_MINUTES": "30"
   },
   // Mémoire KV du mode économie (nom : nova-boost-wake). Sans effet tant que ECONOMY_MODE n'est pas "true".
   "kv_namespaces": [
